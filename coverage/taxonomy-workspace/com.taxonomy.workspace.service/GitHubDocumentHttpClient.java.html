@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>GitHubDocumentHttpClient.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.workspace.service</a> &gt; <span class="el_source">GitHubDocumentHttpClient.java</span></div><h1>GitHubDocumentHttpClient.java</h1><pre class="source lang-java linenums">package com.taxonomy.workspace.service;
+
+import org.springframework.stereotype.Component;
+
+import java.io.ByteArrayOutputStream;
+import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Flow;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+/** No redirects/application retries, bounded streaming, and a deadline covering the entire response body. */
+@Component
+public class GitHubDocumentHttpClient {
+    private final HttpClient client;
+
+    public GitHubDocumentHttpClient() {
+<span class="fc" id="L26">        this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))</span>
+<span class="fc" id="L27">                .followRedirects(HttpClient.Redirect.NEVER).build());</span>
+<span class="fc" id="L28">    }</span>
+
+<span class="fc" id="L30">    GitHubDocumentHttpClient(HttpClient client) { this.client = client; }</span>
+
+    public Response get(HttpRequest request, int maximumBytes) {
+<span class="fc" id="L33">        var pending = client.sendAsync(request, info -&gt; new LimitedBody(</span>
+<span class="fc" id="L34">                maximumBytes, info.headers().firstValueAsLong(&quot;Content-Length&quot;).orElse(-1)));</span>
+        try {
+<span class="fc" id="L36">            var response = pending.get(request.timeout().orElse(Duration.ofSeconds(15)).toMillis(), TimeUnit.MILLISECONDS);</span>
+<span class="fc" id="L37">            return new Response(response.statusCode(), response.headers(), response.body());</span>
+<span class="fc" id="L38">        } catch (TimeoutException failure) {</span>
+<span class="fc" id="L39">            pending.cancel(true);</span>
+<span class="fc" id="L40">            throw timeout();</span>
+<span class="nc" id="L41">        } catch (InterruptedException failure) {</span>
+<span class="nc" id="L42">            pending.cancel(true);</span>
+<span class="nc" id="L43">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L44">            throw timeout();</span>
+<span class="fc" id="L45">        } catch (ExecutionException failure) {</span>
+<span class="fc" id="L46">            pending.cancel(true);</span>
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">            for (Throwable cause = failure; cause != null; cause = cause.getCause()) {</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">                if (cause instanceof ExternalDocumentProblem problem) throw problem;</span>
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">                if (cause instanceof java.net.http.HttpTimeoutException) throw timeout();</span>
+            }
+<span class="nc" id="L51">            throw new ExternalDocumentProblem(502, &quot;REMOTE_UNAVAILABLE&quot;, &quot;The GitHub document could not be read. Try again later.&quot;);</span>
+        }
+    }
+
+    private static ExternalDocumentProblem timeout() {
+<span class="fc" id="L56">        return new ExternalDocumentProblem(504, &quot;REMOTE_TIMEOUT&quot;, &quot;The GitHub document request timed out.&quot;);</span>
+    }
+
+<span class="fc" id="L59">    public record Response(int status, HttpHeaders headers, byte[] body) { }</span>
+
+    /** Cancels the subscription before retaining bytes beyond the configured bound. */
+    static final class LimitedBody implements HttpResponse.BodySubscriber&lt;byte[]&gt; {
+        private final int maximum;
+<span class="fc" id="L64">        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();</span>
+<span class="fc" id="L65">        private final CompletableFuture&lt;byte[]&gt; result = new CompletableFuture&lt;&gt;();</span>
+        private Flow.Subscription subscription;
+
+<span class="fc" id="L68">        LimitedBody(int maximum, long contentLength) {</span>
+<span class="fc" id="L69">            this.maximum = maximum;</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">            if (contentLength &gt; maximum) result.completeExceptionally(tooLarge());</span>
+<span class="fc" id="L71">        }</span>
+
+<span class="fc" id="L73">        @Override public CompletionStage&lt;byte[]&gt; getBody() { return result; }</span>
+
+        @Override public void onSubscribe(Flow.Subscription value) {
+<span class="fc" id="L76">            subscription = value;</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">            if (result.isDone()) value.cancel();</span>
+<span class="fc" id="L78">            else value.request(1);</span>
+<span class="fc" id="L79">        }</span>
+
+        @Override public void onNext(List&lt;ByteBuffer&gt; buffers) {
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">            if (result.isDone()) return;</span>
+<span class="fc" id="L83">            long incoming = buffers.stream().mapToLong(ByteBuffer::remaining).sum();</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">            if (incoming &gt; maximum - bytes.size()) {</span>
+<span class="fc" id="L85">                subscription.cancel();</span>
+<span class="fc" id="L86">                result.completeExceptionally(tooLarge());</span>
+<span class="fc" id="L87">                return;</span>
+            }
+<span class="fc bfc" id="L89" title="All 2 branches covered.">            for (ByteBuffer buffer : buffers) {</span>
+<span class="fc" id="L90">                byte[] chunk = new byte[buffer.remaining()];</span>
+<span class="fc" id="L91">                buffer.get(chunk);</span>
+<span class="fc" id="L92">                bytes.writeBytes(chunk);</span>
+<span class="fc" id="L93">            }</span>
+<span class="fc" id="L94">            subscription.request(1);</span>
+<span class="fc" id="L95">        }</span>
+
+<span class="fc" id="L97">        @Override public void onError(Throwable failure) { result.completeExceptionally(failure); }</span>
+<span class="fc" id="L98">        @Override public void onComplete() { result.complete(bytes.toByteArray()); }</span>
+
+        private static ExternalDocumentProblem tooLarge() {
+<span class="fc" id="L101">            return new ExternalDocumentProblem(413, &quot;DOCUMENT_TOO_LARGE&quot;, &quot;The GitHub document or metadata exceeds the preview size limit.&quot;);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureGuidanceProfiles.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.snapshot</a> &gt; <span class="el_source">ArchitectureGuidanceProfiles.java</span></div><h1>ArchitectureGuidanceProfiles.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.catalog.definition.RetainedCatalogueDefinitions;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
+import com.taxonomy.catalog.relations.CatalogueDefinitionFingerprint;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.identity.StableIdentityHash;
+import java.util.function.Function;
+import org.springframework.stereotype.Service;
+
+/** Binds a prepared guidance profile to the catalogue edition used to build the graph. */
+@Service
+public class ArchitectureGuidanceProfiles {
+    public static final String DEFAULT_RESOURCE = &quot;/data/architecture-guidance/naf41.json&quot;;
+
+    private final CatalogueSourceJournal sources;
+    private final RetainedCatalogueDefinitions definitions;
+
+<span class="fc" id="L19">    public ArchitectureGuidanceProfiles(CatalogueSourceJournal sources, RetainedCatalogueDefinitions definitions) {</span>
+<span class="fc" id="L20">        this.sources = sources;</span>
+<span class="fc" id="L21">        this.definitions = definitions;</span>
+<span class="fc" id="L22">    }</span>
+
+    /**
+     * Only the fingerprint leaves the catalogue boundary. A retained snapshot takes
+     * precedence over a thread-bound catalogue. Neither may fall back to live data.
+     * Discard a live evaluation if the generation changed while it was running.
+     */
+    public &lt;T&gt; T evaluate(String workbook, String expectedDefinition, RootCatalogueSnapshot retained,
+                          Function&lt;String, T&gt; evaluator) {
+<span class="fc" id="L31">        var frozen = FrozenCatalogueContext.current();</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">        var generation = retained != null ? retained.catalogueProvenance()</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">                : frozen == null ? sources.current() : frozen.catalogueProvenance();</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">        if (!CatalogueDefinitionFingerprint.supportsStandardEdition(</span>
+<span class="pc" id="L35">                workbook, generation, CatalogueDefinition.standard())) return null;</span>
+        CatalogueDefinition definition;
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        if (retained != null) {</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">            definition = retained.catalogueDefinition() == null</span>
+<span class="pc" id="L39">                    ? CatalogueDefinition.standard() : retained.catalogueDefinition().definition();</span>
+        } else {
+<span class="fc bfc" id="L41" title="All 2 branches covered.">            definition = frozen == null ? definitions.forGeneration(generation) : frozen.definition();</span>
+        }
+<span class="fc" id="L43">        String fingerprint = CatalogueDefinitionFingerprint.of(definition);</span>
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">        if (!fingerprint.equals(expectedDefinition)</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">                || !CatalogueDefinitionFingerprint.supportsStandardEdition(workbook, generation, definition)) return null;</span>
+<span class="fc" id="L46">        String catalogue = StableIdentityHash.sha256(generation.id() + &quot;|&quot; + generation.workbook() + &quot;|&quot;</span>
+<span class="fc" id="L47">                + generation.overlay() + &quot;|&quot; + generation.relations() + &quot;|&quot; + fingerprint);</span>
+<span class="fc" id="L48">        T result = evaluator.apply(catalogue);</span>
+<span class="fc bfc" id="L49" title="All 6 branches covered.">        return retained != null || frozen != null || sources.isCurrent(generation.id()) ? result : null;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

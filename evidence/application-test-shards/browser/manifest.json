@@ -1,0 +1,340 @@
+{
+  "schemaVersion": 1,
+  "shard": "browser",
+  "commit": "79b25f08bfbd43b77b88a1ff686b71e44c379bb1",
+  "sourceTree": "62a6ac659f05187628378e2416095a0a3fec5119",
+  "buildId": "53204836373.1.browser",
+  "reports": [
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.DerivedMetadataAndSummaryTests.xml",
+      "className": "com.taxonomy.DerivedMetadataAndSummaryTests",
+      "sha256": "94e5d17c5b4b31ab391a788cc6714cad02309161f2ca2801f816dc08ceed1067",
+      "tests": 8,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.acceptance.ReformulationScenarioBrowserTest.xml",
+      "className": "com.taxonomy.acceptance.ReformulationScenarioBrowserTest",
+      "sha256": "2a88e0333cef450701f9fe4c86b1aa638cb53b805d79e7b63f2459ab336c4376",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.composition.architecture.ArchitectureBuildingBlockBrowserTest.xml",
+      "className": "com.taxonomy.composition.architecture.ArchitectureBuildingBlockBrowserTest",
+      "sha256": "afcd1868ed9ec367606740db8e078679cf3ea7ec4e1ba4ba0d8918a226cb9f8d",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.portfolio.reformulation.ReformulationBrowserTest.xml",
+      "className": "com.taxonomy.portfolio.reformulation.ReformulationBrowserTest",
+      "sha256": "b81cab66442d073d9d648cc33e2f9e5bc61e2b32a544ceff7ee545ffa403182a",
+      "tests": 5,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.AnalysisSnapshotAdoptionUiIT.xml",
+      "className": "com.taxonomy.AnalysisSnapshotAdoptionUiIT",
+      "sha256": "d619fcb011772121d1d73e529d3291a3f6a70311f823907116b93cd4686bce59",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.ArchiMateReturnUiIT.xml",
+      "className": "com.taxonomy.ArchiMateReturnUiIT",
+      "sha256": "b46dc6d6704c684eff66a14a01ef0b8d23334eea1ab2229262fbf30b2c1d3e61",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.ArchitectureStandSelectionBrowserIT.xml",
+      "className": "com.taxonomy.ArchitectureStandSelectionBrowserIT",
+      "sha256": "cfb4d38ce40c2367fb287a393ea1bf2d27c94c36059ae32762e167000e098017",
+      "tests": 34,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.ArchitectureWorkbenchUiIT.xml",
+      "className": "com.taxonomy.ArchitectureWorkbenchUiIT",
+      "sha256": "8df5f99ab79c629e270b549592ea9f82b069fcce6e6da7eb4b7f83a95449f7f3",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.ArchitectureWorkspaceBrowserIT.xml",
+      "className": "com.taxonomy.ArchitectureWorkspaceBrowserIT",
+      "sha256": "ff831fc1d3f86b2d3fc9195870e155c86def864dda5220cdc6505837f22c84eb",
+      "tests": 23,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.CompleteCopilotSessionIT.xml",
+      "className": "com.taxonomy.CompleteCopilotSessionIT",
+      "sha256": "419d8a5f68ac9c93e194f1a47af0587a87fb0bc6c0c0c18496117be7c616f3fc",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.CoreUiAcceptanceIT.xml",
+      "className": "com.taxonomy.CoreUiAcceptanceIT",
+      "sha256": "390951d8762eb3c6f14ce5b72d0f898c6c7cc0c3efb921a4091813ebcda03d0d",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.DocumentTemplateNavigationBrowserIT.xml",
+      "className": "com.taxonomy.DocumentTemplateNavigationBrowserIT",
+      "sha256": "fa61ba32ed3b6d60ba87e7d9df7d1454639777a5e9fb95f6d5883a2de1c657bd",
+      "tests": 21,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.OnnxBrowserBootstrapIT.xml",
+      "className": "com.taxonomy.OnnxBrowserBootstrapIT",
+      "sha256": "507e5c0187ba44f6b27d108d540ba1be54f229bbaf4e7fff03ebd0500e9c0704",
+      "tests": 16,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.PortfolioClientRoutingIT.xml",
+      "className": "com.taxonomy.PortfolioClientRoutingIT",
+      "sha256": "ac580003b5aae01439fc7321d3d1ac823db1c57f560210a495bd35d7e627e506",
+      "tests": 87,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.PortfolioMatrixReviewIT.xml",
+      "className": "com.taxonomy.PortfolioMatrixReviewIT",
+      "sha256": "07d039593337f0354f8ba335192c41b056d8a1c85c518a509e39a5e060e4c6a9",
+      "tests": 13,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.PortfolioRemediationLayoutIT.xml",
+      "className": "com.taxonomy.PortfolioRemediationLayoutIT",
+      "sha256": "6d26d3dbc0face568e66ee3c074f5f8a20ced75834141de5fdab1af70270cb50",
+      "tests": 8,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.PortfolioUiAcceptanceIT.xml",
+      "className": "com.taxonomy.PortfolioUiAcceptanceIT",
+      "sha256": "b06b4fd8ac84a99f0a0ed26736ee6e4dd177269c392902b74721b73e1c92c01d",
+      "tests": 4,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.RequirementLifecycleBrowserIT.xml",
+      "className": "com.taxonomy.RequirementLifecycleBrowserIT",
+      "sha256": "d487dfad57402b9ed5ec87b0fb17dfcdf0069a5ecb5804911f88c798bc95289a",
+      "tests": 10,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.SeleniumPostgresContainerIT.xml",
+      "className": "com.taxonomy.SeleniumPostgresContainerIT",
+      "sha256": "1181e2e88e3bbf34bf174718327b5ccab922e144009b53235712e8db588e8534",
+      "tests": 14,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.SharedAdminNavigationBrowserIT.xml",
+      "className": "com.taxonomy.SharedAdminNavigationBrowserIT",
+      "sha256": "a699f017e59e15b8d57ef73451a8a3db50925f2e61b7ae276c601b85e903f4df",
+      "tests": 9,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.SharedApplicationChromeBrowserIT.xml",
+      "className": "com.taxonomy.SharedApplicationChromeBrowserIT",
+      "sha256": "6aedfd10892d2a957a566d3ef77cf6711c187e47afcf1ae86dcaf7c8f433a76f",
+      "tests": 61,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.portfolio.reformulation.InventoryComparisonUiIT.xml",
+      "className": "com.taxonomy.portfolio.reformulation.InventoryComparisonUiIT",
+      "sha256": "570ce8e46a485c06523fe545e860cc5037f926c3a94ce804112c21146962553e",
+      "tests": 5,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.relations.controller.ProposalInboxStartupUiIT.xml",
+      "className": "com.taxonomy.relations.controller.ProposalInboxStartupUiIT",
+      "sha256": "fc889e8ddabbb7d018d1d037ae99635304ac9b46dbc7fbb37f82f31b60103487",
+      "tests": 2,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    }
+  ],
+  "coverage": {
+    "path": "coverage.exec",
+    "sha256": "24b1dd540c0f92c81a904ee671a025eba7178751781b40c2b00b03f6755385d4"
+  },
+  "timing": {
+    "durationSeconds": 1513.288,
+    "suites": [
+      {
+        "className": "com.taxonomy.PortfolioUiAcceptanceIT",
+        "durationSeconds": 251.028
+      },
+      {
+        "className": "com.taxonomy.acceptance.ReformulationScenarioBrowserTest",
+        "durationSeconds": 147.043
+      },
+      {
+        "className": "com.taxonomy.PortfolioClientRoutingIT",
+        "durationSeconds": 145.588
+      },
+      {
+        "className": "com.taxonomy.portfolio.reformulation.ReformulationBrowserTest",
+        "durationSeconds": 117.49
+      },
+      {
+        "className": "com.taxonomy.CompleteCopilotSessionIT",
+        "durationSeconds": 80.388
+      },
+      {
+        "className": "com.taxonomy.ArchitectureWorkspaceBrowserIT",
+        "durationSeconds": 67.417
+      },
+      {
+        "className": "com.taxonomy.SeleniumPostgresContainerIT",
+        "durationSeconds": 65.844
+      },
+      {
+        "className": "com.taxonomy.relations.controller.ProposalInboxStartupUiIT",
+        "durationSeconds": 63.614
+      },
+      {
+        "className": "com.taxonomy.portfolio.reformulation.InventoryComparisonUiIT",
+        "durationSeconds": 61.567
+      },
+      {
+        "className": "com.taxonomy.SharedApplicationChromeBrowserIT",
+        "durationSeconds": 59.699
+      },
+      {
+        "className": "com.taxonomy.CoreUiAcceptanceIT",
+        "durationSeconds": 56.308
+      },
+      {
+        "className": "com.taxonomy.ArchitectureStandSelectionBrowserIT",
+        "durationSeconds": 54.025
+      },
+      {
+        "className": "com.taxonomy.ArchitectureWorkbenchUiIT",
+        "durationSeconds": 51.843
+      },
+      {
+        "className": "com.taxonomy.AnalysisSnapshotAdoptionUiIT",
+        "durationSeconds": 49.275
+      },
+      {
+        "className": "com.taxonomy.ArchiMateReturnUiIT",
+        "durationSeconds": 44.869
+      },
+      {
+        "className": "com.taxonomy.composition.architecture.ArchitectureBuildingBlockBrowserTest",
+        "durationSeconds": 43.112
+      },
+      {
+        "className": "com.taxonomy.PortfolioMatrixReviewIT",
+        "durationSeconds": 37.495
+      },
+      {
+        "className": "com.taxonomy.PortfolioRemediationLayoutIT",
+        "durationSeconds": 36.368
+      },
+      {
+        "className": "com.taxonomy.DerivedMetadataAndSummaryTests",
+        "durationSeconds": 27.946
+      },
+      {
+        "className": "com.taxonomy.RequirementLifecycleBrowserIT",
+        "durationSeconds": 18.944
+      },
+      {
+        "className": "com.taxonomy.DocumentTemplateNavigationBrowserIT",
+        "durationSeconds": 13.321
+      },
+      {
+        "className": "com.taxonomy.SharedAdminNavigationBrowserIT",
+        "durationSeconds": 11.041
+      },
+      {
+        "className": "com.taxonomy.OnnxBrowserBootstrapIT",
+        "durationSeconds": 9.063
+      }
+    ]
+  }
+}

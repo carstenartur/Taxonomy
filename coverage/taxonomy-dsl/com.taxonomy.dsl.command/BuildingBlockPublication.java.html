@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>BuildingBlockPublication.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-dsl</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dsl.command</a> &gt; <span class="el_source">BuildingBlockPublication.java</span></div><h1>BuildingBlockPublication.java</h1><pre class="source lang-java linenums">package com.taxonomy.dsl.command;
+
+import com.taxonomy.dsl.ast.BlockAst;
+import com.taxonomy.dsl.ast.DocumentAst;
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks.*;
+import com.taxonomy.dsl.model.CatalogueReference;
+import com.taxonomy.dsl.serializer.TaxDslSerializer;
+import java.util.*;
+import static com.taxonomy.dsl.command.ArchitectureBuildingBlocks.*;
+
+/** Freeze explicitly selected portable graph data; project evidence and organisation assignments stay at source. */
+final class BuildingBlockPublication {
+    private BuildingBlockPublication() {}
+<span class="fc" id="L14">    private static final Set&lt;String&gt; ELEMENT_FIELDS = Set.of(&quot;title&quot;, &quot;description&quot;, &quot;taxonomy&quot;,</span>
+            &quot;x-admbw-type&quot;, &quot;x-admbw-catalogue-guid&quot;, &quot;x-admbw-catalogue-reference&quot;,
+            CatalogueReference.UUID_PROPERTY, CatalogueReference.TITLE_EN, CatalogueReference.TITLE_DE,
+            CatalogueReference.SOURCE, CatalogueReference.REFERENCE, CatalogueReference.EDITION, CatalogueReference.TERM);
+<span class="fc" id="L18">    record Graph(Map&lt;String, BlockAst&gt; elements, Map&lt;String, BlockAst&gt; relations) {}</span>
+
+    static String publish(ArchitectureDslCommands commands, String source, Definition definition) {
+<span class="fc" id="L21">        var blocks = ArchitectureSemanticPatch.index(source);</span>
+<span class="fc" id="L22">        var selected = new ArrayList&lt;BlockAst&gt;();</span>
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        for (String id : definition.elementIds()) {</span>
+<span class="fc" id="L24">            var element = require(blocks, &quot;element:&quot; + id);</span>
+<span class="fc" id="L25">            var fields = portable(element);</span>
+<span class="fc" id="L26">            commands.requireType(element.getHeaderTokens().get(2));</span>
+<span class="fc" id="L27">            selected.add(ArchitectureDslCommands.block(&quot;element&quot;, element.getHeaderTokens(), fields, null));</span>
+<span class="fc" id="L28">        }</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        for (var relation : definition.relations()) {</span>
+<span class="fc" id="L30">            var original = require(blocks, &quot;relation:&quot; + relation.id());</span>
+<span class="fc" id="L31">            properties(original);</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">            if (&quot;rejected&quot;.equals(original.property(&quot;status&quot;)))</span>
+<span class="fc" id="L33">                throw problem(&quot;BLOCK_REJECTED_RELATION&quot;, &quot;A rejected relationship cannot become a reusable proposal&quot;);</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">            if (!definition.elementIds().containsAll(List.of(relation.sourceId(), relation.targetId())))</span>
+<span class="nc" id="L35">                throw problem(&quot;BLOCK_OPEN_GRAPH&quot;, &quot;Both endpoints of every selected relationship must belong to the block&quot;);</span>
+<span class="fc" id="L36">            var fields = new TreeMap&lt;String, String&gt;();</span>
+<span class="fc" id="L37">            fields.put(&quot;status&quot;, &quot;proposed&quot;);</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            if (original.property(&quot;provenance&quot;) != null) fields.put(&quot;provenance&quot;, original.property(&quot;provenance&quot;));</span>
+<span class="fc" id="L39">            selected.add(ArchitectureDslCommands.block(&quot;relation&quot;, original.getHeaderTokens(), fields, null));</span>
+<span class="fc" id="L40">        }</span>
+<span class="fc" id="L41">        String graph = new TaxDslSerializer().serialize(new DocumentAst(null, selected));</span>
+<span class="fc" id="L42">        var publication = new Published(definition.blockId(), definition.version(), definition.title(), definition.description(), graph,</span>
+<span class="fc" id="L43">                definition.interfaceElementIds(), publicationDigest(definition.blockId(), definition.version(), definition.title(),</span>
+<span class="fc" id="L44">                definition.description(), graph, definition.interfaceElementIds()));</span>
+<span class="fc" id="L45">        String id = definitionViewId(publication.blockId(), publication.version());</span>
+<span class="fc" id="L46">        var existing = blocks.get(&quot;view:&quot; + id);</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        if (existing != null) {</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">            if (!read(existing).equals(publication)) throw problem(&quot;IMMUTABLE_BLOCK_VERSION&quot;, &quot;Publish changed graph content under a new block version&quot;);</span>
+<span class="fc" id="L49">            return source;</span>
+        }
+<span class="fc" id="L51">        var fields = new TreeMap&lt;String, String&gt;();</span>
+<span class="fc" id="L52">        fields.put(KIND, DEFINITION); fields.put(ID, publication.blockId()); fields.put(VERSION, publication.version());</span>
+<span class="fc" id="L53">        fields.put(&quot;title&quot;, publication.title()); fields.put(&quot;description&quot;, publication.description());</span>
+<span class="fc" id="L54">        fields.put(GRAPH, publication.graphDsl()); fields.put(DIGEST, publication.digest());</span>
+<span class="fc" id="L55">        fields.put(INTERFACES, lines(publication.interfaceElementIds()));</span>
+<span class="fc" id="L56">        fields.put(RELATIONS, lines(definition.relations().stream().map(ArchitectureCommand.RelationKey::id).toList()));</span>
+<span class="fc" id="L57">        String next = ArchitectureSemanticPatch.replace(source, null, view(id, definition.elementIds(), fields));</span>
+<span class="fc" id="L58">        commands.validateReconciledSource(source, next);</span>
+<span class="fc" id="L59">        return next;</span>
+    }
+
+    static Published read(BlockAst view) {
+<span class="fc" id="L63">        requireView(view, DEFINITION, definitionViewId(view.property(ID), view.property(VERSION)));</span>
+<span class="fc" id="L64">        var publication = new Published(view.property(ID), view.property(VERSION), view.property(&quot;title&quot;), view.property(&quot;description&quot;),</span>
+<span class="fc" id="L65">                view.property(GRAPH), lines(view.property(INTERFACES)), view.property(DIGEST));</span>
+<span class="fc" id="L66">        var graph = graph(publication.graphDsl(), publication.interfaceElementIds());</span>
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">        if (view.propertyValues(&quot;include&quot;).size() != graph.elements().size()</span>
+<span class="pc bpc" id="L68" title="1 of 2 branches missed.">                || !Set.copyOf(view.propertyValues(&quot;include&quot;)).equals(graph.elements().keySet())</span>
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">                || !lines(view.property(RELATIONS)).equals(graph.relations().keySet()))</span>
+<span class="nc" id="L70">            throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Published view membership differs from its frozen graph&quot;);</span>
+<span class="fc" id="L71">        return publication;</span>
+    }
+
+    static Graph graph(String source, Set&lt;String&gt; interfaces) {
+<span class="fc" id="L75">        text(source, MAX_GRAPH_CHARS, false);</span>
+<span class="fc" id="L76">        var elements = new TreeMap&lt;String, BlockAst&gt;();</span>
+<span class="fc" id="L77">        var relations = new TreeMap&lt;String, BlockAst&gt;();</span>
+<span class="fc" id="L78">        var blocks = ArchitectureSemanticPatch.index(source);</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (!new TaxDslSerializer().serialize(new DocumentAst(null, List.copyOf(blocks.values()))).equals(source))</span>
+<span class="fc" id="L80">            throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Published graph data must be complete canonical DSL&quot;);</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        for (var block : blocks.values()) {</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">            if (!block.getChildren().isEmpty()) throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Nested graph members are not supported&quot;);</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            if (&quot;element&quot;.equals(block.getKind())) {</span>
+<span class="pc bpc" id="L84" title="2 of 4 branches missed.">                if (block.getHeaderTokens().size() != 3 || !&quot;type&quot;.equals(block.getHeaderTokens().get(1)))</span>
+<span class="nc" id="L85">                    throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;A graph element needs one exact type&quot;);</span>
+<span class="fc" id="L86">                String id = block.getHeaderTokens().getFirst();</span>
+<span class="fc" id="L87">                identifier(id, 128); identifier(block.getHeaderTokens().get(2), 128);</span>
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">                if (!properties(block).equals(portable(block))) throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Publication contains nonportable element fields&quot;);</span>
+<span class="fc" id="L89">                elements.put(id, block);</span>
+<span class="pc bpc" id="L90" title="1 of 2 branches missed.">            } else if (&quot;relation&quot;.equals(block.getKind())) {</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">                if (block.getHeaderTokens().size() != 3) throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Invalid graph relationship&quot;);</span>
+<span class="fc" id="L92">                block.getHeaderTokens().forEach(id -&gt; identifier(id, 128));</span>
+<span class="fc" id="L93">                var fields = properties(block);</span>
+<span class="pc bpc" id="L94" title="2 of 4 branches missed.">                if (!Set.of(&quot;status&quot;, &quot;provenance&quot;).containsAll(fields.keySet()) || !&quot;proposed&quot;.equals(fields.get(&quot;status&quot;)))</span>
+<span class="nc" id="L95">                    throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Publication relationships are proposals, without project evidence&quot;);</span>
+<span class="fc" id="L96">                fields.values().forEach(value -&gt; text(value, 8000, true));</span>
+<span class="fc" id="L97">                relations.put(String.join(&quot; &quot;, block.getHeaderTokens()), block);</span>
+<span class="pc" id="L98">            } else throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;A published graph may contain only elements and relationships&quot;);</span>
+<span class="fc" id="L99">        }</span>
+<span class="pc bpc" id="L100" title="3 of 6 branches missed.">        if (elements.isEmpty() || elements.size() &gt; MAX_ELEMENTS || relations.size() &gt; MAX_RELATIONS)</span>
+<span class="nc" id="L101">            throw problem(&quot;BLOCK_LIMIT&quot;, &quot;Publication graph exceeds its bounded size&quot;);</span>
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">        if (!elements.keySet().containsAll(interfaces)) throw problem(&quot;BLOCK_INTERFACE_BINDINGS&quot;, &quot;Unknown published interface&quot;);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        for (var edge : relations.values()) {</span>
+<span class="pc bpc" id="L104" title="2 of 4 branches missed.">            if (!elements.containsKey(edge.getHeaderTokens().get(0)) || !elements.containsKey(edge.getHeaderTokens().get(2)))</span>
+<span class="nc" id="L105">                throw problem(&quot;BLOCK_OPEN_GRAPH&quot;, &quot;A published relationship has an endpoint outside the graph&quot;);</span>
+<span class="fc" id="L106">        }</span>
+<span class="fc" id="L107">        return new Graph(Map.copyOf(elements), Map.copyOf(relations));</span>
+    }
+
+    private static Map&lt;String, String&gt; portable(BlockAst element) {
+<span class="fc" id="L111">        var fields = properties(element);</span>
+<span class="fc" id="L112">        fields.keySet().retainAll(ELEMENT_FIELDS);</span>
+<span class="fc" id="L113">        text(fields.get(&quot;title&quot;), 8000, false);</span>
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">        fields.forEach((key, value) -&gt; text(value, CatalogueReference.TERM.equals(key) ? 128 * 1024 : 8000, true));</span>
+<span class="fc" id="L115">        return fields;</span>
+    }
+    private static BlockAst require(Map&lt;String, BlockAst&gt; blocks, String key) {
+<span class="fc" id="L118">        var block = blocks.get(key);</span>
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">        if (block == null) throw problem(&quot;BLOCK_MEMBER_NOT_FOUND&quot;, &quot;The selected graph member is not present: &quot; + key);</span>
+<span class="fc" id="L120">        return block;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

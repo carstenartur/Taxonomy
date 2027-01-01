@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>LiveCandidateReview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">LiveCandidateReview.java</span></div><h1>LiveCandidateReview.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.RelationReviewPreview;
+import com.taxonomy.dto.RelationSearchReport;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static com.taxonomy.dto.RelationReviewPreview.*;
+import static com.taxonomy.dto.RelationSearchModel.*;
+
+/** Per-run, bounded presentation of validated findings. Omit whole entries, never shorten a quote. */
+public final class LiveCandidateReview {
+<span class="fc" id="L18">    private static final ObjectMapper JSON = new ObjectMapper();</span>
+    // Independent limits keep a large cohort of sources from crowding out all relationships.
+    private static final int MAX_SECTION_BYTES = 32 * 1024;
+    private final String policy;
+<span class="fc" id="L22">    private final Map&lt;String, Source&gt; sources = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L23">    private final List&lt;Relationship&gt; edges = new ArrayList&lt;&gt;();</span>
+    private int sourceBytes, edgeBytes;
+    private boolean truncated;
+    private RelationReviewPreview cached;
+
+<span class="fc" id="L28">    LiveCandidateReview(String policy) { this.policy = policy; }</span>
+
+    /** In distributed runs only the coordinator's combined, admitted report can speak for all tasks. */
+    public static RelationReviewPreview from(RelationSearchReport report) {
+<span class="pc bpc" id="L32" title="1 of 4 branches missed.">        if (report == null || !CandidateCohort.isReviewPolicy(report.policy())) return null;</span>
+<span class="fc" id="L33">        var review = new LiveCandidateReview(report.policy());</span>
+<span class="fc" id="L34">        review.retain(report);</span>
+<span class="fc" id="L35">        return review.snapshot();</span>
+    }
+
+    void retain(RelationSearchReport previous) {
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">        if (!policy.equals(previous.policy())) return;</span>
+<span class="fc" id="L40">        previous.sources().forEach(this::assessed);</span>
+<span class="fc" id="L41">        previous.result().edges().forEach(this::verified);</span>
+<span class="fc" id="L42">    }</span>
+
+    private static Part part(Contribution part) {
+<span class="fc" id="L45">        return new Part(new Endpoint(part.source().id()), part.text(), part.quote(), part.condition());</span>
+    }
+
+    void assessed(SourceAssessment source) {
+<span class="fc" id="L49">        var id = source.node().id();</span>
+<span class="fc" id="L50">        var item = new Source(new Endpoint(id), source.contributions().stream().map(LiveCandidateReview::part).toList(),</span>
+<span class="fc" id="L51">                source.rationale(), source.question());</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        if (item.equals(sources.get(id))) return;</span>
+<span class="fc" id="L53">        cached = null;</span>
+<span class="fc" id="L54">        var previous = sources.remove(id);</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (previous != null) sourceBytes -= JSON.writeValueAsBytes(previous).length + 1;</span>
+<span class="fc" id="L56">        int bytes = JSON.writeValueAsBytes(item).length + 1;</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (bytes &gt; MAX_SECTION_BYTES - sourceBytes) { truncated = true; return; }</span>
+<span class="fc" id="L58">        sources.put(id, item);</span>
+<span class="fc" id="L59">        sourceBytes += bytes;</span>
+<span class="fc" id="L60">    }</span>
+
+    void verified(Edge edge) {
+<span class="fc" id="L63">        var proof = edge.evidence();</span>
+<span class="pc bpc" id="L64" title="2 of 6 branches missed.">        if (proof == null || proof.outcome() != Outcome.VERIFIED || !edge.target().id().equals(proof.targetId())) return;</span>
+<span class="fc" id="L65">        var item = new Relationship(part(edge.contribution()), new Endpoint(edge.target().id()), edge.type(), edge.direction(),</span>
+<span class="fc" id="L66">                new Evidence(proof.targetId(), proof.outcome(), proof.contribution(), proof.quote(), proof.necessity(),</span>
+<span class="fc" id="L67">                        proof.condition(), proof.alternativeGroup(), proof.rationale(),</span>
+<span class="fc" id="L68">                        proof.preparedEvidence().stream().map(Guard::from).toList()));</span>
+<span class="fc" id="L69">        cached = null;</span>
+<span class="fc" id="L70">        int bytes = JSON.writeValueAsBytes(item).length + 1;</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (bytes &gt; MAX_SECTION_BYTES - edgeBytes) { truncated = true; return; }</span>
+<span class="fc" id="L72">        edges.add(item);</span>
+<span class="fc" id="L73">        edgeBytes += bytes;</span>
+<span class="fc" id="L74">    }</span>
+
+    RelationReviewPreview snapshot() {
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        if (cached == null) cached = new RelationReviewPreview(policy, List.copyOf(sources.values()), new Findings(edges), truncated);</span>
+<span class="fc" id="L78">        return cached;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

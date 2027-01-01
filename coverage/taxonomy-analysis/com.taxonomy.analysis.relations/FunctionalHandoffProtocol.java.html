@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FunctionalHandoffProtocol.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">FunctionalHandoffProtocol.java</span></div><h1>FunctionalHandoffProtocol.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dto.RelationSearchModel.Contribution;
+import com.taxonomy.dto.RelationSearchModel.Direction;
+import com.taxonomy.dto.RelationSearchModel.Handoff;
+import com.taxonomy.dto.RelationSearchModel.Node;
+import com.taxonomy.dto.RelationSearchModel.Query;
+import tools.jackson.databind.JsonNode;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Optional source-pass proposals; eligibility for a catalogue route is checked again before dispatch. */
+final class FunctionalHandoffProtocol {
+    private FunctionalHandoffProtocol() { }
+    static final String EXTRACT = &quot;&quot;&quot;
+            A contribution may propose one functional handoff toward a requested outcome. Use handoff=null if none.
+            From the original alone select a concrete end-to-end operation. goalQuote is its unique exact source passage;
+            actorQuote and objectQuote identify the responsible actor and the SAME business object verbatim.
+            Reuse these exact anchors across steps of that operation. Describe inputState and outputState precisely
+            (including object identity and any relevant failure conditions), reuse a predecessor's result as the next input.
+            If preceding proposals are provided, their anchors and boundary states are a shared vocabulary, not evidence.
+            When your proposed operation really continues the same object at the same node, reuse the preceding
+            outputState verbatim as inputState (and the same goal/actor/object anchors). Disagree when unwarranted.
+            START, INTERMEDIATE, END describe the step within the operation. A permission alone never delivers the object.
+            Choose a concrete peerId from flowPeers only if its catalogue function is a plausible counterpart.
+            flowRoutes lists candidate catalogue directions by the assessed node's taxonomy (type:direction:peer taxonomy).
+            type and direction describe the proposed catalogue edge relative to the assessed node; transfer separately
+            describes the operational transfer relative to that node. If unmapped use empty peerId/type and null directions.
+            Explanations and implementation choices are design proposals. Keep uncertainty, alternatives and constraints.
+            &quot;&quot;&quot;;
+    /** Same proposal fields and independent checks, with room for the concrete counterparts on smaller requests. */
+    static final String BOUNDED_BRANCH_EXTRACT = &quot;&quot;&quot;
+            An optional handoff proposes one step toward a required operation; use null if unsupported.
+            Choose unique verbatim original goalQuote, actorQuote and objectQuote. Keep the same actor and business
+            object across steps. Give separate requested effects distinct goals. Trace failure, permission, restart
+            and repetition with their actual effects. Permission alone is not delivery.
+            Describe precise inputState/outputState with identity and failure conditions. For a true continuation
+            at the same node reuse its predecessor's exact anchors and outputState as inputState. Prior proposals
+            supply vocabulary only. Mark START, INTERMEDIATE or END within the operation.
+            Choose a plausible peerId only from flowPeers. flowRoutes lists type:direction:peer taxonomy per source
+            taxonomy. type/direction describe the catalogue edge, transfer the operational direction relative to
+            the assessed node. If unmapped use empty peerId/type and null directions.
+            For one fixed Boolean decision, branch.propositionQuote uniquely quotes the SAME source decision on
+            both branches; holds gives its polarity. conditionQuote uniquely quotes the complete original guard
+            and equals the contribution condition. A later state change is a different decision. For unconditional,
+            ambiguous, multiple or unquoted guards use branch=null and retain all conditions in text.
+            &quot;&quot;&quot;;
+    static final String GAP_SEARCH = &quot;&quot;&quot;
+            Search backwards from the result actually required by the original text. The reachedBoundary and any
+            neededBoundary are search leads only. Which concrete catalogue function takes the SAME object in the
+            reached state, and transfers it to the result side? If one step is supported, identify its exact
+            goalQuote, actorQuote and objectQuote and reuse the precise boundary state. Describe an END only if this
+            step delivers the requested outcome. An INTERMEDIATE step must identify the actual next state and node.
+            Do not equate a role, access permission or similar name with delivery or assume that a retry succeeded.
+            If no offered node can make this transfer, return REJECT or UNRESOLVED. Preserve all conditions.
+            &quot;&quot;&quot;;
+
+    static final String BEFORE_SEARCH = &quot;&quot;&quot;
+            The proposed completion has no matching preceding transfer. requiredBeforeBoundary describes the exact
+            object state needed at its input, not evidence that the object already arrived. Work backwards from
+            that boundary using only the original requirement and the offered catalogue functions. Propose one
+            earlier transfer whose output reaches that exact endpoint and state with the same goalQuote, actorQuote
+            and objectQuote. Select START only if this step begins the required operation; otherwise INTERMEDIATE.
+            Preserve the original guards and object identity. A role assignment, matching label or permission alone
+            cannot deliver the object. If a concrete earlier transfer cannot be supported, REJECT or leave UNRESOLVED.
+            This is a new proposal and will require separate navigation and independent verification.
+            &quot;&quot;&quot;;
+
+    static final String CHECK = &quot;&quot;&quot;
+            For the named peer, independently examine the proposed functional handoff against the original and both
+            catalogue descriptions. Check the same actor, object identity, state change, operational direction and
+            conditions separately from the catalogue direction. A supporting permission, generic connection or similar
+            wording alone does not accomplish the transfer. Explain gaps in the rationale. At VERIFY also return
+            handoffConfirmed, true only if the verified edge actually accounts for this precise operational step.
+            &quot;&quot;&quot;;
+
+    static final String BRANCH_EXTRACT = &quot;&quot;&quot;
+            Review required failure, permission, restart and repeated-delivery outcomes when present in the original.
+            Give a distinct goalQuote to a separately requested effect. Trace the same object's actual response.
+            For a guarded step, branch may identify ONE fixed Boolean decision of this operation. Use three fields:
+            propositionQuote uniquely quotes the same original decision in both branches; holds states its polarity;
+            conditionQuote uniquely quotes this branch's entire original condition and equals the contribution condition.
+            Repeat the same propositionQuote across matching and opposite branches. A changing state at another point
+            in time is not the same fixed decision. For multiple, ambiguous or unquoted conditions, use branch=null
+            and preserve the full condition as text. Unconditional steps also have branch=null.
+            &quot;&quot;&quot;;
+    static final String BRANCH_CHECK = &quot;&quot;&quot;
+            Confirm a proposed branch only if its original proposition is the same fixed decision for the operation,
+            its polarity matches the complete quoted condition, and the described transition respects that outcome.
+            A failed check, missing permission or repeated delivery needs the specified effect on the same object.
+            Retain any additional verifier condition. Use handoffConfirmed=false when the branch is unsupported.
+            &quot;&quot;&quot;;
+
+<span class="fc" id="L97">    record Peer(String id, String root, String name) {}</span>
+    static List&lt;Peer&gt; peers(List&lt;Node&gt; nodes) {
+<span class="fc" id="L99">        var byRoot = new LinkedHashMap&lt;String, java.util.ArrayDeque&lt;Node&gt;&gt;();</span>
+<span class="pc bpc" id="L100" title="1 of 2 branches missed.">        nodes.stream().filter(n -&gt; !n.container()).forEach(n -&gt; byRoot.computeIfAbsent(n.root(),</span>
+<span class="fc" id="L101">                unused -&gt; new java.util.ArrayDeque&lt;&gt;()).add(n));</span>
+<span class="fc" id="L102">        var peers = new java.util.ArrayList&lt;Peer&gt;();</span>
+<span class="fc bfc" id="L103" title="All 4 branches covered.">        while (!byRoot.isEmpty() &amp;&amp; peers.size() &lt; 32) {</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">            for (var queue : byRoot.values()) {</span>
+<span class="fc" id="L105">                var n = queue.remove();</span>
+<span class="fc" id="L106">                peers.add(new Peer(n.id(), n.root(), n.name()));</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">                if (peers.size() == 32) break;</span>
+<span class="fc" id="L108">            }</span>
+<span class="fc" id="L109">            byRoot.values().removeIf(java.util.ArrayDeque::isEmpty);</span>
+        }
+<span class="fc" id="L111">        return List.copyOf(peers);</span>
+    }
+
+    static Map&lt;String, Object&gt; schema(JsonNode peers, boolean branches) {
+<span class="fc" id="L115">        var fields = new LinkedHashMap&lt;String, Object&gt;();</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        for (String key : List.of(&quot;goalQuote&quot;, &quot;actorQuote&quot;, &quot;objectQuote&quot;, &quot;inputState&quot;, &quot;outputState&quot;))</span>
+<span class="fc" id="L117">            fields.put(key, Map.of(&quot;type&quot;, &quot;string&quot;, &quot;minLength&quot;, 1, &quot;maxLength&quot;, 600));</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">        if (branches) {</span>
+<span class="fc" id="L119">            var quote = Map.of(&quot;type&quot;, &quot;string&quot;, &quot;minLength&quot;, 1, &quot;maxLength&quot;, 400);</span>
+<span class="fc" id="L120">            var branchFields = Map.of(&quot;propositionQuote&quot;, quote, &quot;holds&quot;, Map.of(&quot;type&quot;, &quot;boolean&quot;), &quot;conditionQuote&quot;, quote);</span>
+<span class="fc" id="L121">            fields.put(&quot;branch&quot;, Map.of(&quot;anyOf&quot;, List.of(Map.of(&quot;type&quot;, &quot;object&quot;, &quot;properties&quot;, branchFields,</span>
+<span class="fc" id="L122">                    &quot;required&quot;, List.of(&quot;propositionQuote&quot;, &quot;holds&quot;, &quot;conditionQuote&quot;), &quot;additionalProperties&quot;, false),</span>
+<span class="fc" id="L123">                    Map.of(&quot;type&quot;, &quot;null&quot;))));</span>
+        }
+<span class="fc" id="L125">        var ids = new java.util.ArrayList&lt;String&gt;(); ids.add(&quot;&quot;);</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        for (var peer : peers) ids.add(peer.path(&quot;id&quot;).asString());</span>
+<span class="fc" id="L127">        fields.put(&quot;peerId&quot;, Map.of(&quot;type&quot;, &quot;string&quot;, &quot;enum&quot;, ids));</span>
+<span class="fc" id="L128">        var types = new java.util.ArrayList&lt;String&gt;(); types.add(&quot;&quot;);</span>
+<span class="fc bfc" id="L129" title="All 4 branches covered.">        for (var type : com.taxonomy.model.RelationType.values()) if (RelationDiscoveryPolicy.automatic(type)) types.add(type.name());</span>
+<span class="fc" id="L130">        fields.put(&quot;type&quot;, Map.of(&quot;type&quot;, &quot;string&quot;, &quot;enum&quot;, types));</span>
+<span class="fc" id="L131">        var direction = Map.of(&quot;anyOf&quot;, List.of(Map.of(&quot;type&quot;, &quot;string&quot;, &quot;enum&quot;, List.of(&quot;OUTGOING&quot;, &quot;INCOMING&quot;)), Map.of(&quot;type&quot;, &quot;null&quot;)));</span>
+<span class="fc" id="L132">        fields.put(&quot;direction&quot;, direction); fields.put(&quot;transfer&quot;, direction);</span>
+<span class="fc" id="L133">        fields.put(&quot;position&quot;, Map.of(&quot;type&quot;, &quot;string&quot;, &quot;enum&quot;, List.of(&quot;START&quot;, &quot;INTERMEDIATE&quot;, &quot;END&quot;)));</span>
+<span class="fc" id="L134">        return Map.of(&quot;anyOf&quot;, List.of(Map.of(&quot;type&quot;, &quot;object&quot;, &quot;properties&quot;, fields,</span>
+<span class="fc" id="L135">                &quot;required&quot;, List.copyOf(fields.keySet()), &quot;additionalProperties&quot;, false), Map.of(&quot;type&quot;, &quot;null&quot;)));</span>
+    }
+
+    static Handoff parse(JsonNode value, String original, Node source, List&lt;Peer&gt; peers) {
+<span class="nc" id="L139">        return parse(value, original, source, peers, false);</span>
+    }
+    static Handoff parse(JsonNode value, String original, Node source, List&lt;Peer&gt; peers, boolean branches) {
+<span class="fc bfc" id="L142" title="All 4 branches covered.">        if (value == null || value.isNull()) return null;</span>
+        try {
+<span class="fc" id="L144">            var fields = new java.util.HashSet&lt;&gt;(Set.of(&quot;goalQuote&quot;,&quot;actorQuote&quot;,&quot;objectQuote&quot;,&quot;inputState&quot;,&quot;outputState&quot;,</span>
+                    &quot;peerId&quot;,&quot;type&quot;,&quot;direction&quot;,&quot;transfer&quot;,&quot;position&quot;));
+<span class="fc bfc" id="L146" title="All 4 branches covered.">            if (branches &amp;&amp; value.has(&quot;branch&quot;)) fields.add(&quot;branch&quot;);</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">            if (!value.propertyNames().equals(fields)) throw new IllegalArgumentException();</span>
+<span class="fc" id="L148">            Handoff.Branch branch = null;</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">            if (value.hasNonNull(&quot;branch&quot;)) {</span>
+<span class="fc" id="L150">                var input = value.path(&quot;branch&quot;);</span>
+<span class="pc bpc" id="L151" title="1 of 2 branches missed.">                if (!input.propertyNames().equals(Set.of(&quot;propositionQuote&quot;, &quot;holds&quot;, &quot;conditionQuote&quot;))</span>
+<span class="pc bpc" id="L152" title="1 of 2 branches missed.">                        || !input.path(&quot;holds&quot;).isBoolean()) throw new IllegalArgumentException();</span>
+<span class="fc" id="L153">                branch = new Handoff.Branch(field(input, &quot;propositionQuote&quot;), input.path(&quot;holds&quot;).asBoolean(),</span>
+<span class="fc" id="L154">                        field(input, &quot;conditionQuote&quot;));</span>
+            }
+<span class="fc" id="L156">            var handoff = new Handoff(field(value, &quot;goalQuote&quot;), field(value, &quot;actorQuote&quot;), field(value, &quot;objectQuote&quot;),</span>
+<span class="fc" id="L157">                    field(value, &quot;inputState&quot;), field(value, &quot;outputState&quot;), field(value, &quot;peerId&quot;),</span>
+<span class="fc" id="L158">                    field(value, &quot;type&quot;), direction(value, &quot;direction&quot;), direction(value, &quot;transfer&quot;),</span>
+<span class="fc" id="L159">                    Handoff.Position.valueOf(field(value, &quot;position&quot;)), branch);</span>
+<span class="pc bpc" id="L160" title="1 of 6 branches missed.">            if (!handoff.groundedIn(original) || !handoff.peerId().isEmpty() &amp;&amp; (source.id().equals(handoff.peerId())</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">                    || peers.stream().noneMatch(p -&gt; p.id().equals(handoff.peerId()))</span>
+<span class="pc bpc" id="L162" title="1 of 2 branches missed.">                    || !RelationDiscoveryPolicy.automatic(com.taxonomy.model.RelationType.valueOf(handoff.type()))))</span>
+<span class="fc" id="L163">                throw new IllegalArgumentException();</span>
+<span class="fc" id="L164">            return handoff;</span>
+<span class="fc" id="L165">        } catch (IllegalArgumentException invalid) {</span>
+<span class="fc" id="L166">            throw new RelationSearchEngine.InvalidResponseException(&quot;Functional handoff has invalid source, peer, route or state&quot;);</span>
+        }
+    }
+
+    private static String field(JsonNode value, String key) {
+<span class="fc" id="L171">        var item = value.path(key);</span>
+<span class="pc bpc" id="L172" title="2 of 4 branches missed.">        if (!item.isString() || item.asString().length() &gt; 600) throw new IllegalArgumentException();</span>
+<span class="fc" id="L173">        return item.asString();</span>
+    }
+    private static Direction direction(JsonNode value, String key) {
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        return value.path(key).isNull() ? null : Direction.valueOf(field(value, key));</span>
+    }
+
+    static boolean offered(Query query) {
+<span class="fc" id="L180">        var handoff = query.contribution().handoff();</span>
+<span class="fc bfc" id="L181" title="All 4 branches covered.">        return handoff != null &amp;&amp; query.candidates().stream().anyMatch(n -&gt; handoff.matches(n.id(), query.type(), query.direction()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

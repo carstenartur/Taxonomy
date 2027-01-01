@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueTerm.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">CatalogueTerm.java</span></div><h1>CatalogueTerm.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.List;
+
+/** Wording retained from one catalogue row and the curated aliases admitted for that edition. */
+@JsonInclude(JsonInclude.Include.NON_EMPTY)
+public record CatalogueTerm(String nameEn, String nameDe, String descriptionEn, String descriptionDe,
+                            List&lt;String&gt; aliasesEn, List&lt;String&gt; aliasesDe) {
+<span class="fc" id="L10">    public CatalogueTerm {</span>
+<span class="fc" id="L11">        aliasesEn = clean(aliasesEn);</span>
+<span class="fc" id="L12">        aliasesDe = clean(aliasesDe);</span>
+<span class="fc" id="L13">    }</span>
+
+    private static List&lt;String&gt; clean(List&lt;String&gt; values) {
+<span class="pc bpc" id="L16" title="2 of 6 branches missed.">        return values == null ? List.of() : values.stream().filter(s -&gt; s != null &amp;&amp; !s.isBlank()).distinct().toList();</span>
+    }
+
+<span class="fc bfc" id="L19" title="All 2 branches covered.">    public String name(boolean german) { return german ? nameDe : nameEn; }</span>
+    /** A translated catalogue title is appropriate only when the model still uses that catalogue's title. */
+    public static String displayLabel(String label, CatalogueTerm term, boolean german) {
+<span class="pc bpc" id="L22" title="1 of 8 branches missed.">        if (term == null || label == null || !label.equals(term.name(!german))) return label;</span>
+<span class="fc" id="L23">        String translated = term.name(german);</span>
+<span class="pc bpc" id="L24" title="2 of 4 branches missed.">        return translated == null || translated.isBlank() ? label : translated;</span>
+    }
+<span class="fc bfc" id="L26" title="All 2 branches covered.">    public String description(boolean german) { return german ? descriptionDe : descriptionEn; }</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">    public List&lt;String&gt; aliases(boolean german) { return german ? aliasesDe : aliasesEn; }</span>
+
+    public boolean hasExplanation(boolean german) {
+<span class="pc bpc" id="L30" title="2 of 6 branches missed.">        return description(german) != null &amp;&amp; !description(german).isBlank() || !aliases(german).isEmpty();</span>
+    }
+
+    public static CatalogueTerm described(String en, String de, String descriptionEn, String descriptionDe) {
+<span class="pc bpc" id="L34" title="1 of 8 branches missed.">        if ((descriptionEn == null || descriptionEn.isBlank()) &amp;&amp; (descriptionDe == null || descriptionDe.isBlank())) return null;</span>
+<span class="fc" id="L35">        return new CatalogueTerm(en, de, descriptionEn, descriptionDe, List.of(), List.of());</span>
+    }
+
+    public static CatalogueTerm from(TaxonomyNodeDto row) {
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        if (row == null) return null;</span>
+<span class="fc" id="L40">        var term = new CatalogueTerm(row.getNameEn(), row.getNameDe(), row.getDescriptionEn(), row.getDescriptionDe(),</span>
+<span class="fc" id="L41">                row.getCatalogueAliasesEn(), row.getCatalogueAliasesDe());</span>
+<span class="fc bfc" id="L42" title="All 4 branches covered.">        return term.hasExplanation(true) || term.hasExplanation(false) ? term : null;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

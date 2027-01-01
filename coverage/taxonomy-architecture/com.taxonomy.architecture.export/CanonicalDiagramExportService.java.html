@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CanonicalDiagramExportService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-architecture</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.architecture.export</a> &gt; <span class="el_source">CanonicalDiagramExportService.java</span></div><h1>CanonicalDiagramExportService.java</h1><pre class="source lang-java linenums">package com.taxonomy.architecture.export;
+
+import com.taxonomy.archimate.ArchiMateModel;
+import com.taxonomy.archimate.ArchiMateExportMetadata;
+import com.taxonomy.diagram.DiagramEdge;
+import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.diagram.DiagramNode;
+import com.taxonomy.export.ArchiMateDiagramService;
+import com.taxonomy.export.FunctionalExchange;
+import com.taxonomy.archimate.exchange.ArchiMateXmlExporter;
+import com.taxonomy.export.VisioDiagramService;
+import com.taxonomy.export.VisioPackageBuilder;
+import com.taxonomy.visio.VisioDocument;
+import com.taxonomy.visio.VisioExportMetadata;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Serializes an already selected canonical diagram without analysis, selection
+ * or mutable preference lookups.
+ */
+@Service
+public class CanonicalDiagramExportService {
+
+    private final VisioDiagramService visioDiagramService;
+    private final VisioPackageBuilder visioPackageBuilder;
+    private final ArchiMateDiagramService archiMateDiagramService;
+    private final ArchiMateXmlExporter archiMateXmlExporter;
+
+    public CanonicalDiagramExportService(
+            VisioDiagramService visioDiagramService,
+            VisioPackageBuilder visioPackageBuilder,
+            ArchiMateDiagramService archiMateDiagramService,
+<span class="fc" id="L39">            ArchiMateXmlExporter archiMateXmlExporter) {</span>
+<span class="fc" id="L40">        this.visioDiagramService = visioDiagramService;</span>
+<span class="fc" id="L41">        this.visioPackageBuilder = visioPackageBuilder;</span>
+<span class="fc" id="L42">        this.archiMateDiagramService = archiMateDiagramService;</span>
+<span class="fc" id="L43">        this.archiMateXmlExporter = archiMateXmlExporter;</span>
+<span class="fc" id="L44">    }</span>
+
+    public byte[] exportAsArchiMate(DiagramModel canonicalDiagram) {
+<span class="fc" id="L47">        DiagramModel diagram = requireCanonicalDiagram(canonicalDiagram);</span>
+<span class="fc" id="L48">        ArchiMateModel model = archiMateDiagramService.convert(diagram);</span>
+<span class="fc" id="L49">        return archiMateXmlExporter.export(model);</span>
+    }
+
+    public ArchiMateModel prepareArchiMate(DiagramModel canonicalDiagram, ArchiMateExportMetadata metadata) {
+<span class="fc" id="L53">        return archiMateDiagramService.convert(requireCanonicalDiagram(canonicalDiagram), metadata);</span>
+    }
+
+    public byte[] exportAsArchiMate(DiagramModel canonicalDiagram, ArchiMateExportMetadata metadata) {
+<span class="fc" id="L57">        return serializeArchiMate(prepareArchiMate(canonicalDiagram, metadata));</span>
+    }
+
+    /** Serialize and validate an already prepared model once, including bundle exports. */
+    public byte[] serializeArchiMate(ArchiMateModel model) {
+<span class="fc" id="L62">        return archiMateXmlExporter.export(model);</span>
+    }
+
+    public byte[] exportAsVisio(DiagramModel canonicalDiagram) {
+<span class="fc" id="L66">        return exportAsVisio(canonicalDiagram, VisioExportMetadata.unbound());</span>
+    }
+
+    public byte[] exportAsVisio(DiagramModel canonicalDiagram, VisioExportMetadata metadata) {
+<span class="fc" id="L70">        return serializeVisio(canonicalDiagram, metadata, false, null);</span>
+    }
+
+    public byte[] exportAsVisioBundle(DiagramModel canonicalDiagram, VisioExportMetadata metadata) {
+<span class="nc" id="L74">        return exportAsVisioBundle(canonicalDiagram, metadata, null);</span>
+    }
+
+    public byte[] exportAsVisioBundle(DiagramModel canonicalDiagram, VisioExportMetadata metadata, FunctionalExchange companion) {
+<span class="fc" id="L78">        return serializeVisio(canonicalDiagram, metadata, true, companion);</span>
+    }
+
+    private byte[] serializeVisio(DiagramModel canonicalDiagram, VisioExportMetadata metadata, boolean bundle, FunctionalExchange companion) {
+<span class="fc" id="L82">        DiagramModel diagram = requireCanonicalDiagram(canonicalDiagram);</span>
+<span class="fc" id="L83">        VisioDocument document = visioDiagramService.convert(diagram, metadata);</span>
+        try {
+<span class="fc bfc" id="L85" title="All 2 branches covered.">            if (!bundle) return visioPackageBuilder.build(document);</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            return companion == null ? visioPackageBuilder.buildBundle(document)</span>
+<span class="fc" id="L87">                    : visioPackageBuilder.buildBundle(document, companion);</span>
+<span class="nc" id="L88">        } catch (IOException exception) {</span>
+<span class="nc" id="L89">            throw new UncheckedIOException(</span>
+                    &quot;Could not serialize the canonical diagram as VSDX&quot;,
+                    exception);
+        }
+    }
+
+    private static DiagramModel requireCanonicalDiagram(DiagramModel diagram) {
+<span class="fc" id="L96">        Objects.requireNonNull(diagram, &quot;canonicalDiagram&quot;);</span>
+<span class="fc" id="L97">        Objects.requireNonNull(diagram.nodes(), &quot;canonicalDiagram.nodes&quot;);</span>
+<span class="fc" id="L98">        Objects.requireNonNull(diagram.edges(), &quot;canonicalDiagram.edges&quot;);</span>
+<span class="fc" id="L99">        Objects.requireNonNull(diagram.layout(), &quot;canonicalDiagram.layout&quot;);</span>
+<span class="fc" id="L100">        requireNonBlank(</span>
+<span class="fc" id="L101">                diagram.layout().direction(),</span>
+                &quot;canonicalDiagram.layout.direction&quot;);
+
+<span class="fc" id="L104">        Set&lt;String&gt; nodeIds = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        for (int index = 0; index &lt; diagram.nodes().size(); index++) {</span>
+<span class="fc" id="L106">            DiagramNode node = diagram.nodes().get(index);</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">            if (node == null) {</span>
+<span class="nc" id="L108">                throw invalid(&quot;Canonical node &quot; + index + &quot; must not be null&quot;);</span>
+            }
+<span class="fc" id="L110">            String id = requireNonBlank(</span>
+<span class="fc" id="L111">                    node.id(), &quot;Canonical node &quot; + index + &quot; identifier&quot;);</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">            if (!nodeIds.add(id)) {</span>
+<span class="fc" id="L113">                throw invalid(&quot;Duplicate canonical node identifier &quot; + id);</span>
+            }
+<span class="fc" id="L115">            requireNonBlank(node.label(), &quot;Canonical node &quot; + id + &quot; label&quot;);</span>
+<span class="fc" id="L116">            requireNonBlank(node.type(), &quot;Canonical node &quot; + id + &quot; type&quot;);</span>
+<span class="fc" id="L117">            requireUnitInterval(</span>
+<span class="fc" id="L118">                    node.relevance(), &quot;Canonical node &quot; + id + &quot; relevance&quot;);</span>
+        }
+
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        for (DiagramNode node : diagram.nodes()) {</span>
+<span class="fc" id="L122">            String parentId = node.parentId();</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">            if (parentId == null) {</span>
+<span class="fc" id="L124">                continue;</span>
+            }
+<span class="fc" id="L126">            parentId = requireNonBlank(</span>
+<span class="fc" id="L127">                    parentId, &quot;Canonical node &quot; + node.id() + &quot; parent&quot;);</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">            if (!nodeIds.contains(parentId)) {</span>
+<span class="fc" id="L129">                throw invalid(&quot;Canonical node &quot; + node.id()</span>
+                        + &quot; parent does not resolve: &quot; + parentId);
+            }
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">            if (node.id().equals(parentId)) {</span>
+<span class="nc" id="L133">                throw invalid(&quot;Canonical node &quot; + node.id()</span>
+                        + &quot; must not be its own parent&quot;);
+            }
+<span class="fc" id="L136">        }</span>
+
+<span class="fc" id="L138">        Set&lt;String&gt; edgeIds = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        for (int index = 0; index &lt; diagram.edges().size(); index++) {</span>
+<span class="fc" id="L140">            DiagramEdge edge = diagram.edges().get(index);</span>
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">            if (edge == null) {</span>
+<span class="nc" id="L142">                throw invalid(&quot;Canonical relation &quot; + index + &quot; must not be null&quot;);</span>
+            }
+<span class="fc" id="L144">            String id = requireNonBlank(</span>
+<span class="fc" id="L145">                    edge.id(), &quot;Canonical relation &quot; + index + &quot; identifier&quot;);</span>
+<span class="pc bpc" id="L146" title="1 of 2 branches missed.">            if (!edgeIds.add(id)) {</span>
+<span class="nc" id="L147">                throw invalid(&quot;Duplicate canonical relation identifier &quot; + id);</span>
+            }
+<span class="fc" id="L149">            String sourceId = requireNonBlank(</span>
+<span class="fc" id="L150">                    edge.sourceId(), &quot;Canonical relation &quot; + id + &quot; source&quot;);</span>
+<span class="fc" id="L151">            String targetId = requireNonBlank(</span>
+<span class="fc" id="L152">                    edge.targetId(), &quot;Canonical relation &quot; + id + &quot; target&quot;);</span>
+<span class="pc bpc" id="L153" title="1 of 2 branches missed.">            if (!nodeIds.contains(sourceId)) {</span>
+<span class="nc" id="L154">                throw invalid(&quot;Canonical relation &quot; + id</span>
+                        + &quot; source does not resolve: &quot; + sourceId);
+            }
+<span class="fc bfc" id="L157" title="All 2 branches covered.">            if (!nodeIds.contains(targetId)) {</span>
+<span class="fc" id="L158">                throw invalid(&quot;Canonical relation &quot; + id</span>
+                        + &quot; target does not resolve: &quot; + targetId);
+            }
+<span class="fc" id="L161">            requireNonBlank(</span>
+<span class="fc" id="L162">                    edge.relationType(),</span>
+                    &quot;Canonical relation &quot; + id + &quot; type&quot;);
+<span class="fc" id="L164">            requireUnitInterval(</span>
+<span class="fc" id="L165">                    edge.relevance(),</span>
+                    &quot;Canonical relation &quot; + id + &quot; relevance&quot;);
+        }
+<span class="fc" id="L168">        return diagram;</span>
+    }
+
+    private static String requireNonBlank(String value, String field) {
+<span class="pc bpc" id="L172" title="2 of 4 branches missed.">        if (value == null || value.isBlank()) {</span>
+<span class="nc" id="L173">            throw invalid(field + &quot; must not be blank&quot;);</span>
+        }
+<span class="fc" id="L175">        return value;</span>
+    }
+
+    private static void requireUnitInterval(double value, String field) {
+<span class="pc bpc" id="L179" title="2 of 6 branches missed.">        if (!Double.isFinite(value) || value &lt; 0.0 || value &gt; 1.0) {</span>
+<span class="fc" id="L180">            throw invalid(field</span>
+                    + &quot; must be a finite value between 0.0 and 1.0, but was &quot;
+                    + value);
+        }
+<span class="fc" id="L184">    }</span>
+
+    private static IllegalArgumentException invalid(String message) {
+<span class="fc" id="L187">        return new IllegalArgumentException(message);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

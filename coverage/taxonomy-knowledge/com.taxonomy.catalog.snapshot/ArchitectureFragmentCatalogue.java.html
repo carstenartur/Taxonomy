@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureFragmentCatalogue.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.snapshot</a> &gt; <span class="el_source">ArchitectureFragmentCatalogue.java</span></div><h1>ArchitectureFragmentCatalogue.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.dto.ArchitectureFragmentMatch;
+import com.taxonomy.dto.ArchitectureFragmentMatch.Binding;
+import com.taxonomy.dto.ArchitectureFragmentMatch.LocalizedText;
+import com.taxonomy.dto.ArchitectureFragmentMatch.Reference;
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import tools.jackson.databind.ObjectMapper;
+
+/** Reviewed, packaged C3 candidate patterns. A published edition is part of the saved evidence contract. */
+<span class="fc" id="L19">record ArchitectureFragmentCatalogue(Set&lt;String&gt; workbooks, List&lt;Definition&gt; definitions, Set&lt;String&gt; bindingCodes) {</span>
+<span class="fc" id="L20">    record Definition(String id, Slot anchor, int sentenceWindow, List&lt;Slot&gt; slots, List&lt;Slot&gt; services, List&lt;Binding&gt; bindings,</span>
+                      List&lt;Reference&gt; references, List&lt;LocalizedText&gt; checks, List&lt;LocalizedText&gt; questions,
+                      Map&lt;String, LocalizedText&gt; serviceQuestions, Set&lt;String&gt; systemScopeOnly, List&lt;Citation&gt; citations) {}
+
+    /** A citation may improve the source span for a present role, never add a role or change its finding. */
+<span class="fc" id="L25">    record Citation(String role, Pattern subject, Pattern action, Pattern exclusion) {}</span>
+<span class="fc" id="L26">    record CitationRules(String subject, String exclusion, Map&lt;String, String&gt; actions) {</span>
+        private static Pattern words(String expression) {
+<span class="pc bpc" id="L28" title="2 of 4 branches missed.">            if (expression == null || expression.isBlank()) throw new IllegalArgumentException(&quot;Empty action expression&quot;);</span>
+<span class="fc" id="L29">            return Pattern.compile(&quot;(?iuU)\\b(?:&quot; + expression + &quot;)\\b&quot;);</span>
+        }
+        List&lt;Citation&gt; compile(List&lt;Slot&gt; slots) {
+<span class="fc" id="L32">            var subjects = words(subject);</span>
+<span class="fc" id="L33">            var exclusions = words(exclusion);</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">            var roles = slots.stream().filter(s -&gt; s.reviewRole() == null).map(Slot::id).toList();</span>
+<span class="pc bpc" id="L35" title="2 of 6 branches missed.">            if (actions == null || actions.isEmpty() || !roles.containsAll(actions.keySet()))</span>
+<span class="fc" id="L36">                throw new IllegalArgumentException(&quot;Unknown or empty action roles&quot;);</span>
+<span class="fc" id="L37">            return roles.stream().filter(actions::containsKey)</span>
+<span class="fc" id="L38">                    .map(role -&gt; new Citation(role, subjects, words(actions.get(role)), exclusions)).toList();</span>
+        }
+    }
+<span class="fc" id="L41">    private record CitationEdition(String version, Map&lt;String, CitationRules&gt; fragments) {}</span>
+<span class="fc" id="L42">    record Slot(String id, boolean required, boolean polarity, Pattern expression, boolean hasNegativeReferences, String reviewRole, boolean entity) {}</span>
+<span class="fc" id="L43">    private record RawSlot(String id, boolean required, boolean polarity, String expression, String negativeReference, String reviewRole, Boolean entity) {</span>
+        Slot compile() {
+<span class="pc bpc" id="L45" title="5 of 12 branches missed.">            if (id == null || id.isBlank() || expression == null || expression.isBlank() || (required &amp;&amp; !polarity))</span>
+<span class="nc" id="L46">                throw new IllegalArgumentException(&quot;Invalid fragment slot &quot; + id);</span>
+<span class="pc bpc" id="L47" title="1 of 4 branches missed.">            boolean withReference = negativeReference != null &amp;&amp; !negativeReference.isBlank();</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">            String wording = withReference ? expression + &quot;|(?&lt;negativeReference&gt;&quot; + negativeReference + &quot;)&quot; : expression;</span>
+<span class="fc" id="L49">            return new Slot(id, required, polarity, Pattern.compile(&quot;(?iuU)\\b(?:&quot; + wording + &quot;)\\b&quot;), withReference, reviewRole, Boolean.TRUE.equals(entity));</span>
+        }
+    }
+    private record Service(String role, String code, String uuid, String expression, LocalizedText question) {
+<span class="fc" id="L53">        Service {</span>
+<span class="pc bpc" id="L54" title="2 of 10 branches missed.">            if ((code == null) != (uuid == null) || code == null &amp;&amp; question == null)</span>
+<span class="nc" id="L55">                throw new IllegalArgumentException(&quot;Expected a complete service binding or a question for &quot; + role);</span>
+<span class="fc" id="L56">        }</span>
+        CompiledService compile() {
+<span class="fc" id="L58">            var slot = new RawSlot(role, false, true, expression, null, null, null).compile();</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">            return new CompiledService(slot, code == null ? null : new Binding(code, uuid, role), question);</span>
+        }
+    }
+<span class="fc" id="L62">    private record CompiledService(Slot slot, Binding binding, LocalizedText question) {}</span>
+<span class="fc" id="L63">    private record RawDefinition(String id, String anchor, int sentenceWindow, List&lt;RawSlot&gt; slots, List&lt;Binding&gt; bindings,</span>
+                                 List&lt;Reference&gt; references, List&lt;LocalizedText&gt; checks, List&lt;LocalizedText&gt; questions) {
+        Definition compile(List&lt;CompiledService&gt; services, Set&lt;String&gt; shared, CitationRules rules) {
+<span class="fc" id="L66">            var compiled = slots.stream().map(RawSlot::compile).toList();</span>
+<span class="pc bpc" id="L67" title="1 of 4 branches missed.">            var anchorSlot = compiled.stream().filter(slot -&gt; slot.required() &amp;&amp; slot.id().equals(anchor)).findFirst()</span>
+<span class="pc" id="L68">                    .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Unknown required anchor of &quot; + id));</span>
+<span class="fc" id="L69">            var names = compiled.stream().map(Slot::id).toList();</span>
+<span class="pc bpc" id="L70" title="4 of 10 branches missed.">            if (compiled.stream().anyMatch(s -&gt; s.reviewRole() != null &amp;&amp; !names.contains(s.reviewRole()))</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">                    || sentenceWindow &lt; 1 || sentenceWindow &gt; 8 || new HashSet&lt;&gt;(names).size() != names.size()</span>
+<span class="pc bpc" id="L72" title="3 of 6 branches missed.">                    || bindings.isEmpty() || bindings.stream().anyMatch(binding -&gt; !names.contains(binding.role())))</span>
+<span class="nc" id="L73">                throw new IllegalArgumentException(&quot;Invalid roles, bindings or sentence window for &quot; + id);</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            var citations = references == null ? List.&lt;Reference&gt;of() : List.copyOf(references);</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">            var tests = checks == null ? List.&lt;LocalizedText&gt;of() : List.copyOf(checks);</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">            var decisions = questions == null ? List.&lt;LocalizedText&gt;of() : List.copyOf(questions);</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">            if (ArchitectureFragmentMatch.SOURCE_IDS.contains(id) == citations.isEmpty()</span>
+<span class="pc bpc" id="L78" title="3 of 6 branches missed.">                    || citations.stream().anyMatch(ref -&gt; !names.contains(ref.role())) || citations.isEmpty() != tests.isEmpty()</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">                    || citations.isEmpty() != decisions.isEmpty())</span>
+<span class="nc" id="L80">                throw new IllegalArgumentException(&quot;Invalid source guidance for &quot; + id);</span>
+<span class="fc" id="L81">            var serviceSlots = services.stream().map(CompiledService::slot).toList();</span>
+<span class="fc" id="L82">            var distinct = new HashSet&lt;&gt;(names);</span>
+<span class="pc bpc" id="L83" title="2 of 4 branches missed.">            if (serviceSlots.stream().anyMatch(slot -&gt; !distinct.add(slot.id())))</span>
+<span class="nc" id="L84">                throw new IllegalArgumentException(&quot;Duplicate service role for &quot; + id);</span>
+<span class="fc" id="L85">            if (!ArchitectureFragmentMatch.serviceRoles(ArchitectureFragmentMatch.VERSION, id)</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">                    .equals(serviceSlots.stream().map(Slot::id).collect(java.util.stream.Collectors.toSet())))</span>
+<span class="nc" id="L87">                throw new IllegalArgumentException(&quot;Unexpected service scope for &quot; + id);</span>
+<span class="fc" id="L88">            var serviceQuestions = new LinkedHashMap&lt;String, LocalizedText&gt;();</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">            for (var service : services) {</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">                if (service.question() != null) serviceQuestions.put(service.slot().id(), service.question());</span>
+<span class="fc" id="L91">            }</span>
+<span class="fc" id="L92">            var allBindings = Stream.concat(bindings.stream(),</span>
+<span class="fc" id="L93">                    services.stream().map(CompiledService::binding).filter(Objects::nonNull)).toList();</span>
+<span class="fc" id="L94">            return new Definition(id, anchorSlot, sentenceWindow, compiled, serviceSlots, allBindings, citations,</span>
+<span class="fc" id="L95">                    tests, decisions, Map.copyOf(serviceQuestions), Set.copyOf(shared),</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">                    rules == null ? List.of() : rules.compile(compiled));</span>
+        }
+    }
+<span class="fc" id="L99">    private record SharedServices(String from, List&lt;String&gt; roles) {}</span>
+<span class="fc" id="L100">    private record Edition(String version, Set&lt;String&gt; workbookSha256, List&lt;RawDefinition&gt; definitions,</span>
+                           Map&lt;String, List&lt;Service&gt;&gt; services, Map&lt;String, SharedServices&gt; sharedServices) {}
+
+    static ArchitectureFragmentCatalogue load() {
+<span class="fc" id="L104">        var mapper = new ObjectMapper();</span>
+<span class="fc" id="L105">        var all = new LinkedHashMap&lt;String, RawDefinition&gt;();</span>
+<span class="fc" id="L106">        var services = new LinkedHashMap&lt;String, List&lt;CompiledService&gt;&gt;();</span>
+<span class="fc" id="L107">        var shared = new LinkedHashMap&lt;String, SharedServices&gt;();</span>
+<span class="fc" id="L108">        Set&lt;String&gt; workbooks = Set.of();</span>
+        // Keep published definitions intact. Later editions may replace an inherited definition by ID.
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        for (String version : List.of(&quot;c3-fragments-v3&quot;, &quot;c3-fragments-v4&quot;, &quot;c3-fragments-v5&quot;,</span>
+                ArchitectureFragmentMatch.SERVICE_EDITION, ArchitectureFragmentMatch.VERSION)) {
+<span class="fc" id="L112">            String path = &quot;/catalogue/fragments/&quot; + version + &quot;.json&quot;;</span>
+<span class="fc" id="L113">            try (var input = Objects.requireNonNull(ArchitectureFragmentCatalogue.class.getResourceAsStream(path), path)) {</span>
+<span class="fc" id="L114">                var edition = mapper.readValue(input, Edition.class);</span>
+<span class="pc bpc" id="L115" title="2 of 4 branches missed.">                if (!version.equals(edition.version()) || edition.workbookSha256().isEmpty()</span>
+<span class="pc bpc" id="L116" title="2 of 4 branches missed.">                        || edition.workbookSha256().stream().anyMatch(hash -&gt; !hash.matches(&quot;[0-9a-f]{64}&quot;))</span>
+<span class="pc bpc" id="L117" title="1 of 4 branches missed.">                        || !workbooks.isEmpty() &amp;&amp; !workbooks.equals(edition.workbookSha256()))</span>
+<span class="nc" id="L118">                    throw new IllegalArgumentException(&quot;Unexpected fragment or workbook edition in &quot; + path);</span>
+<span class="fc" id="L119">                workbooks = Set.copyOf(edition.workbookSha256());</span>
+<span class="fc" id="L120">                var updated = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">                for (var def : edition.definitions()) {</span>
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">                    if (!updated.add(def.id())) throw new IllegalArgumentException(&quot;Repeated fragment &quot; + def.id());</span>
+<span class="fc" id="L123">                    all.put(def.id(), def);</span>
+<span class="fc" id="L124">                }</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">                if (edition.services() != null) edition.services().forEach((id, additions) -&gt;</span>
+<span class="fc" id="L126">                        services.merge(id, additions.stream().map(Service::compile).toList(), (old, next) -&gt; Stream.concat(old.stream(), next.stream()).toList()));</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">                if (edition.sharedServices() != null) shared.putAll(edition.sharedServices());</span>
+<span class="nc" id="L128">            } catch (IOException error) {</span>
+<span class="nc" id="L129">                throw new ExceptionInInitializerError(error);</span>
+<span class="fc" id="L130">            }</span>
+<span class="fc" id="L131">        }</span>
+        final CitationEdition rules;
+<span class="fc" id="L133">        String path = &quot;/catalogue/fragments/action-citations-v1.json&quot;;</span>
+<span class="fc" id="L134">        try (var input = Objects.requireNonNull(ArchitectureFragmentCatalogue.class.getResourceAsStream(path), path)) {</span>
+<span class="fc" id="L135">            rules = mapper.readValue(input, CitationEdition.class);</span>
+<span class="nc" id="L136">        } catch (IOException error) {</span>
+<span class="nc" id="L137">            throw new ExceptionInInitializerError(error);</span>
+<span class="fc" id="L138">        }</span>
+<span class="pc bpc" id="L139" title="1 of 2 branches missed.">        if (!ArchitectureFragmentMatch.VERSION.equals(rules.version())</span>
+<span class="pc bpc" id="L140" title="1 of 2 branches missed.">                || !all.keySet().equals(ArchitectureFragmentMatch.CURRENT_IDS)</span>
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">                || !all.keySet().containsAll(rules.fragments().keySet())</span>
+<span class="pc bpc" id="L142" title="2 of 4 branches missed.">                || !all.keySet().containsAll(services.keySet()) || !all.keySet().containsAll(shared.keySet()))</span>
+<span class="nc" id="L143">            throw new IllegalArgumentException(&quot;Unexpected architecture fragment inventory&quot;);</span>
+<span class="fc" id="L144">        var definitions = all.values().stream().map(def -&gt; {</span>
+<span class="fc" id="L145">            var local = services.getOrDefault(def.id(), List.of());</span>
+<span class="fc" id="L146">            var reuse = shared.get(def.id());</span>
+<span class="fc" id="L147">            var citations = rules.fragments().get(def.id());</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">            if (reuse == null) return def.compile(local, Set.of(), citations);</span>
+            // Share only explicitly declared services, never another fragment's inherited scope.
+<span class="pc bpc" id="L150" title="3 of 6 branches missed.">            if (def.id().equals(reuse.from()) || !services.containsKey(reuse.from()) || reuse.roles().isEmpty()</span>
+<span class="pc bpc" id="L151" title="1 of 2 branches missed.">                    || new HashSet&lt;&gt;(reuse.roles()).size() != reuse.roles().size())</span>
+<span class="nc" id="L152">                throw new IllegalArgumentException(&quot;Invalid shared services for &quot; + def.id());</span>
+<span class="fc" id="L153">            var inherited = services.get(reuse.from()).stream()</span>
+<span class="fc" id="L154">                    .filter(s -&gt; reuse.roles().contains(s.slot().id())).toList();</span>
+<span class="pc bpc" id="L155" title="1 of 2 branches missed.">            if (inherited.size() != reuse.roles().size()) throw new IllegalArgumentException(&quot;Unknown shared role for &quot; + def.id());</span>
+<span class="fc" id="L156">            return def.compile(Stream.concat(local.stream(), inherited.stream()).toList(), Set.copyOf(reuse.roles()), citations);</span>
+<span class="fc" id="L157">        }).toList();</span>
+<span class="fc" id="L158">        var codes = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        for (var definition : definitions) definition.bindings().forEach(binding -&gt; codes.add(binding.code()));</span>
+<span class="fc" id="L160">        return new ArchitectureFragmentCatalogue(workbooks, definitions, Set.copyOf(codes));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

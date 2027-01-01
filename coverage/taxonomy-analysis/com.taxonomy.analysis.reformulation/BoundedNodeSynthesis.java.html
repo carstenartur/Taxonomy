@@ -1,0 +1,371 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>BoundedNodeSynthesis.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.reformulation</a> &gt; <span class="el_source">BoundedNodeSynthesis.java</span></div><h1>BoundedNodeSynthesis.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.reformulation;
+
+import com.taxonomy.reformulation.*;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.util.*;
+import java.util.function.Predicate;
+
+/** Bounded sibling grouping. Stored details are never replaced by an aggregate summary. */
+final class BoundedNodeSynthesis {
+    static final int MAX_GROUPS = 16;
+    private static final String GROUP_CONTRACT = &quot;\nBOUNDED_GROUP_V1: Formulate only the supplied sibling group. Other siblings still exist. &quot;
+            + &quot;Keep the complete original, restrictions, decisions and directed boundary relations. Do not invent a taxonomy node for the group.&quot;;
+    private static final String AGGREGATE_CONTRACT = &quot;\nBOUNDED_AGGREGATE_V2: Combine the group summaries into this parent's short formulation. &quot;
+            + &quot;Full group formulations, conditions and provenance are supplied in statementProposals. Deeper preserved references remain stored separately; do not claim to have rechecked unsupplied text. &quot;
+            + &quot;All questions and details must survive. Find cross-group decisions without deciding them. Do not infer absent features are excluded.&quot;;
+    private final ObjectMapper json;
+
+<span class="fc" id="L21">    BoundedNodeSynthesis(ObjectMapper json) { this.json = json; }</span>
+
+    /** Only the frozen walk-up shape proves that no terminal work remains. Reword and
+     * unknown contexts cannot use this shortcut, even if they happen to have one child. */
+    boolean supportsUnaryComposition(NodeSynthesisInput input) {
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        if (input.children().size() != 1) return false;</span>
+        try {
+<span class="fc" id="L28">            var context = json.reader().with(tools.jackson.core.StreamReadFeature.STRICT_DUPLICATE_DETECTION)</span>
+<span class="fc" id="L29">                    .with(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)</span>
+<span class="fc" id="L30">                    .with(tools.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(input.nodeDescription());</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">            if (!fields(context, Set.of(&quot;current&quot;, &quot;terminalContributions&quot;, &quot;directParentContributions&quot;))) return false;</span>
+<span class="fc" id="L32">            var terminals = context.path(&quot;terminalContributions&quot;);</span>
+<span class="fc" id="L33">            var current = context.path(&quot;current&quot;);</span>
+<span class="fc" id="L34">            var direct = context.path(&quot;directParentContributions&quot;);</span>
+<span class="pc bpc" id="L35" title="2 of 8 branches missed.">            if (!terminals.isArray() || !terminals.isEmpty() || !direct.isArray() || direct.size() &gt; 1</span>
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">                    || !fields(current, Set.of(&quot;id&quot;, &quot;parentIds&quot;, &quot;description&quot;, &quot;score&quot;, &quot;directContributions&quot;))</span>
+<span class="pc bpc" id="L37" title="1 of 4 branches missed.">                    || !current.path(&quot;id&quot;).isString() || !input.nodeId().equals(current.path(&quot;id&quot;).asText())</span>
+<span class="pc bpc" id="L38" title="2 of 6 branches missed.">                    || !current.path(&quot;description&quot;).isString() || current.path(&quot;description&quot;).asText().isBlank() || !current.path(&quot;score&quot;).isNumber()</span>
+<span class="pc bpc" id="L39" title="1 of 4 branches missed.">                    || !current.path(&quot;directContributions&quot;).isArray() || !current.path(&quot;directContributions&quot;).isEmpty()) return false;</span>
+<span class="fc" id="L40">            var parents = current.path(&quot;parentIds&quot;);</span>
+<span class="pc bpc" id="L41" title="1 of 2 branches missed.">            if (!parents.isArray()) return false;</span>
+<span class="fc" id="L42">            var ids = new HashSet&lt;String&gt;();</span>
+<span class="pc bpc" id="L43" title="7 of 8 branches missed.">            for (var parent : parents) if (!parent.isString() || parent.asText().isBlank() || !ids.add(parent.asText())) return false;</span>
+<span class="pc bpc" id="L44" title="6 of 8 branches missed.">            if (input.parentId() == null ? !parents.isEmpty() : parents.isEmpty() || !input.parentId().equals(parents.get(0).asText())) return false;</span>
+<span class="fc" id="L45">            var score = FrozenReformulationScores.canonical(current.path(&quot;score&quot;).decimalValue());</span>
+<span class="fc bfc" id="L46" title="All 4 branches covered.">            if (direct.isEmpty() != (score.signum() == 0)) return false;</span>
+<span class="pc bpc" id="L47" title="2 of 4 branches missed.">            return direct.isEmpty() || direct.get(0).equals(current);</span>
+<span class="fc" id="L48">        } catch (RuntimeException unsupported) { return false; }</span>
+    }
+
+    NodeSynthesisResult composeUnary(NodeSynthesisInput input) {
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">        if (!supportsUnaryComposition(input)) throw tooLarge();</span>
+<span class="fc" id="L53">        var child = input.children().getFirst();</span>
+<span class="fc" id="L54">        requireResult(child);</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">        if (input.nodeId().equals(child.nodeId())) throw incomplete(&quot;Unary child must be distinct from its parent&quot;);</span>
+<span class="fc" id="L56">        String notice = &quot;Parent &quot; + input.nodeId() + &quot;: its own recorded context and cross-level interpretation were not reviewed by a model &quot;</span>
+                + &quot;because the complete parent input exceeds the provider budget.&quot;;
+<span class="fc" id="L58">        return compose(input, List.of(), notice + &quot;\n\nRecorded child &quot; + child.nodeId() + &quot;\n&quot; + child.summary(),</span>
+<span class="fc" id="L59">                List.of(review(&quot;BOUNDED_UNARY_COMPOSITION&quot;, notice)));</span>
+    }
+
+    NodeSynthesisResult composeGroups(NodeSynthesisInput input, List&lt;NodeSynthesisInput&gt; groups, List&lt;NodeSynthesisResult&gt; parts) {
+<span class="pc bpc" id="L63" title="2 of 4 branches missed.">        if (groups.size() &lt; 2 || groups.size() != parts.size()) throw incomplete(&quot;All bounded groups must be complete&quot;);</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        for (int i = 0; i &lt; groups.size(); i++) requireCompleteGroup(groups.get(i), parts.get(i));</span>
+<span class="fc" id="L65">        String notice = &quot;Parent &quot; + input.nodeId() + &quot;: Joint parent model review was not performed because the complete aggregate exceeds the provider budget.&quot;;</span>
+<span class="fc" id="L66">        var summary = new StringBuilder(notice);</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        for (int i = 0; i &lt; parts.size(); i++)</span>
+<span class="fc" id="L68">            summary.append(&quot;\n\nRecorded sibling group &quot;).append(i + 1).append(&quot;\n&quot;).append(parts.get(i).summary());</span>
+<span class="fc" id="L69">        return compose(input, parts, summary.toString(), List.of(groupedFinding(parts.size()), review(&quot;BOUNDED_PARENT_COMPOSITION&quot;, notice)));</span>
+    }
+
+    private NodeSynthesisResult compose(NodeSynthesisInput input, List&lt;NodeSynthesisResult&gt; parts, String summary,
+            List&lt;ValidationReport.Finding&gt; reviews) {
+<span class="fc" id="L74">        var result = combine(input, parts, summary, reviews, true);</span>
+<span class="fc" id="L75">        requireClosedEvidence(input, result);</span>
+<span class="fc" id="L76">        return result;</span>
+    }
+
+    private static boolean fields(JsonNode node, Set&lt;String&gt; expected) {
+<span class="pc bpc" id="L80" title="2 of 6 branches missed.">        return node.isObject() &amp;&amp; node.size() == expected.size() &amp;&amp; expected.stream().allMatch(node::has);</span>
+    }
+
+    private static ValidationReport.Finding review(String code, String message) {
+<span class="fc" id="L84">        return new ValidationReport.Finding(ValidationReport.Kind.SEMANTIC_REVIEW, code, message, List.of(), List.of());</span>
+    }
+
+    private static ValidationReport.Finding groupedFinding(int count) {
+<span class="fc" id="L88">        return review(&quot;GROUPED_SYNTHESIS&quot;, &quot;Parent composed from &quot; + count</span>
+                + &quot; bounded sibling groups; full detail evidence remains stored and requires semantic review&quot;);
+    }
+
+    List&lt;NodeSynthesisInput&gt; partition(NodeSynthesisInput input, Predicate&lt;NodeSynthesisInput&gt; fits) {
+<span class="fc" id="L93">        ObjectNode description = description(input.nodeDescription());</span>
+<span class="fc" id="L94">        var items = new ArrayList&lt;Item&gt;();</span>
+<span class="fc bfc" id="L95" title="All 4 branches covered.">        if (description != null &amp;&amp; description.path(&quot;terminalContributions&quot;).isArray()) {</span>
+<span class="fc" id="L96">            description.path(&quot;terminalContributions&quot;).forEach(n -&gt; items.add(new Item(null, n)));</span>
+        }
+<span class="fc" id="L98">        input.children().forEach(child -&gt; items.add(new Item(child, null)));</span>
+<span class="fc bfc" id="L99" title="All 4 branches covered.">        if (items.size() &lt; 2 || !fits.test(group(input, description, List.of()))) throw tooLarge();</span>
+<span class="fc" id="L100">        var groups = new ArrayList&lt;NodeSynthesisInput&gt;();</span>
+<span class="fc" id="L101">        var selected = new ArrayList&lt;Item&gt;();</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        for (Item item : items) {</span>
+<span class="fc" id="L103">            selected.add(item);</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">            if (fits.test(group(input, description, selected))) continue;</span>
+<span class="fc" id="L105">            selected.removeLast();</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">            if (selected.isEmpty()) throw tooLarge();</span>
+<span class="fc" id="L107">            groups.add(group(input, description, selected));</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">            if (groups.size() &gt;= MAX_GROUPS) throw tooLarge();</span>
+<span class="fc" id="L109">            selected.clear(); selected.add(item);</span>
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">            if (!fits.test(group(input, description, selected))) throw tooLarge();</span>
+<span class="fc" id="L111">        }</span>
+<span class="fc" id="L112">        groups.add(group(input, description, selected));</span>
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">        if (groups.size() &lt; 2) throw tooLarge();</span>
+<span class="fc" id="L114">        return List.copyOf(groups);</span>
+    }
+
+    private NodeSynthesisInput group(NodeSynthesisInput input, ObjectNode description, List&lt;Item&gt; selected) {
+<span class="fc" id="L118">        String context = input.nodeDescription();</span>
+<span class="pc bpc" id="L119" title="1 of 4 branches missed.">        if (description != null &amp;&amp; description.path(&quot;terminalContributions&quot;).isArray()) {</span>
+<span class="fc" id="L120">            ObjectNode copy = description.deepCopy();</span>
+<span class="fc" id="L121">            var terminals = copy.putArray(&quot;terminalContributions&quot;);</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">            selected.stream().filter(i -&gt; i.terminal() != null).forEach(i -&gt; terminals.add(i.terminal()));</span>
+<span class="fc" id="L123">            context = json.writeValueAsString(copy);</span>
+        }
+<span class="fc" id="L125">        var children = selected.stream().map(Item::child).filter(Objects::nonNull).toList();</span>
+<span class="fc" id="L126">        return dependencyClosedGroup(input, context, children);</span>
+    }
+
+    private NodeSynthesisInput dependencyClosedGroup(NodeSynthesisInput input, String context, List&lt;NodeSynthesisResult&gt; children) {
+<span class="fc" id="L130">        var available = new LinkedHashMap&lt;String, DecisionQuestion&gt;();</span>
+<span class="fc" id="L131">        input.openDecisions().forEach(q -&gt; q.referenceIds().forEach(id -&gt; available.put(id, q)));</span>
+<span class="fc" id="L132">        input.children().forEach(c -&gt; c.questionProposals().forEach(q -&gt; q.referenceIds().forEach(id -&gt; available.put(id, q))));</span>
+<span class="fc" id="L133">        var evidence = new LinkedHashMap&lt;String, Statement&gt;();</span>
+<span class="fc" id="L134">        input.directContributions().forEach(s -&gt; evidence.put(s.id(), s));</span>
+<span class="fc" id="L135">        input.children().forEach(c -&gt; c.statementProposals().forEach(s -&gt; evidence.put(s.id(), s)));</span>
+<span class="fc" id="L136">        var needed = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L137">        input.openDecisions().forEach(q -&gt; needed.add(q.id()));</span>
+<span class="fc" id="L138">        children.forEach(c -&gt; c.questionProposals().forEach(q -&gt; needed.add(q.id())));</span>
+<span class="fc" id="L139">        input.directContributions().forEach(s -&gt; needed.addAll(s.questionDependencies()));</span>
+<span class="fc" id="L140">        children.forEach(c -&gt; c.statementProposals().forEach(s -&gt; needed.addAll(s.questionDependencies())));</span>
+<span class="fc" id="L141">        var pending = new ArrayDeque&lt;&gt;(needed);</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        while (!pending.isEmpty()) {</span>
+<span class="fc" id="L143">            var question = available.get(pending.removeFirst());</span>
+<span class="pc bpc" id="L144" title="1 of 2 branches missed.">            if (question == null) throw new IllegalArgumentException(&quot;Unknown grouped decision prerequisite&quot;);</span>
+<span class="fc" id="L145">            var dependencies = new LinkedHashSet&lt;&gt;(question.prerequisites());</span>
+<span class="fc" id="L146">            question.affectedStatementIds().stream().map(evidence::get).filter(Objects::nonNull)</span>
+<span class="fc" id="L147">                    .forEach(s -&gt; dependencies.addAll(s.questionDependencies()));</span>
+<span class="pc bpc" id="L148" title="1 of 4 branches missed.">            for (String prerequisite : dependencies) if (needed.add(prerequisite)) pending.addLast(prerequisite);</span>
+<span class="fc" id="L149">        }</span>
+<span class="fc" id="L150">        var childQuestionIds = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L151">        var childStatementIds = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L152">        children.forEach(c -&gt; {</span>
+<span class="fc" id="L153">            c.questionProposals().forEach(q -&gt; childQuestionIds.addAll(q.referenceIds()));</span>
+<span class="fc" id="L154">            c.statementProposals().forEach(s -&gt; childStatementIds.add(s.id())); childStatementIds.addAll(c.preservedStatementIds());</span>
+<span class="fc" id="L155">        });</span>
+<span class="fc" id="L156">        var decisions = new LinkedHashMap&lt;String, DecisionQuestion&gt;();</span>
+<span class="fc" id="L157">        input.openDecisions().forEach(q -&gt; addQuestion(decisions, q));</span>
+<span class="fc bfc" id="L158" title="All 4 branches covered.">        for (String id : needed) if (!childQuestionIds.contains(id)) addQuestion(decisions, available.get(id));</span>
+<span class="fc" id="L159">        var direct = new LinkedHashMap&lt;String, Statement&gt;(); input.directContributions().forEach(s -&gt; direct.put(s.id(), s));</span>
+<span class="fc" id="L160">        decisions.values().forEach(q -&gt; q.affectedStatementIds().forEach(id -&gt; {</span>
+<span class="pc bpc" id="L161" title="2 of 4 branches missed.">            if (!childStatementIds.contains(id) &amp;&amp; evidence.containsKey(id)) direct.put(id, evidence.get(id));</span>
+<span class="fc" id="L162">        }));</span>
+<span class="fc" id="L163">        return new NodeSynthesisInput(input.baseline(), input.nodeId(), input.parentId(), context, input.sourceAnchors(),</span>
+<span class="fc" id="L164">                List.copyOf(direct.values()), children, input.boundaryEdges(), input.answers(), List.copyOf(decisions.values()),</span>
+<span class="fc" id="L165">                input.preservationContract() + GROUP_CONTRACT);</span>
+    }
+
+    NodeSynthesisInput aggregate(NodeSynthesisInput input, List&lt;NodeSynthesisResult&gt; parts) {
+        // Carry each group's actual formulation, not just its short summary or IDs.
+        // Deeper already-synthesized child evidence remains stored under its stable references.
+<span class="fc" id="L171">        var children = new ArrayList&lt;NodeSynthesisResult&gt;();</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">        for (NodeSynthesisResult part : parts) {</span>
+<span class="fc" id="L173">            var statements = new LinkedHashSet&lt;&gt;(part.preservedStatementIds());</span>
+<span class="fc" id="L174">            part.statementProposals().forEach(s -&gt; statements.add(s.id()));</span>
+<span class="fc" id="L175">            children.add(new NodeSynthesisResult(input.nodeId(), part.summary(), part.statementProposals(), List.copyOf(statements),</span>
+<span class="fc" id="L176">                    part.questionProposals(), part.preservedQuestionIds(), part.uncoveredSourceRefs(), part.conflictCandidates()));</span>
+<span class="fc" id="L177">        }</span>
+<span class="fc" id="L178">        var retained = new LinkedHashMap&lt;String, DecisionQuestion&gt;();</span>
+<span class="fc" id="L179">        input.openDecisions().forEach(q -&gt; addQuestion(retained, q));</span>
+<span class="fc" id="L180">        input.children().forEach(c -&gt; c.questionProposals().forEach(q -&gt; addQuestion(retained, q)));</span>
+<span class="fc" id="L181">        String context = input.nodeDescription();</span>
+<span class="fc" id="L182">        ObjectNode description = description(context);</span>
+<span class="pc bpc" id="L183" title="1 of 4 branches missed.">        if (description != null &amp;&amp; description.path(&quot;terminalContributions&quot;).isArray()) {</span>
+            // Archive and group checkpoints retain the full terminal descriptions.
+<span class="fc" id="L185">            var terminalIds = description.putArray(&quot;groupedTerminalIds&quot;);</span>
+<span class="fc" id="L186">            description.path(&quot;terminalContributions&quot;).forEach(n -&gt; {</span>
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">                if (n.has(&quot;id&quot;)) terminalIds.add(n.path(&quot;id&quot;));</span>
+<span class="nc bnc" id="L188" title="All 2 branches missed.">                else if (n.has(&quot;code&quot;)) terminalIds.add(n.path(&quot;code&quot;));</span>
+<span class="fc" id="L189">            });</span>
+<span class="fc" id="L190">            description.putArray(&quot;terminalContributions&quot;);</span>
+<span class="fc" id="L191">            context = json.writeValueAsString(description);</span>
+        }
+<span class="fc" id="L193">        return copy(input, context, children, List.copyOf(retained.values()), AGGREGATE_CONTRACT);</span>
+    }
+
+    NodeSynthesisResult combine(NodeSynthesisInput input, List&lt;NodeSynthesisResult&gt; parts, NodeSynthesisResult aggregate) {
+<span class="fc" id="L197">        var results = new ArrayList&lt;&gt;(parts); results.add(aggregate);</span>
+<span class="fc" id="L198">        return combine(input, results, aggregate.summary(), List.of(groupedFinding(parts.size())), false);</span>
+    }
+
+    private NodeSynthesisResult combine(NodeSynthesisInput input, List&lt;NodeSynthesisResult&gt; parts, String summary,
+            List&lt;ValidationReport.Finding&gt; reviews, boolean retainCompleteInput) {
+<span class="fc" id="L203">        var statements = new LinkedHashMap&lt;String, Statement&gt;();</span>
+<span class="fc" id="L204">        var questions = new LinkedHashMap&lt;String, DecisionQuestion&gt;();</span>
+<span class="fc" id="L205">        var uncovered = new LinkedHashSet&lt;Statement.SourceSpan&gt;();</span>
+<span class="fc" id="L206">        var conflicts = new LinkedHashSet&lt;ValidationReport.Finding&gt;();</span>
+<span class="fc" id="L207">        var results = new ArrayList&lt;NodeSynthesisResult&gt;();</span>
+<span class="fc" id="L208">        var retainedQuestions = new LinkedHashMap&lt;String, DecisionQuestion&gt;();</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">        if (retainCompleteInput) {</span>
+<span class="fc" id="L210">            input.directContributions().forEach(s -&gt; addStatement(statements, s));</span>
+<span class="fc" id="L211">            input.openDecisions().forEach(q -&gt; addQuestion(questions, q));</span>
+            // Establish complete retained authority before handling model replays.
+            // Divergent child records must still fail the strict union.
+<span class="fc" id="L214">            input.children().forEach(child -&gt; {</span>
+<span class="fc" id="L215">                requireResult(child);</span>
+<span class="fc" id="L216">                child.questionProposals().forEach(q -&gt; addQuestion(questions, q));</span>
+<span class="fc" id="L217">            });</span>
+<span class="fc" id="L218">            questions.values().forEach(q -&gt; q.referenceIds().forEach(id -&gt; {</span>
+<span class="fc" id="L219">                var previous = retainedQuestions.putIfAbsent(id, q);</span>
+<span class="pc bpc" id="L220" title="3 of 4 branches missed.">                if (previous != null &amp;&amp; !previous.id().equals(q.id()))</span>
+<span class="nc" id="L221">                    throw new IllegalArgumentException(&quot;Conflicting grouped question reference&quot;);</span>
+<span class="fc" id="L222">            }));</span>
+<span class="fc" id="L223">            results.addAll(input.children());</span>
+        }
+<span class="fc" id="L225">        results.addAll(parts);</span>
+<span class="fc bfc" id="L226" title="All 2 branches covered.">        for (NodeSynthesisResult result : results) {</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">            if (retainCompleteInput) requireResult(result);</span>
+<span class="fc" id="L228">            result.statementProposals().forEach(s -&gt; addStatement(statements, s));</span>
+<span class="fc" id="L229">            result.questionProposals().forEach(q -&gt; {</span>
+<span class="fc" id="L230">                var retained = retainedQuestions.get(q.id());</span>
+                // The parser emits OPEN proposals without canonical history. As in the
+                // engine, an incompatible same-ID or alias replay keeps retained authority.
+<span class="fc bfc" id="L233" title="All 4 branches covered.">                addQuestion(questions, retained != null &amp;&amp; !sameQuestionContract(retained, q) ? retained : q);</span>
+<span class="fc" id="L234">            });</span>
+<span class="fc" id="L235">            uncovered.addAll(result.uncoveredSourceRefs()); conflicts.addAll(result.conflictCandidates());</span>
+<span class="fc" id="L236">        }</span>
+<span class="fc" id="L237">        var preservedStatements = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L238">        var preservedQuestions = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L239">        input.directContributions().forEach(s -&gt; preservedStatements.add(s.id()));</span>
+<span class="fc" id="L240">        input.openDecisions().forEach(q -&gt; preservedQuestions.add(q.id()));</span>
+<span class="fc" id="L241">        input.children().forEach(c -&gt; {</span>
+<span class="fc" id="L242">            c.statementProposals().forEach(s -&gt; preservedStatements.add(s.id())); preservedStatements.addAll(c.preservedStatementIds());</span>
+<span class="fc" id="L243">            c.questionProposals().forEach(q -&gt; preservedQuestions.add(q.id())); preservedQuestions.addAll(c.preservedQuestionIds());</span>
+<span class="fc" id="L244">        });</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">        if (retainCompleteInput) results.forEach(result -&gt; {</span>
+<span class="fc" id="L246">            preservedStatements.addAll(result.preservedStatementIds()); preservedQuestions.addAll(result.preservedQuestionIds());</span>
+<span class="fc" id="L247">        });</span>
+<span class="fc" id="L248">        conflicts.addAll(reviews);</span>
+<span class="fc" id="L249">        return new NodeSynthesisResult(input.nodeId(), summary, List.copyOf(statements.values()), List.copyOf(preservedStatements),</span>
+<span class="fc" id="L250">                List.copyOf(questions.values()), List.copyOf(preservedQuestions), List.copyOf(uncovered), List.copyOf(conflicts));</span>
+    }
+
+    private static void addStatement(Map&lt;String, Statement&gt; statements, Statement next) {
+<span class="fc" id="L254">        var previous = statements.putIfAbsent(next.id(), next);</span>
+<span class="fc bfc" id="L255" title="All 4 branches covered.">        if (previous != null &amp;&amp; !previous.equals(next)) throw new IllegalArgumentException(&quot;Conflicting grouped statement identity&quot;);</span>
+<span class="fc" id="L256">    }</span>
+
+    private static void requireResult(NodeSynthesisResult result) {
+<span class="pc bpc" id="L259" title="5 of 10 branches missed.">        if (result == null || result.nodeId() == null || result.nodeId().isBlank() || result.summary() == null || result.summary().isBlank())</span>
+<span class="nc" id="L260">            throw incomplete(&quot;Missing completed node result&quot;);</span>
+<span class="fc" id="L261">    }</span>
+
+    private static void requireCompleteGroup(NodeSynthesisInput input, NodeSynthesisResult result) {
+<span class="fc" id="L264">        requireResult(result);</span>
+<span class="fc" id="L265">        var statements = new LinkedHashSet&lt;String&gt;(); var questions = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L266">        input.directContributions().forEach(s -&gt; statements.add(s.id())); input.openDecisions().forEach(q -&gt; questions.add(q.id()));</span>
+<span class="fc" id="L267">        input.children().forEach(child -&gt; {</span>
+<span class="fc" id="L268">            child.statementProposals().forEach(s -&gt; statements.add(s.id())); statements.addAll(child.preservedStatementIds());</span>
+<span class="fc" id="L269">            child.questionProposals().forEach(q -&gt; questions.add(q.id())); questions.addAll(child.preservedQuestionIds());</span>
+<span class="fc" id="L270">        });</span>
+<span class="pc bpc" id="L271" title="1 of 4 branches missed.">        if (!input.nodeId().equals(result.nodeId()) || !statements.equals(new LinkedHashSet&lt;&gt;(result.preservedStatementIds()))</span>
+<span class="pc bpc" id="L272" title="1 of 2 branches missed.">                || !questions.equals(new LinkedHashSet&lt;&gt;(result.preservedQuestionIds()))) throw incomplete(&quot;Incomplete bounded group references&quot;);</span>
+<span class="fc" id="L273">    }</span>
+
+    /** Deterministic retention cannot substitute a model's reference validation. Every retained
+     * reference must resolve to its complete record, including aliases and historical evidence. */
+    private static void requireClosedEvidence(NodeSynthesisInput input, NodeSynthesisResult result) {
+<span class="fc" id="L278">        var statements = new LinkedHashMap&lt;String, Statement&gt;(); result.statementProposals().forEach(s -&gt; addStatement(statements, s));</span>
+<span class="fc" id="L279">        var questions = new LinkedHashMap&lt;String, DecisionQuestion&gt;();</span>
+<span class="fc" id="L280">        String original = input.baseline().originalText();</span>
+<span class="fc" id="L281">        requireSpans(input.sourceAnchors(), original); requireSpans(result.uncoveredSourceRefs(), original);</span>
+<span class="fc bfc" id="L282" title="All 2 branches covered.">        for (var question : result.questionProposals()) {</span>
+<span class="fc" id="L283">            requireQuestionContract(question);</span>
+<span class="fc bfc" id="L284" title="All 2 branches covered.">            for (String ref : question.referenceIds()) {</span>
+<span class="pc bpc" id="L285" title="2 of 4 branches missed.">                if (ref == null || ref.isBlank()) throw incomplete(&quot;Missing question reference&quot;);</span>
+<span class="fc" id="L286">                var previous = questions.putIfAbsent(ref, question);</span>
+<span class="pc bpc" id="L287" title="3 of 4 branches missed.">                if (previous != null &amp;&amp; !previous.id().equals(question.id())) throw new IllegalArgumentException(&quot;Conflicting grouped question reference&quot;);</span>
+<span class="fc" id="L288">            }</span>
+<span class="fc bfc" id="L289" title="All 2 branches covered.">            for (String alias : question.aliases())</span>
+<span class="pc bpc" id="L290" title="1 of 2 branches missed.">                if (question.origins().stream().noneMatch(origin -&gt; alias.equals(origin.id()))) throw incomplete(&quot;Missing question alias origin&quot;);</span>
+<span class="fc bfc" id="L291" title="All 2 branches covered.">            for (var origin : question.origins()) {</span>
+<span class="fc" id="L292">                var prior = new DecisionQuestion(origin.id(), origin.key(), origin.wording(), origin.discoveries(), origin.affectedStatementIds(),</span>
+<span class="fc" id="L293">                        origin.answerSchema(), origin.prerequisites(), origin.dependentQuestionIds(), origin.consequences(), origin.state());</span>
+<span class="fc" id="L294">                requireQuestionContract(prior);</span>
+<span class="pc bpc" id="L295" title="1 of 2 branches missed.">                if (!question.retains(prior)) throw incomplete(&quot;Incomplete question origin&quot;);</span>
+<span class="fc" id="L296">                origin.discoveries().forEach(discovery -&gt; requireSpans(discovery.sourceSpans(), original));</span>
+<span class="fc" id="L297">            }</span>
+<span class="fc" id="L298">            question.discoveries().forEach(discovery -&gt; requireSpans(discovery.sourceSpans(), original));</span>
+<span class="fc" id="L299">            question.sourceResolutions().forEach(resolution -&gt; requireSpans(resolution.sourceSpans(), original));</span>
+<span class="fc" id="L300">        }</span>
+<span class="fc bfc" id="L301" title="All 4 branches covered.">        if (!statements.keySet().containsAll(result.preservedStatementIds()) || !questions.keySet().containsAll(result.preservedQuestionIds()))</span>
+<span class="fc" id="L302">            throw incomplete(&quot;Missing full preserved record&quot;);</span>
+<span class="fc bfc" id="L303" title="All 2 branches covered.">        for (var statement : statements.values()) {</span>
+<span class="fc" id="L304">            requireSpans(statement.sourceSpans(), original);</span>
+<span class="fc bfc" id="L305" title="All 2 branches covered.">            if (!questions.keySet().containsAll(statement.questionDependencies())) throw incomplete(&quot;Missing statement decision reference&quot;);</span>
+<span class="fc" id="L306">        }</span>
+<span class="fc bfc" id="L307" title="All 2 branches covered.">        for (var question : result.questionProposals()) {</span>
+<span class="fc bfc" id="L308" title="All 4 branches covered.">            if (!statements.keySet().containsAll(question.affectedStatementIds()) || !questions.keySet().containsAll(question.prerequisites())</span>
+<span class="fc bfc" id="L309" title="All 2 branches covered.">                    || !questions.keySet().containsAll(question.dependentQuestionIds())) throw incomplete(&quot;Missing decision reference&quot;);</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">            for (var condition : question.answerSchema().applicability()) {</span>
+<span class="fc" id="L311">                var prerequisite = questions.get(condition.questionId());</span>
+<span class="pc bpc" id="L312" title="5 of 6 branches missed.">                if (prerequisite == null || prerequisite.id().equals(question.id()) || !question.prerequisites().contains(condition.questionId())</span>
+<span class="pc bnc" id="L313" title="All 2 branches missed.">                        || condition.anyOf().isEmpty()) throw incomplete(&quot;Invalid conditional prerequisite&quot;);</span>
+<span class="nc bnc" id="L314" title="All 2 branches missed.">                var allowed = prerequisite.answerSchema().kind() == DecisionQuestion.AnswerSchema.Kind.BOOLEAN</span>
+<span class="nc" id="L315">                        ? List.of(&quot;true&quot;, &quot;false&quot;) : prerequisite.answerSchema().options();</span>
+<span class="nc bnc" id="L316" title="All 2 branches missed.">                if (!allowed.containsAll(condition.anyOf())) throw incomplete(&quot;Unknown conditional choice&quot;);</span>
+<span class="nc" id="L317">            }</span>
+<span class="fc" id="L318">        }</span>
+<span class="pc bpc" id="L319" title="1 of 4 branches missed.">        for (var answer : input.answers()) if (!questions.containsKey(answer.questionId())) throw incomplete(&quot;Missing answer question reference&quot;);</span>
+<span class="fc bfc" id="L320" title="All 2 branches covered.">        for (var finding : result.conflictCandidates()) {</span>
+<span class="pc bpc" id="L321" title="1 of 2 branches missed.">            if (!statements.keySet().containsAll(finding.statementIds())) throw incomplete(&quot;Missing finding statement reference&quot;);</span>
+<span class="fc" id="L322">            requireSpans(finding.sourceSpans(), original);</span>
+<span class="fc" id="L323">        }</span>
+<span class="fc" id="L324">    }</span>
+
+    private static void requireSpans(List&lt;Statement.SourceSpan&gt; spans, String original) {
+<span class="pc bpc" id="L327" title="2 of 4 branches missed.">        if (spans.stream().anyMatch(span -&gt; !span.matches(original))) throw incomplete(&quot;Invalid retained source span&quot;);</span>
+<span class="fc" id="L328">    }</span>
+
+    private static void requireQuestionContract(DecisionQuestion question) {
+<span class="pc bpc" id="L331" title="1 of 6 branches missed.">        if (question.key() == null || question.answerSchema() == null || question.state() == null</span>
+<span class="fc" id="L332">                || java.util.stream.Stream.of(question.id(), question.wording(), question.consequences(),</span>
+<span class="fc bfc" id="L333" title="All 6 branches covered.">                        question.key().subject(), question.key().dimension(), question.key().scope()).anyMatch(value -&gt; value == null || value.isBlank()))</span>
+<span class="fc" id="L334">            throw incomplete(&quot;Missing complete question contract&quot;);</span>
+<span class="fc" id="L335">    }</span>
+
+    private static IllegalArgumentException incomplete(String message) {
+<span class="fc" id="L338">        return new IllegalArgumentException(&quot;Incomplete bounded composition: &quot; + message);</span>
+    }
+
+    private static void addQuestion(Map&lt;String, DecisionQuestion&gt; questions, DecisionQuestion next) {
+<span class="fc" id="L342">        var previous = questions.putIfAbsent(next.id(), next);</span>
+<span class="fc bfc" id="L343" title="All 4 branches covered.">        if (previous == null || previous.equals(next)) return;</span>
+        // Identical semantic output can occur in two groups. Keep all discoveries,
+        // but never resolve divergent answers/contracts by last-write-wins.
+<span class="fc bfc" id="L346" title="All 2 branches covered.">        if (!sameQuestionContract(previous, next)) throw new IllegalArgumentException(&quot;Conflicting grouped question identity&quot;);</span>
+<span class="fc" id="L347">        var discoveries = new LinkedHashSet&lt;&gt;(previous.discoveries()); discoveries.addAll(next.discoveries());</span>
+<span class="fc" id="L348">        questions.put(next.id(), new DecisionQuestion(previous.id(), previous.key(), previous.wording(), List.copyOf(discoveries),</span>
+<span class="fc" id="L349">                previous.affectedStatementIds(), previous.answerSchema(), previous.prerequisites(), previous.dependentQuestionIds(),</span>
+<span class="fc" id="L350">                previous.consequences(), previous.state(), previous.aliases(), previous.origins(), previous.sourceResolutions()));</span>
+<span class="fc" id="L351">    }</span>
+
+    private static boolean sameQuestionContract(DecisionQuestion retained, DecisionQuestion proposed) {
+<span class="fc" id="L354">        return retained.equals(new DecisionQuestion(proposed.id(), proposed.key(), proposed.wording(), retained.discoveries(),</span>
+<span class="fc" id="L355">                proposed.affectedStatementIds(), proposed.answerSchema(), proposed.prerequisites(), proposed.dependentQuestionIds(),</span>
+<span class="fc" id="L356">                proposed.consequences(), proposed.state(), proposed.aliases(), proposed.origins(), proposed.sourceResolutions()));</span>
+    }
+
+    private static NodeSynthesisInput copy(NodeSynthesisInput input, String description, List&lt;NodeSynthesisResult&gt; children,
+            List&lt;DecisionQuestion&gt; decisions, String contract) {
+<span class="fc" id="L361">        return new NodeSynthesisInput(input.baseline(), input.nodeId(), input.parentId(), description, input.sourceAnchors(),</span>
+<span class="fc" id="L362">                input.directContributions(), children, input.boundaryEdges(), input.answers(), decisions, input.preservationContract() + contract);</span>
+    }
+    private ObjectNode description(String value) {
+<span class="pc bpc" id="L365" title="1 of 2 branches missed.">        try { JsonNode node = json.readTree(value); return node instanceof ObjectNode object ? object : null; }</span>
+<span class="fc" id="L366">        catch (RuntimeException notStructured) { return null; }</span>
+    }
+<span class="fc" id="L368">    private static IllegalStateException tooLarge() { return new IllegalStateException(&quot;INPUT_TOO_LARGE_FOR_PROVIDER: bounded grouping cannot preserve this context&quot;); }</span>
+<span class="fc" id="L369">    private record Item(NodeSynthesisResult child, JsonNode terminal) {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

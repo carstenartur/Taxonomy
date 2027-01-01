@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ElementCatalogueSources.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">ElementCatalogueSources.java</span></div><h1>ElementCatalogueSources.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.dto.CatalogueElementOrigin;
+import com.taxonomy.reporting.render.decision.DecisionReportLabels;
+
+import java.util.List;
+import java.util.Objects;
+
+/** Column order and exact published wording shared by the human-readable architecture reports. */
+public final class ElementCatalogueSources {
+    private ElementCatalogueSources() {}
+
+    static void writeWord(WordDocumentWriter writer, DecisionReportLabels labels, List&lt;List&lt;String&gt;&gt; rows) {
+<span class="fc bfc" id="L14" title="All 2 branches covered.">        if (rows.isEmpty()) return;</span>
+<span class="fc" id="L15">        writer.heading(labels.catalogueAttribution(), 2, null);</span>
+<span class="fc" id="L16">        String edition = rows.getFirst().get(3);</span>
+<span class="pc bpc" id="L17" title="2 of 6 branches missed.">        if (rows.size() &gt; 1 &amp;&amp; !edition.isBlank() &amp;&amp; !edition.equals(&quot;—&quot;)</span>
+<span class="fc bfc" id="L18" title="All 2 branches covered.">                &amp;&amp; rows.stream().allMatch(row -&gt; edition.equals(row.get(3)))) {</span>
+            // A repeated revision identifier otherwise determines every row's height. State its
+            // complete value and scope once, keeping every element/source/reference binding visible.
+<span class="fc" id="L21">            var scope = writer.paragraph(labels.catalogueEdition()</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">                    + (labels.german() ? &quot; (für alle Einträge der folgenden Tabelle): &quot;</span>
+<span class="fc" id="L23">                    : &quot; (all entries in the following table): &quot;) + edition);</span>
+<span class="fc" id="L24">            scope.setKeepNext(true);</span>
+<span class="fc" id="L25">            writer.columnWidths(writer.table(headings(labels).subList(0, 3),</span>
+<span class="fc" id="L26">                    rows.stream().map(row -&gt; row.subList(0, 3)).toList()), 16, 42, 42);</span>
+<span class="fc" id="L27">        } else {</span>
+            // Mixed or missing revisions must remain attached to their individual source rows.
+<span class="fc" id="L29">            writer.columnWidths(writer.table(headings(labels), rows), 16, 30, 30, 24);</span>
+        }
+<span class="fc" id="L31">    }</span>
+
+    public static List&lt;String&gt; headings(DecisionReportLabels labels) {
+<span class="fc" id="L34">        return List.of(labels.node(), labels.catalogueSource(), labels.catalogueReference(), labels.catalogueEdition());</span>
+    }
+
+    public static List&lt;String&gt; row(String code, CatalogueElementOrigin origin) {
+<span class="fc" id="L38">        return List.of(code, Objects.toString(origin.source(), &quot;—&quot;), Objects.toString(origin.reference(), &quot;—&quot;),</span>
+<span class="fc" id="L39">                Objects.toString(origin.edition(), &quot;—&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

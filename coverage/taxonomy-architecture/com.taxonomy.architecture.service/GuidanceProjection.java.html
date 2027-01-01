@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>GuidanceProjection.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-architecture</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.architecture.service</a> &gt; <span class="el_source">GuidanceProjection.java</span></div><h1>GuidanceProjection.java</h1><pre class="source lang-java linenums">package com.taxonomy.architecture.service;
+
+import com.taxonomy.architecture.service.GuidanceEvaluator.Edge;
+import com.taxonomy.architecture.service.GuidanceEvaluator.Graph;
+import com.taxonomy.dto.ArchitectureGuidance;
+import com.taxonomy.dto.ArchitectureGuidance.Trace;
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.NodeOrigin;
+import com.taxonomy.dto.RelationOrigin;
+import com.taxonomy.dto.RelationSearchModel;
+import com.taxonomy.dto.RequirementArchitectureView;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.RequirementRelationshipView;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/** Keeps selected catalogue evidence and a proposed business design in different graphs. */
+final class GuidanceProjection {
+    static final String VERSION = &quot;structural-v2&quot;;
+
+    private GuidanceProjection() {}
+
+    static boolean eligible(RequirementArchitectureView view) {
+<span class="pc bpc" id="L29" title="2 of 6 branches missed.">        return view != null &amp;&amp; !view.hasCandidateReview() &amp;&amp; !&quot;ERROR&quot;.equals(view.getAnalysisStatus())</span>
+<span class="pc bpc" id="L30" title="1 of 4 branches missed.">                &amp;&amp; view.getIncludedElements() != null &amp;&amp; !view.getIncludedElements().isEmpty()</span>
+<span class="pc bpc" id="L31" title="1 of 2 branches missed.">                &amp;&amp; view.getIncludedRelationships() != null;</span>
+    }
+
+    static ArchitectureGuidance evaluate(GuidanceProfile profile, String catalogue,
+            RequirementArchitectureView view, FunctionalDesign design) {
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        if (!eligible(view)) return null;</span>
+<span class="fc" id="L37">        var traces = new ArrayList&lt;Trace&gt;();</span>
+<span class="fc" id="L38">        var graph = analysis(profile, view, traces);</span>
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">        if (graph == null) return null;</span>
+<span class="fc" id="L40">        var findings = new ArrayList&lt;&gt;(GuidanceEvaluator.evaluate(profile.rules(), graph));</span>
+<span class="fc" id="L41">        var suggestions = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L42">        suggest(profile, graph, suggestions);</span>
+<span class="fc" id="L43">        var sequence = profile.sequence();</span>
+<span class="fc" id="L44">        var designRules = profile.rules().stream().filter(r -&gt; r.id().equals(sequence.get(&quot;view&quot;))).toList();</span>
+<span class="pc bpc" id="L45" title="1 of 6 branches missed.">        if (design != null &amp;&amp; design.matches(view.getOriginalRequirementText()) &amp;&amp; !designRules.isEmpty()) {</span>
+<span class="fc" id="L46">            var proposal = functions(design, sequence, traces, suggestions);</span>
+<span class="fc" id="L47">            findings.addAll(GuidanceEvaluator.evaluate(designRules, proposal));</span>
+<span class="fc" id="L48">            suggest(profile, proposal, suggestions);</span>
+<span class="fc" id="L49">        } else {</span>
+<span class="fc" id="L50">            design = null;</span>
+        }
+<span class="fc" id="L52">        var references = profile.references().stream()</span>
+<span class="fc bfc" id="L53" title="All 4 branches covered.">                .filter(ref -&gt; &quot;guidance&quot;.equals(ref.status()) || graph.types().containsKey(ref.owner())).toList();</span>
+<span class="fc" id="L54">        return new ArchitectureGuidance(profile.id(), profile.edition(), profile.digest(), catalogue,</span>
+<span class="fc" id="L55">                ArchitectureGuidance.fingerprint(view, design), VERSION, profile.publications(),</span>
+<span class="fc" id="L56">                findings, traces, List.copyOf(suggestions), references);</span>
+    }
+
+    private static Graph analysis(GuidanceProfile p, RequirementArchitectureView view, List&lt;Trace&gt; traces) {
+<span class="fc" id="L60">        var roots = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc" id="L61">        var types = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc" id="L62">        var edges = new ArrayList&lt;Edge&gt;();</span>
+<span class="fc" id="L63">        var vocabulary = new ArrayList&lt;Edge&gt;();</span>
+<span class="fc" id="L64">        p.types().values().forEach(type -&gt; vocabulary.add(new Edge(type, &quot;&quot;, type)));</span>
+<span class="fc" id="L65">        p.relations().forEach((key, verb) -&gt; {</span>
+<span class="fc" id="L66">            String[] parts = key.split(&quot; &quot;);</span>
+<span class="fc" id="L67">            vocabulary.add(new Edge(p.types().get(parts[0]), verb, p.types().get(parts[2])));</span>
+<span class="fc" id="L68">        });</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        boolean complete = &quot;SUCCESS&quot;.equals(view.getAnalysisStatus())</span>
+<span class="pc bpc" id="L70" title="1 of 4 branches missed.">                &amp;&amp; (view.getAnalysisCoverage() == null || !view.getAnalysisCoverage().hasOpenEvaluations())</span>
+<span class="pc bpc" id="L71" title="1 of 4 branches missed.">                &amp;&amp; (view.getRelationSearchReport() == null || view.getRelationSearchReport().isSearchExhausted())</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">                &amp;&amp; view.getIncludedElements().size() &gt;= view.getTotalElements()</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">                &amp;&amp; view.getIncludedRelationships().size() &gt;= view.getTotalRelationships();</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        for (var node : view.getIncludedElements()) {</span>
+<span class="pc bpc" id="L75" title="2 of 4 branches missed.">            if (node == null || blank(node.getNodeCode())) return null;</span>
+<span class="fc" id="L76">            String id = node.getNodeCode();</span>
+<span class="fc" id="L77">            String root = id.split(&quot;-&quot;, 2)[0];</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">            if (roots.putIfAbsent(id, root) != null) return null;</span>
+<span class="fc" id="L79">            String sheet = node.getTaxonomySheet();</span>
+<span class="fc" id="L80">            var process = p.processes().get(id);</span>
+<span class="pc bpc" id="L81" title="1 of 8 branches missed.">            if (!p.types().containsKey(root) || !blank(sheet) &amp;&amp; !root.equals(p.sheets().getOrDefault(sheet, sheet))</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">                    || process != null &amp;&amp; !process.matches(node)</span>
+<span class="pc bpc" id="L83" title="2 of 4 branches missed.">                    || node.getUnresolvedCatalogueUuid() != null || node.getFragmentProposal() != null</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">                    || node.getOrigin() == NodeOrigin.FRAGMENT_PROPOSAL</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">                    || node.getOrigin() == NodeOrigin.CONDITIONAL_CONTRIBUTION) {</span>
+<span class="fc" id="L86">                complete = false;</span>
+<span class="fc" id="L87">                continue;</span>
+            }
+<span class="fc" id="L89">            types.put(id, p.types().get(root));</span>
+<span class="fc" id="L90">        }</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        for (var rel : view.getIncludedRelationships()) {</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">            if (rel == null) return null;</span>
+<span class="fc" id="L93">            String source = rel.getSourceCode(), target = rel.getTargetCode(), type = rel.getRelationType();</span>
+<span class="pc bpc" id="L94" title="3 of 6 branches missed.">            if (blank(source) || blank(target) || blank(type)) return null;</span>
+<span class="fc" id="L95">            String verb = p.relations().get(roots.get(source) + &quot; &quot; + type + &quot; &quot; + roots.get(target));</span>
+<span class="fc" id="L96">            String basis = evidence(rel);</span>
+<span class="pc bpc" id="L97" title="2 of 8 branches missed.">            boolean usable = verb != null &amp;&amp; basis != null &amp;&amp; types.containsKey(source) &amp;&amp; types.containsKey(target);</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">            if (usable) edges.add(new Edge(source, verb, target));</span>
+<span class="fc" id="L99">            else complete = false;</span>
+<span class="fc" id="L100">            traces.add(new Trace(source, type, target, Objects.toString(rel.getOrigin(), &quot;UNKNOWN&quot;),</span>
+<span class="fc bfc" id="L101" title="All 4 branches covered.">                    usable ? &quot;OBSERVED&quot; : basis == null ? &quot;EXCLUDED&quot; : &quot;UNMAPPED&quot;,</span>
+<span class="fc bfc" id="L102" title="All 4 branches covered.">                    usable ? basis + &quot; · &quot; + verb : basis == null ? &quot;NO_UNCONDITIONAL_EVIDENCE&quot; : basis));</span>
+<span class="fc" id="L103">        }</span>
+<span class="fc" id="L104">        return new Graph(&quot;ANALYSIS&quot;, types, edges, vocabulary, complete);</span>
+    }
+
+    private static String evidence(RequirementRelationshipView rel) {
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">        if (rel.getFragmentProposal() != null) return null;</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">        if (rel.getOrigin() == RelationOrigin.TAXONOMY_SEED) return &quot;CATALOGUE&quot;;</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        if (rel.getOrigin() != RelationOrigin.LLM_SUPPORTED) return null;</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">        for (var edge : rel.getRequirementEvidence()) {</span>
+<span class="fc" id="L112">            var c = edge.contribution();</span>
+<span class="fc" id="L113">            var d = edge.evidence();</span>
+<span class="pc bpc" id="L114" title="4 of 8 branches missed.">            if (c == null || c.source() == null || c.source().container() || edge.target() == null</span>
+<span class="pc bpc" id="L115" title="3 of 6 branches missed.">                    || edge.target().container() || edge.direction() == null || d == null</span>
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">                    || d.outcome() != RelationSearchModel.Outcome.VERIFIED</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">                    || d.necessity() != RelationSearchModel.Necessity.REQUIRED</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">                    || !d.preparedEvidence().stream().allMatch(item -&gt; item.applicability().isEmpty())</span>
+<span class="pc bpc" id="L119" title="1 of 6 branches missed.">                    || !blank(d.alternativeGroup()) || !blank(d.condition()) || !blank(c.condition())</span>
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">                    || !Objects.equals(d.targetId(), edge.target().id())</span>
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">                    || !Objects.equals(edge.type(), rel.getRelationType())</span>
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">                    || !Objects.equals(edge.sourceId(), rel.getSourceCode())</span>
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">                    || !Objects.equals(edge.targetId(), rel.getTargetCode())) continue;</span>
+<span class="pc bpc" id="L124" title="3 of 4 branches missed.">            if (c.handoff() == null || edge.unconditionalHandoff()) return &quot;REQUIREMENT&quot;;</span>
+<span class="nc" id="L125">        }</span>
+<span class="fc" id="L126">        return null;</span>
+    }
+
+    private static Graph functions(FunctionalDesign design, Map&lt;String,String&gt; s,
+            List&lt;Trace&gt; traces, Set&lt;String&gt; suggestions) {
+<span class="fc" id="L131">        var types = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc" id="L132">        var edges = new ArrayList&lt;Edge&gt;();</span>
+<span class="fc" id="L133">        var vocabulary = List.of(</span>
+<span class="fc" id="L134">                new Edge(s.get(&quot;actor&quot;), s.get(&quot;responsibility&quot;), s.get(&quot;activity&quot;)),</span>
+<span class="fc" id="L135">                new Edge(s.get(&quot;actor&quot;), s.get(&quot;holder&quot;), s.get(&quot;role&quot;)),</span>
+<span class="fc" id="L136">                new Edge(s.get(&quot;role&quot;), s.get(&quot;responsibility&quot;), s.get(&quot;activity&quot;)),</span>
+<span class="fc" id="L137">                new Edge(s.get(&quot;activity&quot;), s.get(&quot;order&quot;), s.get(&quot;activity&quot;)));</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        for (var step : design.steps()) {</span>
+<span class="pc bpc" id="L139" title="1 of 6 branches missed.">            if (step.pattern() || step.kind() != RequirementDuty.Kind.FUNCTION || !blank(step.condition())) continue;</span>
+<span class="fc" id="L140">            types.put(step.id(), s.get(&quot;activity&quot;));</span>
+<span class="fc" id="L141">            String origin = origin(step.derivation(), suggestions);</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">            if (!blank(step.actor())) {</span>
+<span class="fc" id="L143">                String actor = &quot;actor/&quot; + step.actor();</span>
+<span class="fc" id="L144">                types.put(actor, s.get(&quot;actor&quot;));</span>
+<span class="fc" id="L145">                String owner = actor;</span>
+<span class="fc bfc" id="L146" title="All 4 branches covered.">                if (step.explicit() &amp;&amp; !blank(step.role())) {</span>
+<span class="fc" id="L147">                    owner = &quot;role/&quot; + step.actor() + &quot;/&quot; + step.role();</span>
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">                    if (types.putIfAbsent(owner, s.get(&quot;role&quot;)) == null)</span>
+<span class="fc" id="L149">                        proposed(edges, traces, actor, s.get(&quot;holder&quot;), owner, origin);</span>
+                }
+<span class="fc" id="L151">                proposed(edges, traces, owner, s.get(&quot;responsibility&quot;), step.id(), origin);</span>
+            }
+<span class="fc bfc" id="L153" title="All 4 branches covered.">            if (!step.explicit() &amp;&amp; !blank(step.role())) traces.add(new Trace(step.role(), s.get(&quot;responsibility&quot;),</span>
+<span class="fc" id="L154">                    step.id(), origin, &quot;UNCONFIRMED_ROLE&quot;, &quot;FUNCTIONAL_DESIGN&quot;));</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">            if (step.follows() != null)</span>
+<span class="fc" id="L156">                proposed(edges, traces, step.follows(), s.get(&quot;order&quot;), step.id(), origin);</span>
+<span class="fc" id="L157">        }</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        for (var transfer : design.transfers()) {</span>
+<span class="pc bpc" id="L159" title="2 of 4 branches missed.">            if (!types.containsKey(transfer.fromStep()) || !types.containsKey(transfer.toStep())) continue;</span>
+<span class="fc" id="L160">            traces.add(new Trace(transfer.fromStep(), &quot;dataTransfer&quot;, transfer.toStep(),</span>
+<span class="fc" id="L161">                    origin(transfer.derivation(), suggestions), &quot;PROPOSED&quot;, &quot;FUNCTIONAL_DESIGN&quot;));</span>
+<span class="fc" id="L162">        }</span>
+        // Neither the order of statements nor an object transfer entails a control-flow edge.
+<span class="fc" id="L164">        return new Graph(&quot;FUNCTIONAL_DESIGN&quot;, types, edges, vocabulary, false);</span>
+    }
+
+    private static void proposed(List&lt;Edge&gt; edges, List&lt;Trace&gt; traces, String source, String relation,
+            String target, String origin) {
+<span class="fc" id="L169">        edges.add(new Edge(source, relation, target));</span>
+<span class="fc" id="L170">        traces.add(new Trace(source, relation, target, origin, &quot;PROPOSED&quot;, &quot;FUNCTIONAL_DESIGN&quot;));</span>
+<span class="fc" id="L171">    }</span>
+
+    private static String origin(FunctionalDesign.Derivation d, Set&lt;String&gt; suggestions) {
+<span class="fc bfc" id="L174" title="All 2 branches covered.">        if (d == null) return &quot;UNKNOWN&quot;;</span>
+<span class="pc bpc" id="L175" title="1 of 2 branches missed.">        if (d.fragment() != null) suggestions.add(d.key());</span>
+<span class="fc" id="L176">        return d.key();</span>
+    }
+
+    /** Require distinct participants for repeated slots. A match never installs a building block. */
+    private static void suggest(GuidanceProfile profile, Graph graph, Set&lt;String&gt; result) {
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        for (var fragment : profile.fragments()) {</span>
+<span class="fc" id="L182">            var available = new ArrayList&lt;&gt;(graph.types().values());</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">            if (fragment.slots().stream().allMatch(type -&gt; available.remove(type))) result.add(fragment.id());</span>
+<span class="fc" id="L184">        }</span>
+<span class="fc" id="L185">    }</span>
+
+    private static boolean blank(String text) {
+<span class="fc bfc" id="L188" title="All 4 branches covered.">        return text == null || text.isBlank();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

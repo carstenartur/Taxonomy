@@ -1,0 +1,568 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RequirementEvidenceRegister.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">RequirementEvidenceRegister.java</span></div><h1>RequirementEvidenceRegister.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+
+/** Frozen navigation and model evidence. Passages are exact source occurrences, not functional duties. */
+public record RequirementEvidenceRegister(int version, String sourceSha256, List&lt;Passage&gt; passages,
+                                         List&lt;Witness&gt; witnesses, String stopReason,
+                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;RequirementDuty&gt; duties,
+                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;ExternalHandoffEvidence.View&gt; externalHandoffs,
+                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;ArchitectureFragmentMatch&gt; architectureFragments,
+                                         @JsonInclude(JsonInclude.Include.NON_NULL) ProcurementWorkflowDesign operationalDesign,
+                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;OrganizationBlockMatch&gt; organizationBlocks) {
+    public RequirementEvidenceRegister(int version, String sourceSha256, List&lt;Passage&gt; passages, List&lt;Witness&gt; witnesses,
+            String stopReason, List&lt;RequirementDuty&gt; duties, List&lt;ExternalHandoffEvidence.View&gt; externalHandoffs,
+            List&lt;ArchitectureFragmentMatch&gt; architectureFragments, ProcurementWorkflowDesign operationalDesign) {
+<span class="fc" id="L28">        this(version, sourceSha256, passages, witnesses, stopReason, duties, externalHandoffs, architectureFragments,</span>
+<span class="fc" id="L29">                operationalDesign, List.of());</span>
+<span class="fc" id="L30">    }</span>
+    public RequirementEvidenceRegister(int version, String sourceSha256, List&lt;Passage&gt; passages, List&lt;Witness&gt; witnesses,
+            String stopReason, List&lt;RequirementDuty&gt; duties, List&lt;ExternalHandoffEvidence.View&gt; externalHandoffs,
+            List&lt;ArchitectureFragmentMatch&gt; architectureFragments) {
+<span class="fc" id="L34">        this(version, sourceSha256, passages, witnesses, stopReason, duties, externalHandoffs, architectureFragments, null);</span>
+<span class="fc" id="L35">    }</span>
+    /** Version 11 retains organization block suggestions independently from verified model claims. */
+    public static final int CURRENT_VERSION = 11;
+
+    public RequirementEvidenceRegister(int version, String sourceSha256, List&lt;Passage&gt; passages,
+            List&lt;Witness&gt; witnesses, String stopReason, List&lt;RequirementDuty&gt; duties, List&lt;ExternalHandoffEvidence.View&gt; externalHandoffs) {
+<span class="fc" id="L41">        this(version, sourceSha256, passages, witnesses, stopReason, duties, externalHandoffs, List.of());</span>
+<span class="fc" id="L42">    }</span>
+
+    public RequirementEvidenceRegister(int version, String sourceSha256, List&lt;Passage&gt; passages,
+                                      List&lt;Witness&gt; witnesses, String stopReason, List&lt;RequirementDuty&gt; duties) {
+<span class="fc" id="L46">        this(version, sourceSha256, passages, witnesses, stopReason, duties, List.of());</span>
+<span class="fc" id="L47">    }</span>
+
+    public RequirementEvidenceRegister(int version, String sourceSha256, List&lt;Passage&gt; passages,
+                                      List&lt;Witness&gt; witnesses, String stopReason) {
+<span class="fc" id="L51">        this(version, sourceSha256, passages, witnesses, stopReason, List.of());</span>
+<span class="fc" id="L52">    }</span>
+<span class="fc" id="L53">    public enum Kind { NODE_ASSESSMENT, SOURCE_CONTRIBUTION, VERIFIED_RELATION, OPEN_RELATION }</span>
+<span class="fc" id="L54">    public enum State { SUPPORTED, CONDITIONAL, UNRESOLVED, CONFLICT, NOT_APPLICABLE, OUT_OF_SCOPE }</span>
+<span class="fc" id="L55">    public enum Attribution { EXACT, NO_QUOTE, UNMATCHED, REPEATED, MULTIPLE_PASSAGES, OTHER_SOURCE }</span>
+<span class="fc" id="L56">    public record Passage(String id, SourceSpan span) {}</span>
+    /** Exact offsets are zero-based UTF-16 indices, with exclusive end. */
+<span class="fc" id="L58">    public record Location(Attribution attribution, Integer passage, Integer start, Integer end) {}</span>
+    /** One assessed catalogue condition with its original requirement quote and hypothesis identity. */
+    public record CatalogueCondition(String hypothesisId, String preparationId, int conditionIndex, String condition,
+                                     RelationSearchModel.Applicability disposition, String requirementQuote,
+                                     Location location, String rationale) {
+<span class="fc" id="L63">        public CatalogueCondition {</span>
+<span class="pc bpc" id="L64" title="7 of 14 branches missed.">            if (hypothesisId == null || hypothesisId.isBlank() || conditionIndex &lt; 0 || condition == null || condition.isBlank()</span>
+                    || disposition != RelationSearchModel.Applicability.SATISFIED || requirementQuote == null
+<span class="pc bpc" id="L66" title="3 of 6 branches missed.">                    || requirementQuote.isBlank() || rationale == null || rationale.isBlank())</span>
+<span class="nc" id="L67">                throw new IllegalArgumentException(&quot;Invalid verified catalogue condition&quot;);</span>
+<span class="fc" id="L68">            Objects.requireNonNull(location);</span>
+<span class="fc" id="L69">        }</span>
+    }
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public record Witness(Kind kind, String nodeCode, List&lt;String&gt; counterparts, String relationType,
+                          RelationSearchModel.Direction direction, String quote, Location location,
+                          State state, String necessity, String scope, String condition, String interpretation,
+                          String question, QuestionOwner questionOwner, List&lt;CatalogueCondition&gt; catalogueConditions,
+                          @JsonInclude(JsonInclude.Include.NON_NULL) RequirementDuty.Claim duty,
+                          @JsonInclude(JsonInclude.Include.NON_NULL) RelationSearchModel.Handoff confirmedHandoff) {
+        public Witness(Kind kind, String nodeCode, List&lt;String&gt; counterparts, String relationType,
+                       RelationSearchModel.Direction direction, String quote, Location location, State state, String necessity,
+                       String scope, String condition, String interpretation, String question, QuestionOwner questionOwner,
+                       List&lt;CatalogueCondition&gt; catalogueConditions) {
+<span class="fc" id="L82">            this(kind, nodeCode, counterparts, relationType, direction, quote, location, state, necessity, scope,</span>
+                    condition, interpretation, question, questionOwner, catalogueConditions, null, null);
+<span class="fc" id="L84">        }</span>
+<span class="fc" id="L85">        public Witness {</span>
+<span class="fc" id="L86">            Objects.requireNonNull(kind);</span>
+<span class="fc" id="L87">            Objects.requireNonNull(state);</span>
+<span class="fc" id="L88">            Objects.requireNonNull(location);</span>
+<span class="pc bpc" id="L89" title="2 of 4 branches missed.">            if (nodeCode == null || nodeCode.isBlank()) throw new IllegalArgumentException(&quot;Missing evidence node&quot;);</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">            if (necessity != null) RequirementNodeAssessment.Necessity.valueOf(necessity);</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">            if (scope != null) RequirementNodeAssessment.Scope.valueOf(scope);</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">            counterparts = counterparts == null ? List.of() : List.copyOf(counterparts);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">            catalogueConditions = catalogueConditions == null ? List.of() : List.copyOf(catalogueConditions);</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            if (kind == Kind.VERIFIED_RELATION) {</span>
+<span class="pc bpc" id="L95" title="1 of 8 branches missed.">                if (counterparts.size() != 1 || counterparts.getFirst().isBlank() || counterparts.getFirst().equals(nodeCode)</span>
+<span class="pc bpc" id="L96" title="1 of 6 branches missed.">                        || relationType == null || relationType.isBlank() || direction == null || necessity == null)</span>
+<span class="fc" id="L97">                    throw new IllegalArgumentException(&quot;Verified relationship requires two distinct endpoints, type, direction and necessity&quot;);</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">                if (!closedVerifiedClaim(RelationSearchModel.Necessity.valueOf(necessity), condition, quote, interpretation, question, questionOwner)</span>
+<span class="pc bpc" id="L99" title="2 of 4 branches missed.">                        || location.attribution() == Attribution.NO_QUOTE || location.attribution() == Attribution.UNMATCHED)</span>
+<span class="fc" id="L100">                    throw new IllegalArgumentException(&quot;Verified relationship requires a closed decision with quotation and rationale&quot;);</span>
+<span class="pc bpc" id="L101" title="2 of 6 branches missed.">                if (state != State.CONDITIONAL &amp;&amp; (state != State.SUPPORTED || !catalogueConditions.isEmpty()</span>
+<span class="pc bpc" id="L102" title="2 of 6 branches missed.">                        || !RelationSearchModel.Necessity.REQUIRED.name().equals(necessity) || condition != null &amp;&amp; !condition.isBlank()))</span>
+<span class="nc" id="L103">                    throw new IllegalArgumentException(&quot;Invalid verified relationship state&quot;);</span>
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">            } else if (!catalogueConditions.isEmpty()) throw new IllegalArgumentException(&quot;Catalogue conditions require a verified relationship&quot;);</span>
+<span class="pc bpc" id="L105" title="3 of 8 branches missed.">            if (duty != null &amp;&amp; (kind != Kind.NODE_ASSESSMENT || quote == null || !quote.contains(duty.quote())))</span>
+<span class="nc" id="L106">                throw new IllegalArgumentException(&quot;Duty extraction requires a source assessment quotation&quot;);</span>
+<span class="pc bpc" id="L107" title="3 of 8 branches missed.">            if (confirmedHandoff != null &amp;&amp; (kind != Kind.VERIFIED_RELATION || !&quot;REQUIRED&quot;.equals(necessity) || !confirmedHandoff.matches(</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">                    counterparts.getFirst(), relationType, direction) || location.attribution() == Attribution.OTHER_SOURCE))</span>
+<span class="nc" id="L109">                throw new IllegalArgumentException(&quot;Confirmed duty step requires a verified relationship on this revision&quot;);</span>
+<span class="pc bpc" id="L110" title="2 of 8 branches missed.">            if (confirmedHandoff != null &amp;&amp; confirmedHandoff.branch() != null</span>
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">                    &amp;&amp; (state != State.CONDITIONAL || condition == null || !condition.contains(confirmedHandoff.branch().conditionQuote())))</span>
+<span class="nc" id="L112">                throw new IllegalArgumentException(&quot;Confirmed guarded steps must retain the original condition&quot;);</span>
+<span class="fc" id="L113">            quote = Objects.toString(quote, &quot;&quot;);</span>
+<span class="fc" id="L114">            condition = Objects.toString(condition, &quot;&quot;);</span>
+<span class="fc" id="L115">            question = Objects.toString(question, &quot;&quot;);</span>
+<span class="fc" id="L116">            interpretation = Objects.toString(interpretation, &quot;&quot;);</span>
+<span class="fc" id="L117">        }</span>
+    }
+<span class="fc bfc" id="L119" title="All 4 branches covered.">    private static boolean blank(String text) { return text == null || text.isBlank(); }</span>
+
+    private static boolean closedVerifiedClaim(RelationSearchModel.Necessity necessity, String conditionOrGroup,
+            String quote, String rationale, String question, QuestionOwner owner) {
+<span class="pc bpc" id="L123" title="1 of 12 branches missed.">        return necessity != null &amp;&amp; !blank(quote) &amp;&amp; !blank(rationale) &amp;&amp; blank(question) &amp;&amp; owner == null</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">                &amp;&amp; (necessity == RelationSearchModel.Necessity.REQUIRED || !blank(conditionOrGroup));</span>
+    }
+
+    /** Counts nonblank source passages, including each attributed passage at most once. */
+<span class="fc" id="L128">    public record TextPassageCoverage(int passages, int withEvidence) {</span>
+<span class="fc" id="L129">        public int unvisited() { return passages - withEvidence; }</span>
+    }
+
+<span class="fc" id="L132">    public record Overview(int passages, int withEvidence, int unvisited, int unattributable,</span>
+                           int modelVerifiedWitnesses, Map&lt;State, Integer&gt; passagesByState, List&lt;Integer&gt; priorities, int omittedIssues) {}
+
+<span class="fc" id="L135">    public RequirementEvidenceRegister {</span>
+<span class="pc bpc" id="L136" title="2 of 4 branches missed.">        if (version &lt; 1 || version &gt; CURRENT_VERSION) throw new IllegalArgumentException(&quot;Unsupported passage inventory version&quot;);</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        duties = duties == null ? List.of() : List.copyOf(duties);</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        externalHandoffs = externalHandoffs == null ? List.of() : List.copyOf(externalHandoffs);</span>
+<span class="fc" id="L139">        organizationBlocks = OrganizationBlockMatch.checked(organizationBlocks);</span>
+<span class="fc bfc" id="L140" title="All 4 branches covered.">        if (version &lt; 11 &amp;&amp; !organizationBlocks.isEmpty())</span>
+<span class="fc" id="L141">            throw new IllegalArgumentException(&quot;Historical evidence cannot carry published block suggestions&quot;);</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        architectureFragments = architectureFragments == null ? List.of() : List.copyOf(architectureFragments);</span>
+<span class="pc bpc" id="L143" title="2 of 6 branches missed.">        if (operationalDesign != null &amp;&amp; (version &lt; 9 || architectureFragments.stream().noneMatch(fragment -&gt;</span>
+<span class="fc" id="L144">                operationalDesign.context().equals(ProcurementWorkflowDesign.scope(sourceSha256, fragment)))))</span>
+<span class="nc" id="L145">            throw new IllegalArgumentException(&quot;Operational design needs its admitted source and participants&quot;);</span>
+<span class="pc bpc" id="L146" title="2 of 6 branches missed.">        if ((version &lt; 8 &amp;&amp; !architectureFragments.isEmpty()) || architectureFragments.size() &gt; ArchitectureFragmentMatch.CURRENT_IDS.size()</span>
+<span class="pc bpc" id="L147" title="1 of 2 branches missed.">                || architectureFragments.stream().map(ArchitectureFragmentMatch::id).distinct().count() != architectureFragments.size())</span>
+<span class="nc" id="L148">            throw new IllegalArgumentException(&quot;Invalid saved architecture fragment guidance&quot;);</span>
+<span class="fc bfc" id="L149" title="All 4 branches covered.">        if (version &lt; 6 &amp;&amp; !externalHandoffs.isEmpty())</span>
+<span class="fc" id="L150">            throw new IllegalArgumentException(&quot;External delivery assessments require evidence version 6&quot;);</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        for (var entry : externalHandoffs) {</span>
+<span class="pc bpc" id="L152" title="3 of 6 branches missed.">            if (entry.state() == null || blank(entry.sourceId()) || blank(entry.predecessorSourceId())</span>
+<span class="pc bpc" id="L153" title="2 of 4 branches missed.">                    || blank(entry.predecessorTargetId()) || entry.predecessorSourceId().equals(entry.predecessorTargetId())</span>
+<span class="pc bpc" id="L154" title="3 of 4 branches missed.">                    || !(entry.sourceId().equals(entry.predecessorSourceId()) || entry.sourceId().equals(entry.predecessorTargetId()))</span>
+<span class="pc bpc" id="L155" title="3 of 6 branches missed.">                    || blank(entry.inputState()) || blank(entry.outputState()) || entry.inputState().equals(entry.outputState())</span>
+<span class="pc bpc" id="L156" title="3 of 6 branches missed.">                    || blank(entry.actorQuote()) || blank(entry.goalQuote()) || blank(entry.objectQuote())</span>
+<span class="pc bpc" id="L157" title="3 of 6 branches missed.">                    || blank(entry.requirementQuote()) || entry.condition() == null || entry.recipientQuote() == null</span>
+<span class="pc bpc" id="L158" title="2 of 4 branches missed.">                    || !entry.goalQuote().contains(entry.recipientQuote()) || entry.rationale() == null)</span>
+<span class="nc" id="L159">                throw new IllegalArgumentException(&quot;Invalid external delivery assessment&quot;);</span>
+<span class="pc bpc" id="L160" title="1 of 2 branches missed.">            if (entry.state() == ExternalHandoffEvidence.State.VERIFIED_DESIGN</span>
+<span class="pc bpc" id="L161" title="2 of 6 branches missed.">                    &amp;&amp; (blank(entry.recipientQuote()) || blank(entry.rationale()) || !hasPredecessor(witnesses, entry)))</span>
+<span class="fc" id="L162">                throw new IllegalArgumentException(&quot;Verified external delivery requires its confirmed predecessor and recipient&quot;);</span>
+<span class="fc" id="L163">        }</span>
+<span class="pc bpc" id="L164" title="4 of 10 branches missed.">        if (version == 1 &amp;&amp; (!duties.isEmpty() || witnesses.stream().anyMatch(w -&gt; w.duty() != null || w.confirmedHandoff() != null)))</span>
+<span class="nc" id="L165">            throw new IllegalArgumentException(&quot;Historical source evidence cannot carry a duty assessment&quot;);</span>
+<span class="pc bpc" id="L166" title="1 of 2 branches missed.">        if (duties.stream().map(RequirementDuty::id).distinct().count() != duties.size())</span>
+<span class="nc" id="L167">            throw new IllegalArgumentException(&quot;Duplicate duty identity&quot;);</span>
+<span class="fc" id="L168">        passages = List.copyOf(passages);</span>
+<span class="fc" id="L169">        witnesses = List.copyOf(witnesses);</span>
+<span class="pc bpc" id="L170" title="2 of 4 branches missed.">        if (sourceSha256 == null || !sourceSha256.matches(&quot;[0-9a-f]{64}&quot;))</span>
+<span class="nc" id="L171">            throw new IllegalArgumentException(&quot;Invalid source revision&quot;);</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">        for (var witness : witnesses) {</span>
+<span class="fc" id="L173">            var location = witness.location();</span>
+<span class="pc bpc" id="L174" title="1 of 6 branches missed.">            if ((location.passage() != null) != (location.attribution() == Attribution.EXACT))</span>
+<span class="nc" id="L175">                throw new IllegalArgumentException(&quot;Invalid passage attribution&quot;);</span>
+<span class="pc bpc" id="L176" title="2 of 6 branches missed.">            if (location.passage() != null &amp;&amp; (location.passage() &lt; 0 || location.passage() &gt;= passages.size()))</span>
+<span class="nc" id="L177">                throw new IllegalArgumentException(&quot;Invalid passage index&quot;);</span>
+<span class="fc" id="L178">        }</span>
+<span class="fc" id="L179">        stopReason = Objects.toString(stopReason, &quot;&quot;);</span>
+<span class="fc" id="L180">    }</span>
+
+    private static boolean hasPredecessor(List&lt;Witness&gt; witnesses, ExternalHandoffEvidence.View entry) {
+<span class="fc bfc" id="L183" title="All 2 branches covered.">        for (var witness : witnesses) {</span>
+<span class="fc" id="L184">            var handoff = witness.confirmedHandoff();</span>
+<span class="pc bpc" id="L185" title="2 of 4 branches missed.">            if (handoff == null || handoff.position() == RelationSearchModel.Handoff.Position.END</span>
+<span class="pc bpc" id="L186" title="1 of 2 branches missed.">                    || &quot;ASSIGNED_TO&quot;.equals(witness.relationType())) continue;</span>
+<span class="fc" id="L187">            String peer = witness.counterparts().getFirst();</span>
+<span class="pc bpc" id="L188" title="1 of 2 branches missed.">            boolean outgoing = witness.direction() == RelationSearchModel.Direction.OUTGOING;</span>
+<span class="pc bpc" id="L189" title="1 of 2 branches missed.">            String reached = handoff.transfer() == RelationSearchModel.Direction.OUTGOING ? peer : witness.nodeCode();</span>
+<span class="pc bpc" id="L190" title="1 of 2 branches missed.">            if (entry.sourceId().equals(reached)</span>
+<span class="pc bpc" id="L191" title="2 of 4 branches missed.">                    &amp;&amp; entry.predecessorSourceId().equals(outgoing ? witness.nodeCode() : peer)</span>
+<span class="pc bpc" id="L192" title="2 of 4 branches missed.">                    &amp;&amp; entry.predecessorTargetId().equals(outgoing ? peer : witness.nodeCode())</span>
+<span class="pc bpc" id="L193" title="2 of 4 branches missed.">                    &amp;&amp; handoff.outputState().equals(entry.inputState()) &amp;&amp; handoff.goalQuote().equals(entry.goalQuote())</span>
+<span class="pc bpc" id="L194" title="2 of 4 branches missed.">                    &amp;&amp; handoff.actorQuote().equals(entry.actorQuote()) &amp;&amp; handoff.objectQuote().equals(entry.objectQuote())</span>
+<span class="pc bpc" id="L195" title="1 of 2 branches missed.">                    &amp;&amp; witness.condition().equals(entry.condition())</span>
+<span class="pc bpc" id="L196" title="2 of 4 branches missed.">                    &amp;&amp; (entry.condition().isEmpty() || handoff.branch() != null)) return true;</span>
+<span class="nc" id="L197">        }</span>
+<span class="fc" id="L198">        return false;</span>
+    }
+
+    /** Also validate imported position-bearing evidence against the complete original on portable boundaries. */
+    public void requireSource(String original) {
+<span class="pc bpc" id="L203" title="1 of 4 branches missed.">        if (original == null || !sourceSha256.equals(StableIdentityHash.sha256(original))</span>
+<span class="pc bpc" id="L204" title="1 of 2 branches missed.">                || !passages.equals(inventory(original, sourceSha256)))</span>
+<span class="fc" id="L205">            throw new IllegalArgumentException(&quot;Evidence belongs to a different source revision&quot;);</span>
+<span class="pc bpc" id="L206" title="2 of 4 branches missed.">        if (organizationBlocks.stream().anyMatch(block -&gt; !block.evidence().matches(original)))</span>
+<span class="nc" id="L207">            throw new IllegalArgumentException(&quot;Published block wording differs from the original requirement&quot;);</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        for (var fragment : architectureFragments) fragment.requireSource(original);</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">        if (operationalDesign != null) operationalDesign.context().requireSource(original);</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        for (var entry : externalHandoffs) {</span>
+<span class="pc bpc" id="L211" title="2 of 4 branches missed.">            if (!original.contains(entry.goalQuote()) || !original.contains(entry.actorQuote())</span>
+<span class="pc bpc" id="L212" title="2 of 4 branches missed.">                    || !original.contains(entry.objectQuote()) || !original.contains(entry.requirementQuote())</span>
+<span class="pc bpc" id="L213" title="1 of 2 branches missed.">                    || !original.contains(entry.condition()))</span>
+<span class="nc" id="L214">                throw new IllegalArgumentException(&quot;External delivery evidence belongs to a different requirement&quot;);</span>
+<span class="fc" id="L215">        }</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">        if (!duties.isEmpty()) {</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">            var findings = DutyInventory.modelFindings(sourceSha256, witnesses, version &gt;= 3);</span>
+<span class="fc" id="L218">            duties.forEach(duty -&gt; duty.validate(original, sourceSha256, witnesses, findings.getOrDefault(duty.id(), List.of()), version));</span>
+        }
+<span class="fc" id="L220">        var resolver = new Resolver(original, passages);</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">        for (var witness : witnesses) {</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            if (witness.duty() != null) witness.duty().requireSource(original);</span>
+<span class="pc bpc" id="L223" title="1 of 4 branches missed.">            if (witness.confirmedHandoff() != null &amp;&amp; !witness.confirmedHandoff().groundedIn(original))</span>
+<span class="nc" id="L224">                throw new IllegalArgumentException(&quot;Handoff belongs to a different requirement&quot;);</span>
+<span class="fc" id="L225">            var location = witness.location();</span>
+<span class="pc bpc" id="L226" title="1 of 2 branches missed.">            if (location.attribution() == Attribution.OTHER_SOURCE) {</span>
+<span class="nc bnc" id="L227" title="All 6 branches missed.">                if (location.passage() != null || location.start() != null || location.end() != null)</span>
+<span class="nc" id="L228">                    throw new IllegalArgumentException(&quot;Foreign evidence cannot identify a local source position&quot;);</span>
+<span class="nc bnc" id="L229" title="All 2 branches missed.">                for (var condition : witness.catalogueConditions()) {</span>
+<span class="nc bnc" id="L230" title="All 2 branches missed.">                    if (!condition.location().equals(location)) throw new IllegalArgumentException(&quot;Foreign catalogue condition has local position&quot;);</span>
+<span class="nc" id="L231">                }</span>
+<span class="nc" id="L232">                continue;</span>
+            }
+<span class="fc bfc" id="L234" title="All 2 branches covered.">            if (!location.equals(resolver.locate(witness.quote(), witness.duty())))</span>
+<span class="fc" id="L235">                throw new IllegalArgumentException(&quot;Evidence does not match the recorded source occurrence&quot;);</span>
+<span class="fc bfc" id="L236" title="All 2 branches covered.">            for (var condition : witness.catalogueConditions()) {</span>
+<span class="fc" id="L237">                var expected = resolver.locate(condition.requirementQuote());</span>
+<span class="pc bpc" id="L238" title="1 of 4 branches missed.">                if (expected.attribution() == Attribution.UNMATCHED || !condition.location().equals(expected))</span>
+<span class="fc" id="L239">                    throw new IllegalArgumentException(&quot;Catalogue condition does not match the recorded source occurrence&quot;);</span>
+<span class="fc" id="L240">            }</span>
+<span class="fc" id="L241">        }</span>
+<span class="fc" id="L242">    }</span>
+
+    private static List&lt;Passage&gt; inventory(String original, String hash) {
+<span class="fc" id="L245">        return SourceSpan.passages(original).stream().map(span -&gt; new Passage(passageId(hash, span), span)).toList();</span>
+    }
+
+    public static String passageId(String hash, SourceSpan span) {
+<span class="fc" id="L249">        return StableIdentityHash.sha256(&quot;requirement-passage-v1/&quot; + hash + &quot;/&quot; + span.start() + &quot;/&quot; + span.end());</span>
+    }
+
+    public RequirementEvidenceRegister withStopReason(String reason) {
+<span class="fc bfc" id="L253" title="All 2 branches covered.">        return stopReason.equals(reason) ? this : new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses, reason, duties, externalHandoffs, architectureFragments, operationalDesign, organizationBlocks);</span>
+    }
+
+    /** Restrict every affected catalogue endpoint; passage positions and the source revision are immutable. */
+    public RequirementEvidenceRegister select(Set&lt;String&gt; codes) {
+<span class="fc" id="L258">        var selected = new ArrayList&lt;Witness&gt;();</span>
+<span class="fc" id="L259">        var indices = new HashMap&lt;Integer, Integer&gt;();</span>
+<span class="fc" id="L260">        int index = -1;</span>
+<span class="fc bfc" id="L261" title="All 2 branches covered.">        for (var w : witnesses) {</span>
+<span class="fc" id="L262">            index++;</span>
+<span class="fc bfc" id="L263" title="All 2 branches covered.">            if (!codes.contains(w.nodeCode())) continue;</span>
+<span class="fc bfc" id="L264" title="All 2 branches covered.">            if (codes.containsAll(w.counterparts())) {</span>
+<span class="fc" id="L265">                indices.put(index, selected.size());</span>
+<span class="fc" id="L266">                selected.add(w);</span>
+<span class="fc bfc" id="L267" title="All 2 branches covered.">            } else if (w.kind() == Kind.OPEN_RELATION) {</span>
+<span class="fc" id="L268">                var targets = w.counterparts().stream().filter(codes::contains).toList();</span>
+<span class="fc bfc" id="L269" title="All 2 branches covered.">                if (!targets.isEmpty()) selected.add(new Witness(w.kind(), w.nodeCode(), targets, w.relationType(),</span>
+<span class="fc" id="L270">                        w.direction(), w.quote(), w.location(), w.state(), w.necessity(), w.scope(), w.condition(),</span>
+<span class="fc" id="L271">                        w.interpretation(), w.question(), w.questionOwner(), w.catalogueConditions()));</span>
+            }
+<span class="fc" id="L273">        }</span>
+<span class="fc" id="L274">        return new RequirementEvidenceRegister(version, sourceSha256, passages, selected, stopReason,</span>
+<span class="fc" id="L275">                DutyInventory.select(sourceSha256, duties, indices, selected, version),</span>
+<span class="pc bpc" id="L276" title="1 of 2 branches missed.">                externalHandoffs.stream().filter(e -&gt; codes.contains(e.sourceId())</span>
+<span class="pc bpc" id="L277" title="1 of 4 branches missed.">                        &amp;&amp; codes.contains(e.predecessorSourceId()) &amp;&amp; codes.contains(e.predecessorTargetId())).toList(),</span>
+<span class="fc" id="L278">                architectureFragments.stream().map(f -&gt; {</span>
+<span class="fc bfc" id="L279" title="All 4 branches covered.">                    if (f.roles().stream().anyMatch(r -&gt; r.reviewRole() != null)) return f.selectWorkflow(codes);</span>
+<span class="pc bpc" id="L280" title="1 of 4 branches missed.">                    return !f.candidates().isEmpty() &amp;&amp; f.candidates().stream().allMatch(b -&gt; codes.contains(b.code())) ? f : null;</span>
+<span class="fc" id="L281">                }).filter(Objects::nonNull).toList(),</span>
+<span class="pc bpc" id="L282" title="1 of 4 branches missed.">                operationalDesign != null &amp;&amp; operationalDesign.context().selected(codes) ? operationalDesign : null,</span>
+<span class="fc" id="L283">                organizationBlocks.stream().filter(block -&gt; block.elements().stream().allMatch(e -&gt; codes.contains(e.code()))).toList());</span>
+    }
+
+    /** Source wording and independently checked project paths have different evidentiary scopes. */
+<span class="fc" id="L287">    public record WorkflowStep(String fragment, String edition, String role, SourceSpan source,</span>
+                               RequirementDuty.State modelState, List&lt;Integer&gt; witnesses,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) String operationalReviewId,
+                               @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;Integer&gt; prerequisiteWitnesses) {}
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List&lt;WorkflowStep&gt; getWorkflowSteps() {
+<span class="fc" id="L295">        var steps = new ArrayList&lt;WorkflowStep&gt;();</span>
+<span class="fc bfc" id="L296" title="All 2 branches covered.">        for (var fragment : architectureFragments) {</span>
+<span class="fc bfc" id="L297" title="All 2 branches covered.">            if (fragment.status() != ArchitectureFragmentMatch.Status.SUGGESTED</span>
+<span class="fc bfc" id="L298" title="All 2 branches covered.">                    &amp;&amp; fragment.status() != ArchitectureFragmentMatch.Status.INCOMPLETE) continue;</span>
+<span class="fc bfc" id="L299" title="All 2 branches covered.">            for (var role : fragment.roles()) {</span>
+<span class="fc bfc" id="L300" title="All 2 branches covered.">                if (role.reviewRole() == null) continue;</span>
+<span class="fc" id="L301">                var duty = WorkflowPathEvidence.find(fragment, role, duties, witnesses, version);</span>
+<span class="fc" id="L302">                var operational = WorkflowPathEvidence.operational(operationalDesign, fragment, role, duties, witnesses);</span>
+<span class="fc" id="L303">                String reviewId = null;</span>
+<span class="pc bpc" id="L304" title="3 of 6 branches missed.">                if (operational != null &amp;&amp; (duty == null || duty.state() != RequirementDuty.State.CONFLICT)) {</span>
+<span class="fc" id="L305">                    duty = operational;</span>
+<span class="fc" id="L306">                    reviewId = operationalDesign.review().proposalId();</span>
+                }
+<span class="fc bfc" id="L308" title="All 2 branches covered.">                var direct = duty == null ? List.&lt;Integer&gt;of() : duty.witnessIndices();</span>
+<span class="fc" id="L309">                steps.add(new WorkflowStep(fragment.id(), fragment.version(), role.id(), role.evidence(),</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">                        duty == null ? RequirementDuty.State.OPEN : duty.state(),</span>
+<span class="fc bfc" id="L311" title="All 2 branches covered.">                        direct, reviewId, duty == null ? List.of() : duty.prerequisites()));</span>
+<span class="fc" id="L312">            }</span>
+<span class="fc" id="L313">        }</span>
+<span class="fc" id="L314">        return List.copyOf(steps);</span>
+    }
+
+    public String sourceText() {
+<span class="fc" id="L318">        var text = new StringBuilder();</span>
+<span class="fc bfc" id="L319" title="All 2 branches covered.">        for (var passage : passages) text.append(passage.span().exactText());</span>
+<span class="fc" id="L320">        return text.toString();</span>
+    }
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public SourceProcessReview getSourceProcessReview() {
+<span class="fc" id="L326">        var reading = SourceProcessReview.read(this);</span>
+<span class="fc bfc" id="L327" title="All 2 branches covered.">        return reading == null ? null : reading.review();</span>
+    }
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+<span class="fc" id="L331">    public RequirementOutcomeTrace getOutcomeTrace() { return RequirementOutcomeTrace.from(this); }</span>
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public TextPassageCoverage getTextPassageCoverage() {
+<span class="fc" id="L335">        var nonblank = new java.util.BitSet(passages.size());</span>
+<span class="fc bfc" id="L336" title="All 2 branches covered.">        for (int i = 0; i &lt; passages.size(); i++) {</span>
+<span class="fc bfc" id="L337" title="All 2 branches covered.">            if (!passages.get(i).span().exactText().isBlank()) nonblank.set(i);</span>
+        }
+<span class="fc" id="L339">        var attributed = new java.util.BitSet(passages.size());</span>
+<span class="fc bfc" id="L340" title="All 2 branches covered.">        for (var witness : witnesses) {</span>
+<span class="fc" id="L341">            Integer passage = witness.location().passage();</span>
+<span class="pc bpc" id="L342" title="1 of 4 branches missed.">            if (passage != null &amp;&amp; nonblank.get(passage)) attributed.set(passage);</span>
+<span class="fc" id="L343">        }</span>
+<span class="fc" id="L344">        return new TextPassageCoverage(nonblank.cardinality(), attributed.cardinality());</span>
+    }
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public Overview getOverview() {
+<span class="fc" id="L349">        var seen = new java.util.BitSet();</span>
+<span class="fc" id="L350">        var counts = new EnumMap&lt;State, java.util.BitSet&gt;(State.class);</span>
+        // Keep only the first three issues by severity, source position and stable capture order.
+<span class="fc" id="L352">        var issues = new ArrayList&lt;Integer&gt;();</span>
+<span class="fc" id="L353">        int unattributable = 0, issueCount = 0, verified = 0;</span>
+<span class="fc" id="L354">        Integer architectureFollowUp = null;</span>
+<span class="fc" id="L355">        var order = java.util.Comparator.&lt;Integer&gt;comparingInt(i -&gt; priority(witnesses.get(i)))</span>
+<span class="fc" id="L356">                .thenComparingInt(i -&gt; Objects.requireNonNullElse(witnesses.get(i).location().start(), Integer.MAX_VALUE))</span>
+<span class="fc" id="L357">                .thenComparingInt(Integer::intValue);</span>
+<span class="fc bfc" id="L358" title="All 2 branches covered.">        for (int i = 0; i &lt; witnesses.size(); i++) {</span>
+<span class="fc" id="L359">            var w = witnesses.get(i);</span>
+<span class="fc" id="L360">            Integer passage = w.location().passage();</span>
+<span class="fc bfc" id="L361" title="All 2 branches covered.">            if (passage == null) unattributable++;</span>
+            else {
+<span class="fc" id="L363">                seen.set(passage);</span>
+<span class="fc bfc" id="L364" title="All 2 branches covered.">                if (w.kind() == Kind.VERIFIED_RELATION) verified++;</span>
+<span class="fc" id="L365">                counts.computeIfAbsent(w.state(), ignored -&gt; new java.util.BitSet()).set(passage);</span>
+            }
+<span class="fc bfc" id="L367" title="All 6 branches covered.">            if (w.location().attribution() != Attribution.OTHER_SOURCE &amp;&amp; (w.state() == State.CONFLICT || w.state() == State.UNRESOLVED)) {</span>
+<span class="fc" id="L368">                issueCount++;</span>
+<span class="pc bpc" id="L369" title="1 of 6 branches missed.">                if (architectureFollowUp == null &amp;&amp; (w.kind() == Kind.OPEN_RELATION || w.questionOwner() == QuestionOwner.ARCHITECTURE))</span>
+<span class="fc" id="L370">                    architectureFollowUp = i;</span>
+<span class="fc" id="L371">                issues.add(i);</span>
+<span class="fc" id="L372">                issues.sort(order);</span>
+<span class="fc bfc" id="L373" title="All 2 branches covered.">                if (issues.size() &gt; 3) issues.removeLast();</span>
+            }
+        }
+<span class="pc bpc" id="L376" title="3 of 6 branches missed.">        if (architectureFollowUp != null &amp;&amp; !issues.contains(architectureFollowUp) &amp;&amp; issues.stream().noneMatch(i -&gt;</span>
+<span class="nc bnc" id="L377" title="All 4 branches missed.">                witnesses.get(i).kind() == Kind.OPEN_RELATION || witnesses.get(i).questionOwner() == QuestionOwner.ARCHITECTURE)) {</span>
+<span class="nc" id="L378">            issues.set(issues.size() - 1, architectureFollowUp);</span>
+        }
+<span class="fc" id="L380">        var totals = new EnumMap&lt;State, Integer&gt;(State.class);</span>
+<span class="fc" id="L381">        counts.forEach((state, units) -&gt; totals.put(state, units.cardinality()));</span>
+<span class="fc" id="L382">        return new Overview(passages.size(), seen.cardinality(), passages.size() - seen.cardinality(),</span>
+<span class="fc" id="L383">                unattributable, verified, java.util.Collections.unmodifiableMap(totals), List.copyOf(issues), issueCount - issues.size());</span>
+    }
+
+    /** Catalogue search and source extraction both have finite scope; coverage remains open. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+<span class="fc bfc" id="L388" title="All 2 branches covered.">    public String getExtractionStatus() { return version == 1 ? &quot;NOT_ASSESSED&quot; : &quot;PARTIAL&quot;; }</span>
+
+    private static int priority(Witness w) {
+<span class="fc bfc" id="L391" title="All 2 branches covered.">        if (w.state() == State.CONFLICT) return 0;</span>
+<span class="pc bpc" id="L392" title="1 of 4 branches missed.">        if (&quot;REQUIRED&quot;.equals(w.necessity()) &amp;&amp; &quot;DELIVERY&quot;.equals(w.scope())) return 1;</span>
+<span class="fc" id="L393">        return 2;</span>
+    }
+
+    /** Source contract shared by the passage register and cross-references in the decision tree. */
+    public static boolean hasClosedVerifiedClaim(RelationSearchModel.Edge edge, String original) {
+<span class="fc" id="L398">        var d = edge.evidence();</span>
+<span class="pc bpc" id="L399" title="3 of 6 branches missed.">        if (d == null || d.outcome() != RelationSearchModel.Outcome.VERIFIED || edge.target() == null</span>
+<span class="pc bpc" id="L400" title="3 of 6 branches missed.">                || edge.contribution() == null || edge.target().container() || edge.contribution().source().container()</span>
+<span class="pc bpc" id="L401" title="2 of 4 branches missed.">                || Objects.equals(edge.target().id(), edge.contribution().source().id()) || edge.direction() == null</span>
+<span class="pc bpc" id="L402" title="3 of 6 branches missed.">                || blank(edge.type()) || !Objects.equals(edge.target().id(), d.targetId()) || blank(d.contribution())</span>
+<span class="pc bpc" id="L403" title="1 of 2 branches missed.">                || !d.preparedConditionsSupportedBy(original)) return false;</span>
+<span class="fc bfc" id="L404" title="All 2 branches covered.">        boolean alternative = d.necessity() == RelationSearchModel.Necessity.ALTERNATIVE;</span>
+<span class="fc bfc" id="L405" title="All 6 branches covered.">        return closedVerifiedClaim(d.necessity(), alternative ? d.alternativeGroup() : d.condition(), d.quote(),</span>
+<span class="pc bpc" id="L406" title="1 of 2 branches missed.">                d.rationale(), d.question(), d.questionOwner()) &amp;&amp; (alternative || blank(d.alternativeGroup()));</span>
+    }
+
+    /** Called only when recording an analysis. Historical reads never synthesize an inventory. */
+    public static RequirementEvidenceRegister freeze(String original, AnalysisResult result) {
+<span class="fc" id="L411">        var saved = result.getRequirementEvidence();</span>
+        // Recalculate model findings while preserving the admitted evidence of this exact source revision.
+<span class="pc bpc" id="L413" title="1 of 4 branches missed.">        boolean sameSource = saved != null &amp;&amp; saved.sourceSha256().equals(StableIdentityHash.sha256(original));</span>
+<span class="fc" id="L414">        return freeze(original, result.getNodeAssessments(), result.getRelationSearchReport(), result.getErrorMessage(),</span>
+<span class="fc bfc" id="L415" title="All 2 branches covered.">                sameSource ? saved.architectureFragments() : List.of(),</span>
+<span class="fc bfc" id="L416" title="All 4 branches covered.">                sameSource ? saved.organizationBlocks().stream().filter(block -&gt; block.belongsTo(result.getModelBinding())</span>
+<span class="pc bpc" id="L417" title="1 of 2 branches missed.">                        &amp;&amp; block.evidence().matches(original)).toList() : List.of());</span>
+    }
+
+    public static RequirementEvidenceRegister freeze(String original, Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; claimsByNode,
+                                                     RelationSearchReport report, String stopReason) {
+<span class="fc" id="L422">        return freeze(original, claimsByNode, report, stopReason, List.of(), List.of());</span>
+    }
+
+    public static RequirementEvidenceRegister freeze(String original, AnalysisResult result, CandidateCohort cohort) {
+<span class="fc bfc" id="L426" title="All 2 branches covered.">        var plan = cohort == null ? null : cohort.retrievalPlan();</span>
+<span class="fc bfc" id="L427" title="All 6 branches covered.">        if (plan != null &amp;&amp; (!plan.architectureFragments().isEmpty() || !plan.organizationBlocks().isEmpty())) {</span>
+            // The admitted cohort already validated its passages. Only the original and role offsets enter this register.
+<span class="fc bfc" id="L429" title="All 2 branches covered.">            if (!plan.originalSha256().equals(StableIdentityHash.sha256(original)))</span>
+<span class="fc" id="L430">                throw new IllegalArgumentException(&quot;Fragment admission belongs to another original requirement&quot;);</span>
+<span class="fc" id="L431">            plan.architectureFragments().forEach(fragment -&gt; fragment.requireSource(original));</span>
+<span class="fc bfc" id="L432" title="All 2 branches covered.">            for (var block : plan.organizationBlocks()) {</span>
+<span class="fc" id="L433">                block.requireModel(result.getModelBinding());</span>
+<span class="pc bpc" id="L434" title="1 of 2 branches missed.">                if (!block.evidence().matches(original))</span>
+<span class="nc" id="L435">                    throw new IllegalArgumentException(&quot;Published block wording differs from the original requirement&quot;);</span>
+<span class="fc" id="L436">            }</span>
+<span class="fc" id="L437">            return freeze(original, result.getNodeAssessments(), result.getRelationSearchReport(), result.getErrorMessage(),</span>
+<span class="fc" id="L438">                    plan.architectureFragments(), plan.organizationBlocks());</span>
+        }
+<span class="fc" id="L440">        return freeze(original, result.getNodeAssessments(), result.getRelationSearchReport(), result.getErrorMessage());</span>
+    }
+
+    private static RequirementEvidenceRegister freeze(String original, Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; claimsByNode,
+            RelationSearchReport report, String stopReason, List&lt;ArchitectureFragmentMatch&gt; fragments,
+            List&lt;OrganizationBlockMatch&gt; blocks) {
+<span class="fc" id="L446">        String digest = StableIdentityHash.sha256(original);</span>
+<span class="fc" id="L447">        var passages = inventory(original, digest);</span>
+<span class="fc" id="L448">        var resolver = new Resolver(original, passages);</span>
+<span class="fc" id="L449">        var witnesses = new ArrayList&lt;Witness&gt;();</span>
+<span class="fc" id="L450">        new TreeMap&lt;&gt;(claimsByNode).forEach((code, claims) -&gt; {</span>
+<span class="fc bfc" id="L451" title="All 2 branches covered.">            for (var a : claims) {</span>
+<span class="fc" id="L452">                State state = State.valueOf(a.evidenceStatus().name());</span>
+<span class="fc bfc" id="L453" title="All 4 branches covered.">                if (state == State.SUPPORTED &amp;&amp; !a.condition().isBlank()) state = State.CONDITIONAL;</span>
+<span class="fc" id="L454">                witnesses.add(new Witness(Kind.NODE_ASSESSMENT, code, List.of(), null, null, a.requirementQuote(),</span>
+<span class="fc" id="L455">                        resolver.locate(a.requirementQuote(), a.duty()), state, a.necessity().name(), a.scope().name(),</span>
+<span class="fc" id="L456">                        a.condition(), a.rationale(), a.question(), a.questionOwner(), List.of(), a.duty(), null));</span>
+<span class="fc" id="L457">            }</span>
+<span class="fc" id="L458">        });</span>
+<span class="fc" id="L459">        String stop = Objects.toString(stopReason, &quot;&quot;);</span>
+<span class="fc bfc" id="L460" title="All 2 branches covered.">        if (report != null) {</span>
+<span class="fc" id="L461">            boolean bound = digest.equals(report.originalSha256());</span>
+<span class="fc bfc" id="L462" title="All 2 branches covered.">            for (var source : report.sources()) {</span>
+<span class="fc bfc" id="L463" title="All 2 branches covered.">                for (var c : source.contributions()) {</span>
+<span class="fc" id="L464">                    witnesses.add(new Witness(Kind.SOURCE_CONTRIBUTION, c.source().id(), List.of(), null, null,</span>
+<span class="fc bfc" id="L465" title="All 2 branches covered.">                            c.quote(), resolver.locate(c.quote(), bound), c.condition().isBlank() ? State.SUPPORTED : State.CONDITIONAL,</span>
+<span class="fc" id="L466">                            null, null, c.condition(), c.text(), null, null, List.of()));</span>
+<span class="fc" id="L467">                }</span>
+<span class="pc bpc" id="L468" title="1 of 6 branches missed.">                if (source.contributions().isEmpty() &amp;&amp; source.question() != null &amp;&amp; !source.question().isBlank())</span>
+<span class="fc" id="L469">                    witnesses.add(new Witness(Kind.SOURCE_CONTRIBUTION, source.node().id(), List.of(), null, null,</span>
+<span class="fc" id="L470">                            &quot;&quot;, resolver.locate(&quot;&quot;, bound), State.UNRESOLVED, null, null, null,</span>
+<span class="fc" id="L471">                            source.rationale(), source.question(), source.questionOwner(), List.of()));</span>
+<span class="fc" id="L472">            }</span>
+<span class="fc bfc" id="L473" title="All 2 branches covered.">            for (var edge : report.result().edges()) {</span>
+<span class="fc" id="L474">                var d = edge.evidence();</span>
+<span class="fc bfc" id="L475" title="All 2 branches covered.">                if (!hasClosedVerifiedClaim(edge, original)) continue;</span>
+<span class="fc" id="L476">                var location = resolver.locate(d.quote(), bound);</span>
+<span class="fc bfc" id="L477" title="All 2 branches covered.">                if (location.attribution() == Attribution.UNMATCHED) continue;</span>
+<span class="fc" id="L478">                var catalogueConditions = new ArrayList&lt;CatalogueCondition&gt;();</span>
+<span class="fc bfc" id="L479" title="All 2 branches covered.">                for (var origin : d.preparedEvidence()) {</span>
+<span class="fc" id="L480">                    var hypothesis = origin.hypothesis();</span>
+<span class="fc bfc" id="L481" title="All 2 branches covered.">                    for (var check : origin.applicability()) {</span>
+<span class="fc" id="L482">                        catalogueConditions.add(new CatalogueCondition(hypothesis.id(), hypothesis.preparationId(),</span>
+<span class="fc" id="L483">                                check.conditionIndex(), hypothesis.conditions().get(check.conditionIndex()), check.disposition(),</span>
+<span class="fc" id="L484">                                check.requirementQuote(), resolver.locate(check.requirementQuote(), bound), check.rationale()));</span>
+<span class="fc" id="L485">                    }</span>
+<span class="fc" id="L486">                }</span>
+<span class="fc" id="L487">                var c = edge.contribution();</span>
+<span class="fc" id="L488">                String condition = java.util.stream.Stream.of(c.condition(), d.condition(), d.alternativeGroup())</span>
+<span class="pc bpc" id="L489" title="1 of 4 branches missed.">                        .filter(s -&gt; s != null &amp;&amp; !s.isBlank()).distinct().collect(java.util.stream.Collectors.joining(&quot; · &quot;));</span>
+<span class="fc" id="L490">                witnesses.add(new Witness(Kind.VERIFIED_RELATION, c.source().id(), List.of(edge.target().id()),</span>
+<span class="fc" id="L491">                        edge.type(), edge.direction(), d.quote(), location,</span>
+<span class="pc bpc" id="L492" title="1 of 6 branches missed.">                        condition.isEmpty() &amp;&amp; catalogueConditions.isEmpty() &amp;&amp; d.necessity() == RelationSearchModel.Necessity.REQUIRED</span>
+<span class="fc" id="L493">                                ? State.SUPPORTED : State.CONDITIONAL,</span>
+<span class="fc" id="L494">                        d.necessity().name(), null, condition, d.rationale(), null, null, catalogueConditions, null,</span>
+<span class="pc bpc" id="L495" title="1 of 6 branches missed.">                        bound &amp;&amp; edge.confirmedHandoff() &amp;&amp; (edge.unconditionalHandoff() || edge.requiredConditionalHandoff())</span>
+<span class="pc bpc" id="L496" title="1 of 4 branches missed.">                                &amp;&amp; c.handoff().groundedIn(original) ? c.handoff() : null));</span>
+<span class="fc" id="L497">            }</span>
+<span class="fc bfc" id="L498" title="All 2 branches covered.">            for (var work : report.result().unfinished())</span>
+<span class="fc" id="L499">                witnesses.add(new Witness(Kind.OPEN_RELATION, work.sourceId(), work.targets(), work.type(),</span>
+<span class="fc" id="L500">                        work.direction(), &quot;&quot;, resolver.locate(&quot;&quot;, bound), State.UNRESOLVED, null, null, null,</span>
+<span class="fc" id="L501">                        work.reason(), work.question(), work.questionOwner(), List.of()));</span>
+<span class="fc bfc" id="L502" title="All 6 branches covered.">            if (bound &amp;&amp; !report.stopReason().isBlank() &amp;&amp; !stop.contains(report.stopReason()))</span>
+<span class="fc bfc" id="L503" title="All 2 branches covered.">                stop = stop.isBlank() ? report.stopReason() : report.stopReason() + &quot; · &quot; + stop;</span>
+        }
+<span class="fc bfc" id="L505" title="All 4 branches covered.">        var duties = DutyInventory.extract(original, digest, witnesses, report != null &amp;&amp; digest.equals(report.originalSha256())</span>
+<span class="fc" id="L506">                ? report : null);</span>
+<span class="fc bfc" id="L507" title="All 4 branches covered.">        var external = report != null &amp;&amp; digest.equals(report.originalSha256()) ? report.getExternalHandoffs()</span>
+<span class="fc" id="L508">                : List.&lt;ExternalHandoffEvidence.View&gt;of();</span>
+<span class="fc bfc" id="L509" title="All 4 branches covered.">        var designs = report == null || !digest.equals(report.originalSha256()) ? List.&lt;ProcurementWorkflowDesign&gt;of()</span>
+<span class="fc" id="L510">                : report.sources().stream().map(RelationSearchModel.SourceAssessment::operationalDesign).filter(Objects::nonNull)</span>
+<span class="pc bnc" id="L511" title="All 2 branches missed.">                    .filter(design -&gt; design.matchesAssessedParticipants(report.sources())</span>
+<span class="nc bnc" id="L512" title="All 2 branches missed.">                            &amp;&amp; fragments.stream().anyMatch(fragment -&gt; design.context().equals(ProcurementWorkflowDesign.scope(digest, fragment))))</span>
+<span class="fc" id="L513">                    .distinct().toList();</span>
+<span class="fc" id="L514">        return new RequirementEvidenceRegister(CURRENT_VERSION, digest, passages, witnesses, stop, duties, external, fragments,</span>
+<span class="pc bpc" id="L515" title="1 of 2 branches missed.">                designs.size() == 1 ? designs.getFirst() : null, blocks);</span>
+    }
+
+    private static final class Resolver {
+        private final String original;
+        private final List&lt;Passage&gt; passages;
+<span class="fc" id="L521">        private final Map&lt;String, Location&gt; cache = new HashMap&lt;&gt;();</span>
+
+        // Portfolio originals are limited to 100,000 UTF-16 units. Larger legacy/portable inputs
+        // retain the old low-allocation lookup rather than an unbounded auxiliary source index.
+        private static final int MAX_INDEXED_SOURCE_LENGTH = 100_000;
+        private SourceQuoteIndex quoteIndex;
+        private int[] passageAtOffset;
+
+<span class="fc" id="L529">        Resolver(String original, List&lt;Passage&gt; passages) { this.original = original; this.passages = passages; }</span>
+<span class="fc bfc" id="L530" title="All 2 branches covered.">        Location locate(String quote, boolean bound) { return bound ? locate(quote) : missing(Attribution.OTHER_SOURCE); }</span>
+<span class="fc" id="L531">        Location locate(String quote) { return cache.computeIfAbsent(Objects.toString(quote, &quot;&quot;), this::find); }</span>
+        Location locate(String quote, RequirementDuty.Claim duty) {
+<span class="fc bfc" id="L533" title="All 4 branches covered.">            if (duty == null || duty.selection() == null) return locate(quote);</span>
+<span class="fc" id="L534">            return at(duty.selectedAssessmentStart(original, quote), quote.length());</span>
+        }
+<span class="fc" id="L536">        private static Location missing(Attribution reason) { return new Location(reason, null, null, null); }</span>
+        private Location find(String quote) {
+<span class="fc bfc" id="L538" title="All 2 branches covered.">            if (quote.isEmpty()) return missing(Attribution.NO_QUOTE);</span>
+<span class="pc bpc" id="L539" title="1 of 6 branches missed.">            if (quoteIndex == null &amp;&amp; original.length() &gt;= 512 &amp;&amp; original.length() &lt;= MAX_INDEXED_SOURCE_LENGTH</span>
+<span class="fc bfc" id="L540" title="All 4 branches covered.">                    &amp;&amp; (cache.size() &gt;= 32 || quote.length() &gt; 128)) {</span>
+<span class="fc" id="L541">                quoteIndex = new SourceQuoteIndex(original);</span>
+<span class="fc" id="L542">                passageAtOffset = new int[original.length()];</span>
+<span class="fc bfc" id="L543" title="All 2 branches covered.">                for (int i = 0; i &lt; passages.size(); i++) {</span>
+<span class="fc" id="L544">                    var span = passages.get(i).span();</span>
+<span class="fc" id="L545">                    java.util.Arrays.fill(passageAtOffset, span.start(), span.end(), i);</span>
+                }
+            }
+<span class="fc bfc" id="L548" title="All 2 branches covered.">            int start = quoteIndex == null ? original.indexOf(quote) : quoteIndex.occurrence(quote);</span>
+<span class="fc bfc" id="L549" title="All 2 branches covered.">            if (start == SourceQuoteIndex.REPEATED) return missing(Attribution.REPEATED);</span>
+<span class="fc bfc" id="L550" title="All 2 branches covered.">            if (start &lt; 0) return missing(Attribution.UNMATCHED);</span>
+<span class="fc bfc" id="L551" title="All 4 branches covered.">            if (quoteIndex == null &amp;&amp; original.indexOf(quote, start + 1) &gt;= 0) return missing(Attribution.REPEATED);</span>
+<span class="fc" id="L552">            return at(start, quote.length());</span>
+        }
+        private Location at(int start, int length) {
+<span class="fc" id="L555">            int end = start + length;</span>
+<span class="fc" id="L556">            int low = 0, high = passages.size();</span>
+<span class="fc bfc" id="L557" title="All 2 branches covered.">            if (passageAtOffset != null) low = passageAtOffset[start];</span>
+<span class="fc bfc" id="L558" title="All 2 branches covered.">            else while (low &lt; high) {</span>
+<span class="fc" id="L559">                int middle = (low + high) &gt;&gt;&gt; 1;</span>
+<span class="fc bfc" id="L560" title="All 2 branches covered.">                if (passages.get(middle).span().end() &lt;= start) low = middle + 1;</span>
+<span class="fc" id="L561">                else high = middle;</span>
+<span class="fc" id="L562">            }</span>
+<span class="fc bfc" id="L563" title="All 2 branches covered.">            if (end &gt; passages.get(low).span().end()) return new Location(Attribution.MULTIPLE_PASSAGES, null, start, end);</span>
+<span class="fc" id="L564">            return new Location(Attribution.EXACT, low, start, end);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

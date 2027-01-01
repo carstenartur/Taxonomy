@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AdministrativeReferenceAppendix.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting-api</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.api.decision</a> &gt; <span class="el_source">AdministrativeReferenceAppendix.java</span></div><h1>AdministrativeReferenceAppendix.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.api.decision;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.taxonomy.dto.AdministrativeSourceMatch;
+import com.taxonomy.dto.AnalysisResult;
+import java.util.List;
+import java.util.Objects;
+
+/** Reference evidence for the original requirement, including when only selected C3 roots are displayed. */
+public record AdministrativeReferenceAppendix(String catalogueRevision, List&lt;Entry&gt; sources) {
+
+<span class="fc" id="L12">    public AdministrativeReferenceAppendix {</span>
+<span class="fc" id="L13">        Objects.requireNonNull(AdministrativeSourceMatch.checkRevision(catalogueRevision));</span>
+<span class="fc" id="L14">        sources = List.copyOf(sources);</span>
+<span class="fc" id="L15">    }</span>
+
+    /** The report exports bibliographic details independently of editorial crosswalks in the source catalogue. */
+    public record Entry(String scheme, String externalId, String title, AdministrativeSourceMatch.Kind kind,
+            String publisher, String jurisdiction, String sourceUri, String version, String releaseStatus,
+            String sourceSha256, List&lt;String&gt; matchedTerms,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            AdministrativeSourceMatch.ModelExcerpt model) {
+<span class="fc" id="L23">        public Entry {</span>
+<span class="fc" id="L24">            matchedTerms = List.copyOf(matchedTerms);</span>
+<span class="fc" id="L25">        }</span>
+
+        private static Entry from(AdministrativeSourceMatch match) {
+<span class="fc" id="L28">            var source = match.source();</span>
+<span class="fc" id="L29">            return new Entry(source.scheme(), source.externalId(), source.title(), source.kind(), source.publisher(),</span>
+<span class="fc" id="L30">                    source.jurisdiction(), source.sourceUri(), source.version(), source.releaseStatus(),</span>
+<span class="fc" id="L31">                    source.sourceSha256(), match.matchedTerms(), source.model());</span>
+        }
+    }
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public String getEvidenceScope() {
+<span class="fc" id="L37">        return &quot;REQUIREMENT_CONTEXT&quot;;</span>
+    }
+
+    public static AdministrativeReferenceAppendix frozen(AnalysisResult result) {
+<span class="fc" id="L41">        String revision = result.getAnalysisScope().publicAdministrationRevision();</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (revision == null) return null;</span>
+<span class="fc" id="L43">        return new AdministrativeReferenceAppendix(revision,</span>
+<span class="fc" id="L44">                result.getAdministrativeSources().stream().map(Entry::from).toList());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

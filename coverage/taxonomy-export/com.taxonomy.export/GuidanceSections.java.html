@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>GuidanceSections.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">GuidanceSections.java</span></div><h1>GuidanceSections.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.diagram.DiagramScene;
+import com.taxonomy.dto.ArchitectureGuidance;
+import com.taxonomy.dto.ArchitectureReport;
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementArchitectureView;
+import com.taxonomy.export.FunctionalDesignSections.Section;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/** Formats recorded findings only. No profile lookup or evaluation occurs during export. */
+public final class GuidanceSections {
+    private GuidanceSections() {}
+
+    public static ArchitectureGuidance retained(ArchitectureReport report) {
+<span class="fc" id="L21">        var view = report.getArchitectureView();</span>
+<span class="pc bpc" id="L22" title="1 of 4 branches missed.">        return view != null &amp;&amp; view.getGuidance() != null &amp;&amp; report.getBusinessText() != null</span>
+<span class="fc bfc" id="L23" title="All 4 branches covered.">                &amp;&amp; report.getBusinessText().equals(view.getOriginalRequirementText())</span>
+<span class="fc" id="L24">                ? ArchitectureGuidance.validated(view, report.getFunctionalDesign()) : null;</span>
+    }
+
+    /** A view-wide result must not be presented as a check of a filtered diagram or a different text. */
+    public static final class Binding {
+<span class="fc" id="L29">        private record Link(String from, String relation, String to, Long id, com.taxonomy.dto.RelationOrigin origin,</span>
+                List&lt;com.taxonomy.dto.RelationSearchModel.Edge&gt; evidence, com.taxonomy.dto.FragmentProposal proposal) {}
+        private final String original;
+        private final Set&lt;String&gt; nodes;
+        private final List&lt;Link&gt; edges;
+        private final ArchitectureGuidance guidance;
+
+<span class="fc" id="L36">        private Binding(RequirementArchitectureView view, ArchitectureGuidance guidance) {</span>
+<span class="fc" id="L37">            original = view.getOriginalRequirementText();</span>
+<span class="fc" id="L38">            nodes = view.getIncludedElements().stream().map(n -&gt; n.getNodeCode()).collect(Collectors.toUnmodifiableSet());</span>
+<span class="fc" id="L39">            edges = view.getIncludedRelationships().stream()</span>
+<span class="fc" id="L40">                    .map(e -&gt; new Link(e.getSourceCode(), e.getRelationType(), e.getTargetCode(),</span>
+<span class="fc" id="L41">                            e.getRelationId(), e.getOrigin(), e.getRequirementEvidence(), e.getFragmentProposal())).toList();</span>
+<span class="fc" id="L42">            this.guidance = guidance;</span>
+<span class="fc" id="L43">        }</span>
+
+        static Binding capture(RequirementArchitectureView view, FunctionalDesign design) {
+<span class="pc bpc" id="L46" title="1 of 6 branches missed.">            if (view == null || view.getGuidance() == null || view.getOriginalRequirementText() == null) return null;</span>
+<span class="fc" id="L47">            var saved = ArchitectureGuidance.validated(view, design);</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">            return saved == null ? null : new Binding(view, saved);</span>
+        }
+
+        ArchitectureGuidance select(String text, DiagramScene scene) {
+<span class="pc bpc" id="L52" title="1 of 6 branches missed.">            if (!original.equals(text) || scene == null || nodes.size() != scene.nodes().size()</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">                    || edges.size() != scene.edges().size()</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">                    || !nodes.equals(scene.nodes().stream().map(n -&gt; n.id()).collect(Collectors.toSet()))) return null;</span>
+<span class="fc" id="L55">            var remaining = edges.stream().collect(Collectors.groupingBy(e -&gt; e, Collectors.counting()));</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">            for (var edge : scene.edges()) {</span>
+<span class="fc" id="L57">                var metadata = edge.metadata();</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">                if (metadata == null) return null;</span>
+<span class="fc" id="L59">                var key = new Link(edge.sourceId(), edge.relationType(), edge.targetId(), metadata.relationId(),</span>
+<span class="fc" id="L60">                        metadata.origin(), metadata.requirementEvidence(), metadata.fragmentProposal());</span>
+<span class="fc" id="L61">                long count = remaining.getOrDefault(key, 0L);</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">                if (count == 0) return null;</span>
+<span class="fc" id="L63">                remaining.put(key, count - 1);</span>
+<span class="fc" id="L64">            }</span>
+<span class="fc" id="L65">            return guidance;</span>
+        }
+    }
+
+    public static List&lt;Section&gt; from(ArchitectureGuidance saved, boolean de, boolean brief) {
+<span class="fc" id="L70">        return sections(saved, de, brief, false);</span>
+    }
+
+    /** Keep every finding and every source in print, with one entry per viewpoint. */
+    public static List&lt;Section&gt; forWord(ArchitectureGuidance saved, boolean de, boolean brief) {
+<span class="fc" id="L75">        return sections(saved, de, brief, true);</span>
+    }
+
+    private static List&lt;Section&gt; sections(ArchitectureGuidance saved, boolean de, boolean brief, boolean print) {
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (saved == null) return List.of();</span>
+<span class="fc" id="L80">        var result = new ArrayList&lt;Section&gt;();</span>
+<span class="fc" id="L81">        var summary = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        summary.add(saved.profileId() + &quot; · &quot; + saved.edition() + &quot; · &quot; + (de ? &quot;Prüfversion &quot; : &quot;Evaluator &quot;) + saved.evaluatorVersion());</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        summary.add(de ? &quot;Die Strukturprüfung erteilt keine Freigabe und bescheinigt keine Konformität.&quot;</span>
+<span class="fc" id="L84">                : &quot;Structural checks do not grant approval or certify conformance.&quot;);</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        for (String code : List.of(&quot;OBSERVED&quot;, &quot;GAPS&quot;, &quot;INCONCLUSIVE&quot;, &quot;MANUAL&quot;)) {</span>
+<span class="fc" id="L86">            var byScope = saved.findings().stream().filter(f -&gt; code.equals(f.status()))</span>
+<span class="fc" id="L87">                    .collect(Collectors.groupingBy(ArchitectureGuidance.Finding::scope, java.util.LinkedHashMap::new,</span>
+<span class="fc" id="L88">                            Collectors.mapping(ArchitectureGuidance.Finding::viewId, Collectors.toList())));</span>
+<span class="fc" id="L89">            byScope.forEach((source, ids) -&gt; summary.add(scope(source, de) + &quot; · &quot; + status(code, de)</span>
+<span class="fc" id="L90">                    + &quot; (&quot; + ids.size() + &quot;) · &quot; + String.join(&quot;, &quot;, ids)));</span>
+<span class="fc" id="L91">        }</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        summary.add((de ? &quot;Profil&quot; : &quot;Profile&quot;) + &quot; SHA-256 · &quot; + saved.profileSha256());</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        summary.add((de ? &quot;Prüfgrundlage&quot; : &quot;Input&quot;) + &quot; SHA-256 · &quot; + saved.inputSha256());</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        summary.add((de ? &quot;Katalog · &quot; : &quot;Catalogue · &quot;) + Objects.toString(saved.catalogueFingerprint(),</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">                de ? &quot;Stand unbekannt&quot; : &quot;Revision unknown&quot;));</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        result.add(new Section(de ? &quot;Gespeicherte Sichtenprüfung&quot; : &quot;Recorded viewpoint assessment&quot;, summary));</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        if (brief) return List.copyOf(result);</span>
+<span class="fc" id="L98">        var findings = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        for (var f : saved.findings()) {</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">            if (print) {</span>
+<span class="fc" id="L101">                var item = new StringBuilder(f.viewId()).append(&quot; · &quot;).append(f.title())</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">                        .append(&quot; (§ &quot;).append(f.section()).append(de ? &quot;, S. &quot; : &quot;, p. &quot;).append(f.page()).append(&quot;)&quot;);</span>
+                // Scope and result are indexed above. Disambiguate repeated IDs across projections.
+<span class="fc bfc" id="L104" title="All 4 branches covered.">                if (saved.findings().stream().anyMatch(other -&gt; other.viewId().equals(f.viewId())</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">                        &amp;&amp; !other.scope().equals(f.scope()))) item.append(&quot; · &quot;).append(scope(f.scope(), de));</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">                appendItems(item, de ? &quot;Beleg&quot; : &quot;Witness&quot;, f.witnesses());</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">                appendItems(item, de ? &quot;Nicht beobachtet&quot; : &quot;Not observed&quot;, f.missing());</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">                appendItems(item, de ? &quot;Ohne Zuordnung&quot; : &quot;Unmapped&quot;, f.unmapped());</span>
+<span class="fc" id="L109">                findings.add(item.toString());</span>
+<span class="fc" id="L110">                continue;</span>
+            }
+<span class="fc" id="L112">            findings.add(f.viewId() + &quot; · &quot; + f.title() + &quot; · &quot; + scope(f.scope(), de) + &quot; · &quot; + status(f.status(), de)</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">                    + &quot; · § &quot; + f.section() + (de ? &quot;, S. &quot; : &quot;, p. &quot;) + f.page());</span>
+<span class="fc bfc" id="L114" title="All 4 branches covered.">            for (var item : f.witnesses()) findings.add(f.viewId() + (de ? &quot; · Beleg · &quot; : &quot; · Witness · &quot;) + item);</span>
+<span class="fc bfc" id="L115" title="All 4 branches covered.">            for (var item : f.missing()) findings.add(f.viewId() + (de ? &quot; · Nicht beobachtet · &quot; : &quot; · Not observed · &quot;) + item);</span>
+<span class="fc bfc" id="L116" title="All 4 branches covered.">            for (var item : f.unmapped()) findings.add(f.viewId() + (de ? &quot; · Ohne Zuordnung · &quot; : &quot; · Unmapped · &quot;) + item);</span>
+<span class="fc" id="L117">        }</span>
+<span class="pc bpc" id="L118" title="1 of 4 branches missed.">        if (!findings.isEmpty()) result.add(new Section(de ? &quot;Prüfung je Sicht&quot; : &quot;Findings by viewpoint&quot;, findings));</span>
+<span class="pc bpc" id="L119" title="1 of 4 branches missed.">        if (!saved.traces().isEmpty()) result.add(new Section(de ? &quot;Herkunft der Beziehungen&quot; : &quot;Relationship provenance&quot;,</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">                print ? groupedTraces(saved) : saved.traces().stream().map(t -&gt; t.source() + &quot; → &quot; + t.relation() + &quot; → &quot; + t.target()</span>
+<span class="fc" id="L121">                        + &quot; · &quot; + t.origin() + &quot; · &quot; + t.status() + &quot; · &quot; + t.basis()).toList()));</span>
+<span class="fc bfc" id="L122" title="All 4 branches covered.">        if (!saved.suggestedFragments().isEmpty()) result.add(new Section(de ? &quot;Bausteinvorschläge&quot; : &quot;Suggested building blocks&quot;,</span>
+<span class="fc" id="L123">                saved.suggestedFragments()));</span>
+<span class="fc bfc" id="L124" title="All 4 branches covered.">        if (!saved.references().isEmpty()) result.add(new Section(de ? &quot;Fundstellen&quot; : &quot;Citations&quot;,</span>
+<span class="fc" id="L125">                saved.references().stream().map(r -&gt; r.owner() + &quot; · &quot; + r.publication() + &quot; § &quot; + r.section()</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">                        + (de ? &quot;, S. &quot; : &quot;, p. &quot;) + r.pages() + &quot; · &quot; + r.status()</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">                        + (r.hint().isEmpty() ? &quot;&quot; : &quot; · &quot; + r.hint())).toList()));</span>
+<span class="pc bpc" id="L128" title="1 of 4 branches missed.">        if (!saved.publications().isEmpty()) result.add(new Section(de ? &quot;Quellen der Sichtenprüfung&quot; : &quot;Viewpoint references&quot;,</span>
+<span class="fc" id="L129">                saved.publications().stream().map(p -&gt; p.id() + &quot; · &quot; + p.title() + &quot; · &quot; + p.edition() + &quot; · &quot; + p.url() + &quot; · &quot;</span>
+<span class="fc bfc" id="L130" title="All 4 branches covered.">                        + (p.sha256() == null ? (de ? &quot;Prüfsumme offen&quot; : &quot;Checksum not recorded&quot;) : &quot;SHA-256 &quot; + p.sha256())).toList()));</span>
+<span class="fc" id="L131">        return List.copyOf(result);</span>
+    }
+
+    private static void appendItems(StringBuilder row, String label, List&lt;String&gt; values) {
+<span class="fc bfc" id="L135" title="All 2 branches covered.">        if (!values.isEmpty()) row.append(&quot; · &quot;).append(label).append(&quot; — &quot;).append(String.join(&quot;, &quot;, values));</span>
+<span class="fc" id="L136">    }</span>
+
+    private static List&lt;String&gt; groupedTraces(ArchitectureGuidance saved) {
+<span class="fc" id="L139">        record Evidence(String type, String origin, String status, String basis) {}</span>
+<span class="fc" id="L140">        var groups = new java.util.LinkedHashMap&lt;Evidence, List&lt;String&gt;&gt;();</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        for (var trace : saved.traces()) {</span>
+<span class="fc" id="L142">            var key = new Evidence(trace.relation(), trace.origin(), trace.status(), trace.basis());</span>
+<span class="fc" id="L143">            groups.computeIfAbsent(key, ignored -&gt; new ArrayList&lt;&gt;()).add(trace.source() + &quot; → &quot; + trace.target());</span>
+<span class="fc" id="L144">        }</span>
+<span class="fc" id="L145">        var result = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L146">        groups.forEach((key, links) -&gt; result.add(key.type() + &quot; · &quot; + key.origin() + &quot; · &quot; + key.status()</span>
+<span class="fc" id="L147">                + &quot; · &quot; + key.basis() + &quot; — &quot; + String.join(&quot;, &quot;, links)));</span>
+<span class="fc" id="L148">        return result;</span>
+    }
+
+    private static String scope(String scope, boolean de) {
+<span class="pc bpc" id="L152" title="1 of 3 branches missed.">        return switch (scope) {</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">            case &quot;FUNCTIONAL_DESIGN&quot; -&gt; de ? &quot;Fachentwurf&quot; : &quot;Functional design&quot;;</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">            case &quot;ANALYSIS&quot; -&gt; de ? &quot;Analyse&quot; : &quot;Analysis&quot;;</span>
+<span class="nc" id="L155">            default -&gt; scope;</span>
+        };
+    }
+
+    private static String status(String status, boolean de) {
+<span class="pc bpc" id="L160" title="2 of 5 branches missed.">        return switch (status) {</span>
+<span class="pc bpc" id="L161" title="1 of 2 branches missed.">            case &quot;OBSERVED&quot; -&gt; de ? &quot;Struktur beobachtet&quot; : &quot;Structure observed&quot;;</span>
+<span class="nc bnc" id="L162" title="All 2 branches missed.">            case &quot;GAPS&quot; -&gt; de ? &quot;Lücken&quot; : &quot;Gaps&quot;;</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">            case &quot;INCONCLUSIVE&quot; -&gt; de ? &quot;Nicht entscheidbar&quot; : &quot;Inconclusive&quot;;</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">            case &quot;MANUAL&quot; -&gt; de ? &quot;Manuell prüfen&quot; : &quot;Manual review&quot;;</span>
+<span class="nc" id="L165">            default -&gt; status;</span>
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

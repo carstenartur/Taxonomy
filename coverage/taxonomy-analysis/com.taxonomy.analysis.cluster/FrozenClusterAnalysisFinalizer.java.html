@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FrozenClusterAnalysisFinalizer.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.cluster</a> &gt; <span class="el_source">FrozenClusterAnalysisFinalizer.java</span></div><h1>FrozenClusterAnalysisFinalizer.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.cluster;
+
+import com.taxonomy.analysis.dag.AnalysisOperationContext;
+import com.taxonomy.analysis.dag.TaxonomyShardRoot;
+import com.taxonomy.analysis.usecase.AnalyzeRequirementCommand;
+import com.taxonomy.analysis.usecase.PartialArchitectureProjection;
+import com.taxonomy.architecture.service.AnalysisCopilotService;
+import com.taxonomy.architecture.service.ArchitectureReportMetadataPort;
+import com.taxonomy.architecture.service.ArchitectureGuidanceService;
+import com.taxonomy.architecture.service.RequirementArchitectureViewService;
+import com.taxonomy.catalog.snapshot.CatalogueSnapshotService;
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
+import com.taxonomy.dto.*;
+import com.taxonomy.relations.service.AdmittedRelationRules;
+import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+
+/** Completes the durable rendering stage before the operation becomes terminal. */
+public final class FrozenClusterAnalysisFinalizer implements Consumer&lt;AnalysisOperationContext&gt; {
+<span class="fc" id="L29">    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(FrozenClusterAnalysisFinalizer.class);</span>
+    private static final int MAX_SNAPSHOT_NODES = 100_000;
+    private static final int MAX_PATH_DEPTH = 256;
+    private final ClusterAnalysisStore store;
+    private final CatalogueSnapshotService snapshots;
+    private final RequirementArchitectureViewService architecture;
+    private final ArchitectureReportMetadataPort metadata;
+    private final ObjectMapper mapper;
+    private final AnalysisCopilotService copilot;
+    private final ArchitectureGuidanceService guidance;
+
+    private final com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign;
+
+    public FrozenClusterAnalysisFinalizer(ClusterAnalysisStore store, CatalogueSnapshotService snapshots,
+            RequirementArchitectureViewService architecture, ArchitectureReportMetadataPort metadata, ObjectMapper mapper) {
+<span class="fc" id="L44">        this(store, snapshots, architecture, metadata, mapper, new AnalysisCopilotService());</span>
+<span class="fc" id="L45">    }</span>
+
+    public FrozenClusterAnalysisFinalizer(ClusterAnalysisStore store, CatalogueSnapshotService snapshots,
+            RequirementArchitectureViewService architecture, ArchitectureReportMetadataPort metadata, ObjectMapper mapper,
+            AnalysisCopilotService copilot) {
+<span class="fc" id="L50">        this(store, snapshots, architecture, metadata, mapper, copilot, null);</span>
+<span class="fc" id="L51">    }</span>
+
+    public FrozenClusterAnalysisFinalizer(ClusterAnalysisStore store, CatalogueSnapshotService snapshots,
+            RequirementArchitectureViewService architecture, ArchitectureReportMetadataPort metadata, ObjectMapper mapper,
+            AnalysisCopilotService copilot, com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign) {
+<span class="fc" id="L56">        this(store, snapshots, architecture, metadata, mapper, copilot, functionalDesign, null);</span>
+<span class="fc" id="L57">    }</span>
+
+    public FrozenClusterAnalysisFinalizer(ClusterAnalysisStore store, CatalogueSnapshotService snapshots,
+            RequirementArchitectureViewService architecture, ArchitectureReportMetadataPort metadata, ObjectMapper mapper,
+            AnalysisCopilotService copilot, com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign,
+<span class="fc" id="L62">            ArchitectureGuidanceService guidance) {</span>
+<span class="fc" id="L63">        this.guidance = guidance;</span>
+<span class="fc" id="L64">        this.functionalDesign = functionalDesign;</span>
+<span class="fc" id="L65">        this.store = Objects.requireNonNull(store); this.snapshots = Objects.requireNonNull(snapshots);</span>
+<span class="fc" id="L66">        this.architecture = Objects.requireNonNull(architecture); this.metadata = Objects.requireNonNull(metadata);</span>
+<span class="fc" id="L67">        this.mapper = Objects.requireNonNull(mapper);</span>
+<span class="fc" id="L68">        this.copilot = Objects.requireNonNull(copilot);</span>
+<span class="fc" id="L69">    }</span>
+
+    @Override public void accept(AnalysisOperationContext context) {
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">        if (TransactionSynchronizationManager.isActualTransactionActive()) {</span>
+<span class="nc" id="L73">            throw new IllegalStateException(&quot;Architecture finalization must execute outside a database transaction&quot;);</span>
+        }
+<span class="fc" id="L75">        var state = store.snapshot(context);</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        if (state.state() != ClusterAnalysisState.FINALIZING) return;</span>
+<span class="fc" id="L77">        var command = store.command(context);</span>
+<span class="fc" id="L78">        var result = mapper.readValue(mapper.writeValueAsString(</span>
+<span class="fc" id="L79">                Objects.requireNonNull(state.result(), &quot;Finalizing operation has no result&quot;)), AnalysisResult.class);</span>
+        // Read the admitted bytes outside the rendering-failure boundary. A database outage
+        // must redeliver this durable stage instead of becoming a successful acknowledgement.
+<span class="fc" id="L82">        var admitted = store.inputRoots(context);</span>
+<span class="fc" id="L83">        List&lt;RootCatalogueSnapshot&gt; roots = admitted.stream()</span>
+<span class="fc" id="L84">                .map(root -&gt; mapper.readValue(store.shard(context, root), RootCatalogueSnapshot.class)).toList();</span>
+<span class="fc" id="L85">        var required = admitted.stream().map(TaxonomyShardRoot::code).collect(Collectors.toSet());</span>
+<span class="fc" id="L86">        int maxNodes = command.maxArchitectureNodes();</span>
+<span class="fc" id="L87">        RequirementArchitectureView view = null;</span>
+<span class="fc" id="L88">        try (var catalogue = snapshots.bind(DurableClusterAnalysisExecution.source(context), required, roots);</span>
+<span class="fc" id="L89">             var profile = AdmittedRelationRules.open(command.modelBinding())) {</span>
+<span class="fc bfc" id="L90" title="All 4 branches covered.">            if (result.getTree() == null || result.getTree().isEmpty()) {</span>
+<span class="fc" id="L91">                result.setTree(snapshotProjectionTree(roots, result, command.candidateCohort()));</span>
+            }
+<span class="fc" id="L93">            captureAliases(result.getTree(), roots);</span>
+<span class="fc" id="L94">            view = PartialArchitectureProjection.project(result, command,</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">                    navigationContext -&gt; result.getRelationSearchReport() == null ? scoredView(command, result)</span>
+<span class="fc" id="L96">                            : architecture.buildFromEvidence(result.getScores(), result.getScoreDetails(), maxNodes,</span>
+<span class="fc" id="L97">                                    result.getRelationSearchReport(), navigationContext, command.businessText()));</span>
+<span class="fc" id="L98">            metadata.applyTo(view);</span>
+<span class="fc" id="L99">            view.setAnalysisCoverage(result.getAnalysisCoverage());</span>
+<span class="fc" id="L100">            view.setAnalysisStatus(result.getStatus());</span>
+<span class="fc" id="L101">            result.setArchitectureView(view);</span>
+<span class="nc" id="L102">        } catch (DataAccessException databaseFailure) {</span>
+<span class="nc" id="L103">            throw databaseFailure;</span>
+<span class="fc" id="L104">        } catch (RuntimeException renderingFailure) {</span>
+<span class="fc" id="L105">            com.taxonomy.analysis.service.AnalysisExecutionFailures.rethrow(renderingFailure);</span>
+<span class="fc" id="L106">            log.warn(&quot;Frozen architecture projection could not complete for analysis {}&quot;, context.operationId(), renderingFailure);</span>
+<span class="fc" id="L107">            result.setStatus(&quot;PARTIAL&quot;);</span>
+<span class="fc" id="L108">            String warning = &quot;ARCHITECTURE_VIEW_INCOMPLETE: Frozen architecture rendering could not be completed.&quot;;</span>
+<span class="fc" id="L109">            var warnings = new ArrayList&lt;&gt;(result.getWarnings());</span>
+<span class="fc" id="L110">            warnings.add(warning); result.setWarnings(warnings);</span>
+<span class="pc bpc" id="L111" title="3 of 4 branches missed.">            if (result.getErrorMessage() == null || result.getErrorMessage().isBlank()) result.setErrorMessage(warning);</span>
+            // Only this projection checked the admitted profile. Older aggregate views may contain unchecked edges.
+<span class="fc" id="L113">            result.setArchitectureView(PartialArchitectureProjection.complete(result, view, maxNodes));</span>
+<span class="fc" id="L114">        }</span>
+<span class="pc bpc" id="L115" title="2 of 4 branches missed.">        if (result.getArchitectureView() != null &amp;&amp; command.businessText() != null)</span>
+<span class="fc" id="L116">            result.getArchitectureView().setOriginalRequirementText(command.businessText());</span>
+<span class="fc" id="L117">        result.setCopilot(copilot.analyze(result, command.businessText()));</span>
+<span class="pc bpc" id="L118" title="3 of 4 branches missed.">        if (functionalDesign != null &amp;&amp; command.includeArchitectureView()) {</span>
+<span class="nc" id="L119">            result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());</span>
+<span class="nc" id="L120">            functionalDesign.retain(command, result);</span>
+        }
+<span class="pc bpc" id="L122" title="2 of 6 branches missed.">        if (guidance != null &amp;&amp; command.includeArchitectureView() &amp;&amp; !roots.isEmpty())</span>
+<span class="fc" id="L123">            guidance.captureGuidance(result, roots.getFirst());</span>
+        // The store rechecks authority, FINALIZING state and cancellation under its short lock.
+<span class="fc" id="L125">        store.finalizeResult(context, result);</span>
+<span class="fc" id="L126">    }</span>
+
+    private static List&lt;TaxonomyNodeDto&gt; snapshotProjectionTree(
+            List&lt;RootCatalogueSnapshot&gt; roots, AnalysisResult result, com.taxonomy.dto.CandidateCohort cohort) {
+<span class="fc" id="L130">        var recorded = new java.util.LinkedHashMap&lt;String, RootCatalogueSnapshot.Node&gt;();</span>
+<span class="fc" id="L131">        boolean limited = false;</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        for (var root : roots) {</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            for (var node : root.nodes()) {</span>
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">                if (recorded.size() &gt;= MAX_SNAPSHOT_NODES) {</span>
+<span class="nc" id="L135">                    limited = true;</span>
+<span class="nc" id="L136">                    break;</span>
+                }
+<span class="fc" id="L138">                recorded.put(node.code(), node);</span>
+<span class="fc" id="L139">            }</span>
+<span class="pc bpc" id="L140" title="1 of 2 branches missed.">            if (limited) break;</span>
+<span class="fc" id="L141">        }</span>
+
+<span class="fc" id="L143">        var evidenceCodes = new LinkedHashSet&lt;&gt;(result.getRawScores().keySet());</span>
+<span class="fc" id="L144">        var report = result.getRelationSearchReport();</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        if (report != null) {</span>
+<span class="pc bpc" id="L146" title="3 of 4 branches missed.">            for (var assessment : report.sources()) if (assessment.node() != null) evidenceCodes.add(assessment.node().id());</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">            for (var edge : report.result().edges()) {</span>
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">                if (edge.contribution() != null) evidenceCodes.add(edge.contribution().source().id());</span>
+<span class="pc bpc" id="L149" title="1 of 2 branches missed.">                if (edge.target() != null) evidenceCodes.add(edge.target().id());</span>
+<span class="fc" id="L150">            }</span>
+        }
+<span class="pc bpc" id="L152" title="3 of 4 branches missed.">        if (cohort != null &amp;&amp; cohort.retrievalPlan() != null) {</span>
+<span class="nc bnc" id="L153" title="All 2 branches missed.">            for (var fragment : cohort.retrievalPlan().architectureFragments()) {</span>
+<span class="nc bnc" id="L154" title="All 2 branches missed.">                if (!fragment.supportsTechnicalProposals()</span>
+<span class="nc bnc" id="L155" title="All 2 branches missed.">                        || fragment.status() != com.taxonomy.dto.ArchitectureFragmentMatch.Status.SUGGESTED) continue;</span>
+<span class="nc bnc" id="L156" title="All 2 branches missed.">                for (var candidate : fragment.candidates()) evidenceCodes.add(candidate.code());</span>
+<span class="nc" id="L157">            }</span>
+        }
+<span class="fc" id="L159">        var selected = new java.util.LinkedHashMap&lt;String, RootCatalogueSnapshot.Node&gt;();</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">        for (String code : evidenceCodes) {</span>
+<span class="fc" id="L161">            var node = recorded.get(code);</span>
+<span class="fc" id="L162">            int depth = 0;</span>
+<span class="pc bpc" id="L163" title="1 of 4 branches missed.">            while (node != null &amp;&amp; depth++ &lt; MAX_PATH_DEPTH) {</span>
+<span class="pc bpc" id="L164" title="3 of 4 branches missed.">                if (selected.size() &gt;= MAX_SNAPSHOT_NODES &amp;&amp; !selected.containsKey(node.code())) {</span>
+<span class="nc" id="L165">                    limited = true;</span>
+<span class="nc" id="L166">                    break;</span>
+                }
+<span class="fc" id="L168">                selected.putIfAbsent(node.code(), node);</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">                node = node.parentCode() == null ? null : recorded.get(node.parentCode());</span>
+            }
+<span class="pc bpc" id="L171" title="1 of 2 branches missed.">            if (node != null) limited = true;</span>
+<span class="fc" id="L172">        }</span>
+
+        // A reduced display tree still needs one authoritative source child to
+        // distinguish a scored taxonomy wrapper from a genuine top-level leaf.
+<span class="fc" id="L176">        var parentsWithOriginalChildren = new HashSet&lt;String&gt;();</span>
+<span class="pc bpc" id="L177" title="1 of 2 branches missed.">        selected.values().stream().filter(node -&gt; !node.parentPatch()).map(RootCatalogueSnapshot.Node::parentCode)</span>
+<span class="fc" id="L178">                .forEach(parentsWithOriginalChildren::add);</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">        for (var child : recorded.values()) {</span>
+<span class="pc bpc" id="L180" title="1 of 4 branches missed.">            if (child.parentPatch() || child.parentCode() == null) continue;</span>
+<span class="fc" id="L181">            var parent = selected.get(child.parentCode());</span>
+<span class="pc bpc" id="L182" title="2 of 6 branches missed.">            if (parent == null || parent.parentPatch() || !Objects.equals(parent.parentCode(), parent.taxonomyRoot())</span>
+<span class="pc bpc" id="L183" title="1 of 2 branches missed.">                    || !Objects.equals(child.taxonomyRoot(), parent.taxonomyRoot())</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">                    || !parentsWithOriginalChildren.add(parent.code())) continue;</span>
+<span class="pc bpc" id="L185" title="1 of 2 branches missed.">            if (selected.size() &gt;= MAX_SNAPSHOT_NODES) { limited = true; break; }</span>
+<span class="fc" id="L186">            selected.put(child.code(), child);</span>
+<span class="fc" id="L187">        }</span>
+
+<span class="fc" id="L189">        var detached = new java.util.LinkedHashMap&lt;String, TaxonomyNodeDto&gt;();</span>
+<span class="fc" id="L190">        selected.values().forEach(node -&gt; detached.put(node.code(), toDto(node)));</span>
+<span class="fc" id="L191">        var tree = new ArrayList&lt;TaxonomyNodeDto&gt;();</span>
+<span class="fc" id="L192">        selected.values().forEach(node -&gt; {</span>
+<span class="fc" id="L193">            var dto = detached.get(node.code());</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">            var parent = node.parentCode() == null ? null : detached.get(node.parentCode());</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">            if (parent == null) tree.add(dto);</span>
+<span class="fc" id="L196">            else parent.getChildren().add(dto);</span>
+<span class="fc" id="L197">        });</span>
+<span class="pc bpc" id="L198" title="3 of 4 branches missed.">        if (limited &amp;&amp; !result.getWarnings().contains(&quot;FROZEN_CATALOGUE_PROJECTION_LIMIT: retained snapshot ancestry exceeded the bounded projection limit.&quot;)) {</span>
+<span class="nc" id="L199">            result.getWarnings().add(&quot;FROZEN_CATALOGUE_PROJECTION_LIMIT: retained snapshot ancestry exceeded the bounded projection limit.&quot;);</span>
+        }
+<span class="fc" id="L201">        return tree;</span>
+    }
+
+    private static void captureAliases(List&lt;TaxonomyNodeDto&gt; tree, List&lt;RootCatalogueSnapshot&gt; roots) {
+<span class="fc" id="L205">        var byRoot = new java.util.HashMap&lt;String, RootCatalogueSnapshot&gt;();</span>
+<span class="fc" id="L206">        roots.forEach(root -&gt; byRoot.put(root.rootCode(), root));</span>
+<span class="fc" id="L207">        var pending = new java.util.ArrayDeque&lt;&gt;(tree);</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        while (!pending.isEmpty()) {</span>
+<span class="fc" id="L209">            var row = pending.removeFirst();</span>
+<span class="fc" id="L210">            var root = byRoot.get(row.getTaxonomyRoot());</span>
+<span class="pc bpc" id="L211" title="1 of 2 branches missed.">            if (root != null) root.captureCatalogueAliases(row);</span>
+<span class="pc bpc" id="L212" title="1 of 2 branches missed.">            if (row.getChildren() != null) pending.addAll(row.getChildren());</span>
+<span class="fc" id="L213">        }</span>
+<span class="fc" id="L214">    }</span>
+
+    private static TaxonomyNodeDto toDto(RootCatalogueSnapshot.Node node) {
+<span class="fc" id="L217">        var dto = new TaxonomyNodeDto();</span>
+<span class="fc" id="L218">        dto.setId(node.id()); dto.setCode(node.code()); dto.setUuid(node.uuid());</span>
+<span class="fc" id="L219">        dto.setNameEn(node.nameEn()); dto.setNameDe(node.nameDe());</span>
+<span class="fc" id="L220">        dto.setDescriptionEn(node.descriptionEn()); dto.setDescriptionDe(node.descriptionDe());</span>
+<span class="fc" id="L221">        dto.setParentCode(node.parentCode()); dto.setTaxonomyRoot(node.taxonomyRoot()); dto.setLevel(node.level());</span>
+<span class="fc" id="L222">        dto.setDataset(node.dataset()); dto.setExternalId(node.externalId()); dto.setSource(node.source());</span>
+<span class="fc" id="L223">        dto.setReference(node.reference()); dto.setSortOrder(node.sortOrder()); dto.setState(node.state());</span>
+<span class="fc" id="L224">        dto.setAnalysisRole(node.metadata().analysisRole());</span>
+<span class="fc" id="L225">        dto.setSecondaryClassificationCodes(node.metadata().secondaryClassificationCodes());</span>
+<span class="fc" id="L226">        dto.setClassificationConfidence(node.metadata().confidence());</span>
+<span class="fc" id="L227">        dto.setClassificationReviewRequired(node.metadata().reviewRequired());</span>
+<span class="fc" id="L228">        dto.setClassificationJustification(node.metadata().justification());</span>
+<span class="fc" id="L229">        return dto;</span>
+    }
+
+    /** Projects scored frozen nodes and any score-only proposals without consulting global relations. */
+    private static RequirementArchitectureView scoredView(AnalyzeRequirementCommand command, AnalysisResult result) {
+<span class="fc" id="L234">        var view = PartialArchitectureProjection.complete(result, null, command.maxArchitectureNodes());</span>
+<span class="fc" id="L235">        var selected = view.getIncludedElements().stream()</span>
+<span class="fc" id="L236">                .collect(Collectors.toMap(RequirementElementView::getNodeCode, element -&gt; element));</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        if (result.getProvisionalRelations().isEmpty()) {</span>
+<span class="fc" id="L238">            view.getNotes().add(&quot;Frozen hierarchy-only projection of scored taxonomy nodes; no verified relationship evidence is available in this result.&quot;);</span>
+        } else {
+<span class="fc" id="L240">            int omittedByProfile = 0;</span>
+<span class="fc bfc" id="L241" title="All 2 branches covered.">            for (var hypothesis : result.getProvisionalRelations()) {</span>
+<span class="fc" id="L242">                var source = selected.get(hypothesis.getSourceCode());</span>
+<span class="fc" id="L243">                var target = selected.get(hypothesis.getTargetCode());</span>
+<span class="pc bpc" id="L244" title="2 of 4 branches missed.">                if (source == null || target == null) continue;</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">                if (!AdmittedRelationRules.allowsArchitectureRelation(source.getNodeCode(), source.getTaxonomySheet(),</span>
+<span class="fc" id="L246">                        hypothesis.getRelationType(), target.getNodeCode(), target.getTaxonomySheet())) {</span>
+<span class="fc" id="L247">                    omittedByProfile++;</span>
+<span class="fc" id="L248">                    continue;</span>
+                }
+<span class="fc" id="L250">                var relation = new RequirementRelationshipView();</span>
+<span class="fc" id="L251">                relation.setSourceCode(hypothesis.getSourceCode()); relation.setTargetCode(hypothesis.getTargetCode());</span>
+<span class="fc" id="L252">                relation.setRelationType(hypothesis.getRelationType()); relation.setOrigin(RelationOrigin.SUGGESTED_CANDIDATE);</span>
+<span class="fc" id="L253">                relation.setConfidence(hypothesis.getConfidence()); relation.setPropagatedRelevance(hypothesis.getConfidence());</span>
+<span class="fc" id="L254">                relation.setDerivationReason(hypothesis.getReasoning());</span>
+<span class="fc" id="L255">                relation.setPresenceReason(&quot;Provisional score-only hypothesis; not verified or adopted.&quot;);</span>
+<span class="fc" id="L256">                relation.setIncludedBecause(relation.getPresenceReason());</span>
+<span class="fc" id="L257">                view.getIncludedRelationships().add(relation);</span>
+<span class="fc" id="L258">            }</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">            if (omittedByProfile &gt; 0) {</span>
+<span class="fc" id="L260">                view.getNotes().add(&quot;ARCHITECTURE_BRIEF_RULE: &quot; + omittedByProfile</span>
+                        + &quot; provisional relationships omitted under the binding architecture brief.&quot;);
+            }
+<span class="fc" id="L263">            view.setTotalRelationships(view.getIncludedRelationships().size());</span>
+<span class="fc" id="L264">            view.getNotes().add(&quot;Provisional score-only hypotheses use effective scores and compatibility rules; no relationship verification was performed.&quot;);</span>
+        }
+<span class="fc" id="L266">        return view;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

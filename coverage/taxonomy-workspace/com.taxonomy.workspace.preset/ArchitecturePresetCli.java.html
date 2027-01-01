@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitecturePresetCli.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.workspace.preset</a> &gt; <span class="el_source">ArchitecturePresetCli.java</span></div><h1>ArchitecturePresetCli.java</h1><pre class="source lang-java linenums">package com.taxonomy.workspace.preset;
+
+import com.taxonomy.dsl.command.ArchitectureDslCommands;
+import com.taxonomy.dsl.command.ArchitectureSemanticPatch;
+import com.taxonomy.dsl.merge.TaxDslMergeConflict;
+import com.taxonomy.dsl.merge.TaxDslSemanticMerger;
+import com.taxonomy.dsl.validation.DslValidator;
+import org.eclipse.jgit.api.Git;
+import tools.jackson.databind.JsonNode;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+import static com.taxonomy.workspace.preset.PresetSource.JSON;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
+import static java.nio.file.StandardOpenOption.CREATE_NEW;
+
+/** Offline review and materialisation. Never writes to either the Git registry or the input project. */
+public final class ArchitecturePresetCli {
+    static final String PROJECT = &quot;architecture-project.yaml&quot;;
+    static final String LOCK = &quot;architecture-preset.lock.json&quot;;
+    static final String MODEL = &quot;architecture.taxdsl&quot;;
+    static final String ANALYSIS = &quot;analysis.json&quot;;
+
+    private ArchitecturePresetCli() {}
+
+    public static void main(String[] args) throws IOException {
+<span class="nc" id="L36">        System.out.println(json(run(args)));</span>
+<span class="nc" id="L37">    }</span>
+
+    static Preview run(String... args) throws IOException {
+<span class="pc bpc" id="L40" title="1 of 4 branches missed.">        boolean apply = args.length == 6 &amp;&amp; &quot;apply&quot;.equals(args[0]);</span>
+<span class="pc bpc" id="L41" title="2 of 6 branches missed.">        if (!apply &amp;&amp; !(args.length == 4 &amp;&amp; &quot;preview&quot;.equals(args[0])))</span>
+<span class="nc" id="L42">            throw new IllegalArgumentException(&quot;preview REGISTRY COMMIT PROJECT | apply REGISTRY COMMIT PROJECT TOKEN NEW_DIRECTORY&quot;);</span>
+<span class="fc" id="L43">        Plan plan = prepare(Path.of(args[1]), args[2], Path.of(args[3]));</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        if (apply) plan.write(args[4], Path.of(args[5]));</span>
+<span class="fc" id="L45">        return plan.preview();</span>
+    }
+
+    record Project(String project, String presetId, String businessText, Map&lt;String, String&gt; overrides) {
+<span class="fc" id="L49">        Project {</span>
+<span class="fc" id="L50">            ArchitecturePreset.identifier(project);</span>
+<span class="fc" id="L51">            ArchitecturePreset.identifier(presetId);</span>
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">            if (businessText.isBlank()) throw new IllegalArgumentException(&quot;Empty requirement&quot;);</span>
+<span class="fc" id="L53">            overrides = Map.copyOf(overrides);</span>
+<span class="fc" id="L54">        }</span>
+    }
+
+<span class="fc" id="L57">    record Lock(String project, String presetId, String version, String commit, String sha256,</span>
+                Map&lt;String, String&gt; overrides, String baselineSha256) {}
+<span class="fc" id="L59">    record Change(String path, JsonNode oldDefault, JsonNode newDefault, JsonNode oldEffective,</span>
+                  JsonNode newEffective, boolean overridden) {}
+<span class="fc" id="L61">    record Preview(Lock previous, Lock next, List&lt;Change&gt; settings, List&lt;ArchitectureSemanticPatch.BlockChange&gt; model,</span>
+                   List&lt;TaxDslMergeConflict&gt; conflicts, String token) {}
+<span class="fc" id="L63">    record Plan(Preview preview, String project, String model, String analysis) {</span>
+        private void write(String token, Path destination) throws IOException {
+<span class="fc bfc" id="L65" title="All 4 branches covered.">            if (preview.token == null || !preview.token.equals(token))</span>
+<span class="fc" id="L66">                throw new IllegalArgumentException(&quot;Unresolved conflicts or stale preview. Review the current preview first&quot;);</span>
+<span class="fc" id="L67">            Files.createDirectory(destination);</span>
+<span class="fc" id="L68">            Files.writeString(destination.resolve(PROJECT), project, CREATE_NEW);</span>
+<span class="fc" id="L69">            Files.writeString(destination.resolve(MODEL), model, CREATE_NEW);</span>
+<span class="fc" id="L70">            Files.writeString(destination.resolve(ANALYSIS), analysis, CREATE_NEW);</span>
+<span class="fc" id="L71">            Files.writeString(destination.resolve(LOCK), json(preview.next), CREATE_NEW);</span>
+<span class="fc" id="L72">        }</span>
+    }
+
+    static Plan prepare(Path registry, String commit, Path directory) throws IOException {
+<span class="fc" id="L76">        String input = read(directory.resolve(PROJECT), PresetSource.MAX_BYTES);</span>
+<span class="fc" id="L77">        Project project = PresetSource.yaml(input, Project.class);</span>
+<span class="fc" id="L78">        Path lockFile = directory.resolve(LOCK);</span>
+<span class="fc" id="L79">        boolean initializing = Files.notExists(lockFile, NOFOLLOW_LINKS);</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        String previous = initializing ? &quot;&quot; : read(lockFile, 2 * PresetSource.MAX_BYTES);</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        Lock lock = initializing ? null : Objects.requireNonNull(JSON.readValue(previous, Lock.class), &quot;Invalid lock&quot;);</span>
+<span class="fc" id="L82">        Path modelFile = directory.resolve(MODEL);</span>
+<span class="pc bpc" id="L83" title="1 of 4 branches missed.">        String local = initializing &amp;&amp; Files.notExists(modelFile, NOFOLLOW_LINKS) ? &quot;&quot; : read(modelFile, 8 * 1024 * 1024);</span>
+<span class="pc bpc" id="L84" title="1 of 4 branches missed.">        if (!initializing &amp;&amp; local.isBlank()) throw new IllegalArgumentException(&quot;Expected the existing project model&quot;);</span>
+<span class="fc" id="L85">        String base = &quot;&quot;;</span>
+<span class="fc" id="L86">        ArchitecturePreset defaults = null, effective = null;</span>
+        PresetSource source;
+<span class="fc" id="L88">        try (Git git = Git.open(registry.toFile())) {</span>
+<span class="fc" id="L89">            source = PresetSource.read(git.getRepository(), project.presetId, commit);</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">            if (lock != null) {</span>
+<span class="pc bpc" id="L91" title="2 of 4 branches missed.">                if (!project.project.equals(lock.project) || !project.presetId.equals(lock.presetId))</span>
+<span class="nc" id="L92">                    throw new IllegalArgumentException(&quot;Lock belongs to a different project or preset&quot;);</span>
+<span class="fc" id="L93">                var old = PresetSource.read(git.getRepository(), lock.presetId, lock.commit);</span>
+<span class="fc" id="L94">                defaults = old.preset();</span>
+<span class="fc" id="L95">                effective = old.apply(lock.overrides);</span>
+<span class="fc" id="L96">                base = PresetArchitecture.render(effective, lock.commit, old.sha256());</span>
+<span class="pc bpc" id="L97" title="2 of 4 branches missed.">                if (!old.sha256().equals(lock.sha256) || !defaults.version().equals(lock.version)</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">                        || !baseline(effective, base).equals(lock.baselineSha256))</span>
+<span class="fc" id="L99">                    throw new IllegalArgumentException(&quot;Locked source or generated baseline cannot be reproduced&quot;);</span>
+<span class="fc bfc" id="L100" title="All 4 branches covered.">                if (defaults.version().equals(source.preset().version()) &amp;&amp; !defaults.equals(source.preset()))</span>
+<span class="fc" id="L101">                    throw new IllegalArgumentException(&quot;Changed organisation defaults require a new preset version&quot;);</span>
+            }
+        }
+<span class="fc" id="L104">        var target = source.apply(project.overrides);</span>
+<span class="fc" id="L105">        String incoming = PresetArchitecture.render(target, commit, source.sha256());</span>
+<span class="fc" id="L106">        var next = new Lock(project.project, project.presetId, target.version(), commit, source.sha256(),</span>
+<span class="fc" id="L107">                project.overrides, baseline(target, incoming));</span>
+<span class="fc" id="L108">        var settings = compare(defaults, source.preset(), effective, target, project.overrides);</span>
+<span class="fc" id="L109">        var merge = new TaxDslSemanticMerger().merge(base, local, incoming);</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        if (!merge.isSuccessful())</span>
+<span class="fc" id="L111">            return new Plan(new Preview(lock, next, settings, List.of(), merge.conflicts(), null), input, null, null);</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        String merged = local.isEmpty() ? incoming : ArchitectureSemanticPatch.applyProjection(local, merge.mergedText());</span>
+<span class="fc" id="L113">        var commands = new ArchitectureDslCommands();</span>
+<span class="fc" id="L114">        commands.validateReconciledSource(local, merged);</span>
+<span class="fc" id="L115">        var validation = new DslValidator().validate(commands.model(merged));</span>
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">        if (!validation.isValid()) throw new IllegalArgumentException(&quot;Invalid project DSL: &quot; + validation.getErrors());</span>
+<span class="fc" id="L117">        String analysis = json(target.analysis().request(project.businessText));</span>
+<span class="fc" id="L118">        String token = hash(json(List.of(input, previous, local, next, merged, analysis)));</span>
+<span class="fc" id="L119">        var preview = new Preview(lock, next, settings, ArchitectureSemanticPatch.between(local, merged), List.of(), token);</span>
+<span class="fc" id="L120">        return new Plan(preview, input, merged, analysis);</span>
+    }
+
+    /** Compare both layers so a changed organisation default stays visible behind a local choice. */
+    private static List&lt;Change&gt; compare(ArchitecturePreset oldDefaults, ArchitecturePreset newDefaults,
+                                        ArchitecturePreset oldEffective, ArchitecturePreset newEffective,
+                                        Map&lt;String, String&gt; overrides) {
+<span class="fc" id="L127">        Map&lt;String, JsonNode&gt; before = leaves(oldDefaults), after = leaves(newDefaults);</span>
+<span class="fc" id="L128">        Map&lt;String, JsonNode&gt; from = leaves(oldEffective), to = leaves(newEffective);</span>
+<span class="fc" id="L129">        var paths = new TreeSet&lt;&gt;(before.keySet());</span>
+<span class="fc" id="L130">        paths.addAll(after.keySet());</span>
+<span class="fc" id="L131">        var changes = new ArrayList&lt;Change&gt;();</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        for (String path : paths) {</span>
+<span class="pc bpc" id="L133" title="1 of 4 branches missed.">            if (!Objects.equals(before.get(path), after.get(path)) || !Objects.equals(from.get(path), to.get(path)))</span>
+<span class="fc" id="L134">                changes.add(new Change(path, before.get(path), after.get(path), from.get(path), to.get(path),</span>
+<span class="fc" id="L135">                        overrides.containsKey(path)));</span>
+<span class="fc" id="L136">        }</span>
+<span class="fc" id="L137">        return List.copyOf(changes);</span>
+    }
+
+    private static Map&lt;String, JsonNode&gt; leaves(ArchitecturePreset preset) {
+<span class="fc" id="L141">        var result = new TreeMap&lt;String, JsonNode&gt;();</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        if (preset != null) collect(JSON.valueToTree(preset), &quot;&quot;, result);</span>
+<span class="fc" id="L143">        return result;</span>
+    }
+
+    private static void collect(JsonNode node, String path, Map&lt;String, JsonNode&gt; result) {
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        if (node.isObject()) node.properties().forEach(e -&gt; collect(e.getValue(), path + &quot;/&quot; + e.getKey(), result));</span>
+<span class="fc" id="L148">        else result.put(path, node);</span>
+<span class="fc" id="L149">    }</span>
+
+    private static String read(Path path, int limit) throws IOException {
+<span class="pc bpc" id="L152" title="2 of 4 branches missed.">        if (!Files.isRegularFile(path, NOFOLLOW_LINKS) || Files.size(path) &gt; limit)</span>
+<span class="nc" id="L153">            throw new IllegalArgumentException(&quot;Expected a regular file up to &quot; + limit + &quot; bytes at &quot; + path);</span>
+<span class="fc" id="L154">        return Files.readString(path);</span>
+    }
+
+    private static String json(Object value) {
+<span class="fc" id="L158">        return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(value) + &quot;\n&quot;;</span>
+    }
+
+<span class="fc" id="L161">    private static String hash(String value) { return PresetSource.digest(value.getBytes(UTF_8)); }</span>
+
+    private static String baseline(ArchitecturePreset effective, String model) {
+<span class="fc" id="L164">        return hash(JSON.writeValueAsString(List.of(effective, model)));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

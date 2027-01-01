@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CandidateTreeEvidence.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-architecture</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.architecture.report</a> &gt; <span class="el_source">CandidateTreeEvidence.java</span></div><h1>CandidateTreeEvidence.java</h1><pre class="source lang-java linenums">package com.taxonomy.architecture.report;
+
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.dto.RelationSearchModel.Outcome;
+import com.taxonomy.dto.RelationSearchModel.Unfinished;
+import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reporting.api.document.DecisionTreeOverview.*;
+import java.util.*;
+
+/** Selected, source-bound facts for the decision report. Search traces never become positive findings. */
+public record CandidateTreeEvidence(Integer admitted, Map&lt;String, Finding&gt; sources, List&lt;Relation&gt; relationships, boolean complete,
+        List&lt;Unfinished&gt; questions, String stopReason, List&lt;String&gt; warnings) {
+<span class="fc" id="L15">    public CandidateTreeEvidence {</span>
+<span class="fc" id="L16">        sources = Collections.unmodifiableMap(new TreeMap&lt;&gt;(sources));</span>
+<span class="fc" id="L17">        relationships = List.copyOf(relationships);</span>
+<span class="fc" id="L18">        questions = List.copyOf(questions);</span>
+<span class="fc" id="L19">        warnings = List.copyOf(warnings);</span>
+<span class="fc" id="L20">    }</span>
+
+    public static CandidateTreeEvidence from(String requirement, Integer admitted, RelationSearchReport report) {
+<span class="fc bfc" id="L23" title="All 4 branches covered.">        if (admitted == null &amp;&amp; report == null) return null;</span>
+<span class="pc bpc" id="L24" title="2 of 6 branches missed.">        if (admitted != null &amp;&amp; (admitted &lt; 0 || admitted &gt; CandidateCohort.MAX_CANDIDATES))</span>
+<span class="nc" id="L25">            throw new IllegalArgumentException(&quot;Invalid candidate cohort size&quot;);</span>
+<span class="pc bpc" id="L26" title="1 of 2 branches missed.">        if (report == null) return new CandidateTreeEvidence(admitted, Map.of(), List.of(), false, List.of(), null, List.of());</span>
+<span class="pc bpc" id="L27" title="2 of 4 branches missed.">        if (!CandidateCohort.isReviewPolicy(report.policy()) || requirement == null</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">                || !StableIdentityHash.sha256(requirement).equals(report.originalSha256())</span>
+<span class="pc bpc" id="L29" title="1 of 4 branches missed.">                || report.sources().size() &gt; (admitted == null ? CandidateCohort.MAX_CANDIDATES : admitted))</span>
+<span class="fc" id="L30">            throw new IllegalArgumentException(&quot;Candidate review must belong to the supplied requirement and cohort&quot;);</span>
+<span class="fc" id="L31">        var sources = new TreeMap&lt;String, Finding&gt;();</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">        for (var source : report.sources()) {</span>
+<span class="pc bpc" id="L33" title="1 of 2 branches missed.">            if (source.node() == null) throw new IllegalArgumentException(&quot;Missing reviewed source&quot;);</span>
+<span class="fc" id="L34">            String code = source.node().id();</span>
+<span class="fc" id="L35">            var parts = source.contributions().stream().map(part -&gt; {</span>
+<span class="pc bpc" id="L36" title="2 of 4 branches missed.">                if (!code.equals(part.source().id()) || !requirement.contains(part.quote()))</span>
+<span class="nc" id="L37">                    throw new IllegalArgumentException(&quot;Contribution does not belong to the source and requirement&quot;);</span>
+<span class="fc" id="L38">                return new Contribution(part.text(), part.quote(), part.condition());</span>
+<span class="fc" id="L39">            }).toList();</span>
+            State state;
+<span class="fc bfc" id="L41" title="All 2 branches covered.">            if (!parts.isEmpty())</span>
+<span class="pc bpc" id="L42" title="2 of 4 branches missed.">                state = parts.stream().allMatch(part -&gt; !part.condition().isBlank()) ? State.CONDITIONAL : State.SUPPORTED;</span>
+<span class="pc bpc" id="L43" title="1 of 2 branches missed.">            else if (hasText(source.question())) state = State.QUESTIONED;</span>
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">            else state = hasText(source.rationale()) ? State.NO_CONTRIBUTION : State.UNRESOLVED;</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">            if (sources.putIfAbsent(code, new Finding(state, null, source.rationale(), source.question(), parts, List.of())) != null)</span>
+<span class="nc" id="L46">                throw new IllegalArgumentException(&quot;Duplicate reviewed source &quot; + code);</span>
+<span class="fc" id="L47">        }</span>
+<span class="fc" id="L48">        var edges = new LinkedHashSet&lt;Relation&gt;();</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        for (var edge : report.result().edges()) {</span>
+<span class="fc" id="L50">            var decision = edge.evidence();</span>
+<span class="pc bpc" id="L51" title="2 of 4 branches missed.">            if (decision == null || decision.outcome() != Outcome.VERIFIED) continue;</span>
+<span class="pc bpc" id="L52" title="4 of 8 branches missed.">            if (edge.contribution() == null || edge.target() == null || edge.direction() == null || !hasText(edge.type())</span>
+<span class="pc bpc" id="L53" title="2 of 4 branches missed.">                    || !edge.target().id().equals(decision.targetId()) || !hasText(decision.quote())</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">                    || !requirement.contains(decision.quote()))</span>
+<span class="nc" id="L55">                throw new IllegalArgumentException(&quot;Verified relationship does not belong to the source and requirement&quot;);</span>
+<span class="fc" id="L56">            var from = edge.contribution().source().id();</span>
+<span class="fc" id="L57">            var source = sources.get(from);</span>
+<span class="pc bpc" id="L58" title="3 of 6 branches missed.">            if (source == null || source.contributions().stream().noneMatch(part -&gt; part.quote().equals(edge.contribution().quote())</span>
+<span class="pc bpc" id="L59" title="2 of 4 branches missed.">                    &amp;&amp; part.text().equals(edge.contribution().text()) &amp;&amp; part.condition().equals(edge.contribution().condition())))</span>
+<span class="nc" id="L60">                throw new IllegalArgumentException(&quot;Verified relationship has no reviewed contribution&quot;);</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">            if (!RequirementEvidenceRegister.hasClosedVerifiedClaim(edge, requirement)) continue;</span>
+<span class="fc" id="L62">            var conditions = new ArrayList&lt;CatalogueCondition&gt;();</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">            for (var origin : decision.preparedEvidence()) {</span>
+<span class="fc" id="L64">                var hypothesis = origin.hypothesis();</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">                for (var check : origin.applicability()) {</span>
+<span class="fc" id="L66">                    conditions.add(new CatalogueCondition(hypothesis.id(), hypothesis.preparationId(), check.conditionIndex(),</span>
+<span class="fc" id="L67">                            hypothesis.conditions().get(check.conditionIndex()), check.disposition(), check.requirementQuote(), check.rationale()));</span>
+<span class="fc" id="L68">                }</span>
+<span class="fc" id="L69">            }</span>
+<span class="fc" id="L70">            edges.add(new Relation(edge.sourceId(), edge.type(), edge.targetId(),</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">                    decision.quote(), decision.condition(), decision.necessity() == null ? null : decision.necessity().name(),</span>
+<span class="fc" id="L72">                    decision.rationale(), decision.alternativeGroup(), from, edge.contribution().condition(), conditions));</span>
+<span class="fc" id="L73">        }</span>
+<span class="fc" id="L74">        var orderedEdges = edges.stream().sorted(Comparator.comparing(Relation::source)</span>
+<span class="fc" id="L75">                .thenComparing(Relation::type).thenComparing(Relation::target).thenComparing(Relation::quote)</span>
+<span class="fc" id="L76">                .thenComparing(Relation::condition, Comparator.nullsFirst(Comparator.naturalOrder()))</span>
+<span class="fc" id="L77">                .thenComparing(Relation::necessity, Comparator.nullsFirst(Comparator.naturalOrder()))</span>
+<span class="fc" id="L78">                .thenComparing(Relation::alternativeGroup, Comparator.nullsFirst(Comparator.naturalOrder()))</span>
+<span class="fc" id="L79">                .thenComparing(Relation::rationale, Comparator.nullsFirst(Comparator.naturalOrder()))</span>
+<span class="fc" id="L80">                .thenComparing(Relation::contributionSource).thenComparing(Relation::contributionCondition)).toList();</span>
+        // A work queue can contain many unvisited batches with no actual question.
+<span class="fc" id="L82">        var questions = report.result().unfinished().stream().filter(work -&gt; hasText(work.question())).distinct().toList();</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        return new CandidateTreeEvidence(admitted, sources, orderedEdges,</span>
+<span class="pc bpc" id="L84" title="1 of 4 branches missed.">                admitted != null &amp;&amp; sources.size() == admitted &amp;&amp; report.isSearchExhausted(),</span>
+<span class="fc" id="L85">                questions, report.stopReason(), report.warnings().stream().filter(CandidateTreeEvidence::hasText).distinct().toList());</span>
+    }
+
+<span class="fc bfc" id="L88" title="All 4 branches covered.">    private static boolean hasText(String value) { return value != null &amp;&amp; !value.isBlank(); }</span>
+
+    public Map&lt;String, Finding&gt; findings(Set&lt;String&gt; selected) {
+<span class="fc" id="L91">        var links = new HashMap&lt;String, List&lt;Relation&gt;&gt;();</span>
+<span class="pc bpc" id="L92" title="1 of 6 branches missed.">        for (var edge : relationships) if (selected.contains(edge.source()) &amp;&amp; selected.contains(edge.target())) {</span>
+<span class="fc" id="L93">            links.computeIfAbsent(edge.source(), ignored -&gt; new ArrayList&lt;&gt;()).add(edge);</span>
+<span class="fc" id="L94">            links.computeIfAbsent(edge.target(), ignored -&gt; new ArrayList&lt;&gt;()).add(edge);</span>
+        }
+<span class="fc" id="L96">        var result = new HashMap&lt;String, Finding&gt;();</span>
+<span class="fc" id="L97">        sources.forEach((code, finding) -&gt; {</span>
+<span class="pc bpc" id="L98" title="1 of 2 branches missed.">            if (selected.contains(code))</span>
+<span class="fc" id="L99">                result.put(code, new Finding(finding.state(), null, finding.rationale(),</span>
+<span class="fc" id="L100">                        finding.question(), finding.contributions(), links.getOrDefault(code, List.of())));</span>
+<span class="fc" id="L101">        });</span>
+<span class="fc" id="L102">        links.forEach((code, edges) -&gt; result.putIfAbsent(code, new Finding(State.RELATED, null, null, null, List.of(), edges)));</span>
+<span class="fc" id="L103">        var open = new LinkedHashMap&lt;String, List&lt;Unfinished&gt;&gt;();</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        for (var work : questions) {</span>
+<span class="pc bpc" id="L105" title="1 of 2 branches missed.">            if (!selected.contains(work.sourceId())</span>
+<span class="fc bfc" id="L106" title="All 4 branches covered.">                    || hasText(work.targetRoot()) &amp;&amp; !selected.contains(work.targetRoot())</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">                    || !selected.containsAll(work.targets())) continue;</span>
+<span class="fc" id="L108">            open.computeIfAbsent(work.sourceId(), ignored -&gt; new ArrayList&lt;&gt;()).add(work);</span>
+<span class="fc" id="L109">        }</span>
+<span class="fc" id="L110">        open.forEach((code, work) -&gt; result.compute(code, (key, finding) -&gt;</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">                (finding == null ? new Finding(State.QUESTIONED) : finding).withOpenRelationships(work)));</span>
+<span class="fc" id="L112">        return result;</span>
+    }
+
+    public ReviewCounts counts(Set&lt;String&gt; selected, boolean allRoots) {
+<span class="fc" id="L116">        var reviewed = sources.entrySet().stream().filter(entry -&gt; selected.contains(entry.getKey())).map(Map.Entry::getValue).toList();</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        return new ReviewCounts(allRoots ? admitted : null, reviewed.size(),</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">                (int) reviewed.stream().filter(source -&gt; !source.contributions().isEmpty()).count(),</span>
+<span class="fc" id="L119">                reviewed.stream().mapToInt(source -&gt; source.contributions().size()).sum(), stopReason, warnings);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

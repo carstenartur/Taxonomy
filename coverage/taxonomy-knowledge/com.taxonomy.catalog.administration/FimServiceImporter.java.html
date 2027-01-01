@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FimServiceImporter.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.administration</a> &gt; <span class="el_source">FimServiceImporter.java</span></div><h1>FimServiceImporter.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.administration;
+
+import com.taxonomy.dto.AdministrativeSourceMatch.*;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import java.util.*;
+
+import static com.taxonomy.dto.AdministrativeSourceMatch.Level.*;
+import static com.taxonomy.dto.AdministrativeSourceMatch.Role.*;
+
+/** Offline adapter for FIM Portal v1 LeistungSteckbriefOut and its paginated result. */
+final class FimServiceImporter {
+    static final int MAX_BYTES = 2 * 1024 * 1024;
+    static final int MAX_RECORDS = 200;
+    private FimServiceImporter() {}
+
+    static List&lt;Source&gt; parse(ObjectMapper mapper, byte[] bytes, String sha256) {
+<span class="pc bpc" id="L19" title="2 of 4 branches missed.">        if (bytes.length == 0 || bytes.length &gt; MAX_BYTES) throw invalid(&quot;Invalid FIM file size&quot;);</span>
+        JsonNode root;
+        try {
+<span class="fc" id="L22">            root = mapper.reader().with(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)</span>
+<span class="fc" id="L23">                    .with(tools.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).readTree(bytes);</span>
+<span class="fc" id="L24">        } catch (JacksonException e) {</span>
+<span class="fc" id="L25">            throw invalid(&quot;Invalid FIM JSON&quot;);</span>
+<span class="fc" id="L26">        }</span>
+<span class="pc bpc" id="L27" title="2 of 4 branches missed.">        if (root == null || !root.isObject()) throw invalid(&quot;A FIM service or search result is required&quot;);</span>
+<span class="fc" id="L28">        var items = root.get(&quot;items&quot;);</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        if (items == null) return List.of(record(root, sha256));</span>
+<span class="pc bpc" id="L30" title="3 of 6 branches missed.">        if (!items.isArray() || items.isEmpty() || items.size() &gt; MAX_RECORDS)</span>
+<span class="nc" id="L31">            throw invalid(&quot;A FIM result page must contain 1 to 200 records&quot;);</span>
+<span class="fc" id="L32">        var entries = new TreeMap&lt;String, Source&gt;();</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        for (var item : items) {</span>
+<span class="fc" id="L34">            var source = record(item, sha256);</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">            if (entries.put(source.scheme() + &quot;/&quot; + source.externalId(), source) != null) throw invalid(&quot;Duplicate FIM service key&quot;);</span>
+<span class="fc" id="L36">        }</span>
+<span class="fc" id="L37">        return List.copyOf(entries.values());</span>
+    }
+
+    private static Source record(JsonNode row, String sha256) {
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (row.has(&quot;leistungsschluessel&quot;)) return service(row,sha256);</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (row.has(&quot;detaillierungsstufe&quot;)) return process(row,sha256);</span>
+<span class="pc bpc" id="L43" title="1 of 2 branches missed.">        if (row.has(&quot;feldart&quot;)) return field(row,sha256);</span>
+<span class="nc" id="L44">        throw invalid(&quot;Expected a FIM service, process or building-kit data field&quot;);</span>
+    }
+
+    private static Source process(JsonNode row, String sha) {
+<span class="fc" id="L48">        String id = code(row,&quot;id&quot;,&quot;[0-9]{14}&quot;);</span>
+<span class="fc" id="L49">        String version = code(row,&quot;version&quot;,&quot;[0-9]{1,6}(?:\\.[0-9]{1,6}){1,2}&quot;);</span>
+<span class="fc" id="L50">        String detail = code(row,&quot;detaillierungsstufe&quot;,&quot;10[1-5]&quot;);</span>
+<span class="fc" id="L51">        String area = code(row,&quot;verwaltungspolitische_kodierung&quot;,&quot;[0-9]{1,12}&quot;);</span>
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">        String authority = row.hasNonNull(&quot;fachlich_freigebende_stelle&quot;) ? text(row,&quot;fachlich_freigebende_stelle&quot;,512) : &quot;FIM Portal&quot;;</span>
+<span class="fc" id="L53">        var attributes = new TreeMap&lt;String,String&gt;();</span>
+<span class="fc" id="L54">        attributes.put(&quot;id&quot;,id); attributes.put(&quot;detaillierungsstufe&quot;,detail); attributes.put(&quot;verwaltungspolitische_kodierung&quot;,area);</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">        if (row.hasNonNull(&quot;leistungssteckbrief&quot;))</span>
+<span class="fc" id="L56">            attributes.put(&quot;leistungsschluessel&quot;,code(row.get(&quot;leistungssteckbrief&quot;),&quot;leistungsschluessel&quot;,&quot;[0-9]{14}&quot;));</span>
+<span class="fc" id="L57">        int status = status(row);</span>
+<span class="pc bpc" id="L58" title="2 of 4 branches missed.">        var roles = &quot;13&quot;.equals(area) &amp;&amp; authority.endsWith(&quot;M-V&quot;) ? List.of(new Responsibility(STATE,PUBLICATION)) : List.&lt;Responsibility&gt;of();</span>
+<span class="fc" id="L59">        return new Source(&quot;FIM-PROZESS&quot;,id + &quot;/&quot; + detail + &quot;/&quot; + area,text(row,&quot;name&quot;,512),Kind.PROCESS,authority,</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">                roles.isEmpty() ? &quot;DE&quot; : &quot;DE-MV&quot;,roles,&quot;https://fimportal.de/api/v0/processes/&quot; + id + &quot;/&quot; + version + &quot;/&quot; + detail + &quot;/&quot; + area,</span>
+<span class="fc" id="L61">                version,Integer.toString(status),released(row,status),List.of(),sha,attributes,List.of());</span>
+    }
+
+    private static Source field(JsonNode row,String sha) {
+<span class="fc" id="L65">        String namespace = text(row,&quot;namespace&quot;,64);</span>
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">        if (!namespace.equals(&quot;baukasten&quot;)) throw invalid(&quot;Only fields in the FIM building-kit namespace are supported&quot;);</span>
+<span class="fc" id="L67">        String id = code(row,&quot;fim_id&quot;,&quot;F[0-9]{8,16}&quot;);</span>
+<span class="fc" id="L68">        String version = code(row,&quot;fim_version&quot;,&quot;[0-9]{1,6}(?:\\.[0-9]{1,6}){1,2}&quot;);</span>
+<span class="fc" id="L69">        String fieldKind = code(row,&quot;feldart&quot;,&quot;input|select|label|hidden|locked&quot;);</span>
+<span class="fc" id="L70">        String dataType = code(row,&quot;datentyp&quot;,&quot;text|text_latin|date|time|datetime|bool|num|num_int|num_currency|file|obj&quot;);</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">        String authority = row.hasNonNull(&quot;status_gesetzt_durch&quot;) ? text(row,&quot;status_gesetzt_durch&quot;,512) : &quot;FIM Portal&quot;;</span>
+<span class="fc" id="L72">        int status = status(row);</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">        var roles = authority.equals(&quot;Bundesredaktion&quot;) ? List.of(new Responsibility(FEDERAL,PUBLICATION)) : List.&lt;Responsibility&gt;of();</span>
+<span class="fc" id="L74">        return new Source(&quot;FIM-DATENFELD&quot;,id,text(row,&quot;name&quot;,512),Kind.DATA_FIELD,authority,&quot;DE&quot;,roles,</span>
+<span class="fc" id="L75">                &quot;https://fimportal.de/api/v1/fields/baukasten/&quot; + id + &quot;/&quot; + version,version,Integer.toString(status),</span>
+<span class="fc" id="L76">                released(row,status),List.of(),sha,Map.of(&quot;namespace&quot;,namespace,&quot;feldart&quot;,fieldKind,&quot;datentyp&quot;,dataType),List.of());</span>
+    }
+
+    private static boolean released(JsonNode row,int status) {
+<span class="pc bpc" id="L80" title="3 of 8 branches missed.">        return status &gt;= 4 &amp;&amp; status &lt;= 6 &amp;&amp; (!row.has(&quot;is_latest&quot;) || row.path(&quot;is_latest&quot;).asBoolean(false));</span>
+    }
+
+    private static String code(JsonNode row,String key,String pattern) {
+<span class="fc" id="L84">        String value = text(row,key,64);</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">        if (!value.matches(pattern)) throw invalid(&quot;Invalid FIM identifier or type in &quot; + key);</span>
+<span class="fc" id="L86">        return value;</span>
+    }
+
+    private static int status(JsonNode row) {
+<span class="fc" id="L90">        var statusField = row.get(&quot;freigabe_status&quot;);</span>
+<span class="fc" id="L91">        int status = 0;</span>
+<span class="pc bpc" id="L92" title="2 of 4 branches missed.">        if (statusField != null &amp;&amp; !statusField.isNull()) {</span>
+<span class="pc bpc" id="L93" title="2 of 4 branches missed.">            if (!statusField.isIntegralNumber() || !statusField.canConvertToInt()) throw invalid(&quot;Invalid FIM release status&quot;);</span>
+<span class="fc" id="L94">            status = statusField.intValue();</span>
+<span class="pc bpc" id="L95" title="2 of 4 branches missed.">            if (status &lt; 1 || status &gt; 8) throw invalid(&quot;Unknown FIM release status&quot;);</span>
+        }
+<span class="fc" id="L97">        return status;</span>
+    }
+
+    private static Source service(JsonNode row, String sha256) {
+<span class="fc" id="L101">        String key = text(row, &quot;leistungsschluessel&quot;, 14);</span>
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">        if (!key.matches(&quot;[0-9]{14}&quot;)) throw invalid(&quot;Invalid FIM Leistungsschluessel&quot;);</span>
+<span class="fc" id="L103">        String title = text(row, &quot;title&quot;, 512);</span>
+<span class="fc" id="L104">        String editor = text(row, &quot;redaktion_id&quot;, 64);</span>
+<span class="pc bpc" id="L105" title="1 of 2 branches missed.">        String version = row.hasNonNull(&quot;geaendert_datum_zeit&quot;) ? text(row, &quot;geaendert_datum_zeit&quot;, 64)</span>
+<span class="pc bnc" id="L106" title="All 2 branches missed.">                : row.hasNonNull(&quot;erstellt_datum_zeit&quot;) ? text(row, &quot;erstellt_datum_zeit&quot;, 64) : null;</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">        if (version != null) {</span>
+<span class="fc" id="L108">            try { java.time.OffsetDateTime.parse(version); }</span>
+<span class="pc" id="L109">            catch (java.time.format.DateTimeParseException invalidDate) { throw invalid(&quot;Invalid FIM timestamp&quot;); }</span>
+        }
+<span class="fc" id="L111">        int status = status(row);</span>
+<span class="fc" id="L112">        var types = row.get(&quot;typisierung&quot;);</span>
+<span class="pc bpc" id="L113" title="3 of 6 branches missed.">        if (types == null || !types.isArray() || types.size() &gt; 24) throw invalid(&quot;Invalid FIM typisierung&quot;);</span>
+<span class="fc" id="L114">        var responsibilities = new LinkedHashSet&lt;Responsibility&gt;();</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">        for (var type : types) {</span>
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">            if (!type.isString()) throw invalid(&quot;Invalid FIM typisierung&quot;);</span>
+<span class="fc" id="L117">            String code = type.asString();</span>
+<span class="pc bpc" id="L118" title="8 of 10 branches missed.">            switch (code) {</span>
+<span class="fc" id="L119">                case &quot;1&quot; -&gt; { add(responsibilities, FEDERAL, REGULATION); add(responsibilities, FEDERAL, EXECUTION); }</span>
+<span class="nc" id="L120">                case &quot;2a&quot;,&quot;3a&quot;,&quot;2/3a&quot; -&gt; { add(responsibilities, FEDERAL, REGULATION); add(responsibilities, STATE, EXECUTION); }</span>
+<span class="nc" id="L121">                case &quot;2b&quot;,&quot;3b&quot;,&quot;2/3b&quot; -&gt; { add(responsibilities, FEDERAL, REGULATION); add(responsibilities, STATE, IMPLEMENTING_RULES); add(responsibilities, MUNICIPAL, EXECUTION); }</span>
+<span class="fc" id="L122">                case &quot;2&quot;,&quot;3&quot;,&quot;2/3&quot; -&gt; { add(responsibilities, FEDERAL, REGULATION); possibleExecution(responsibilities); }</span>
+<span class="nc" id="L123">                case &quot;4a&quot; -&gt; { add(responsibilities, STATE, REGULATION); add(responsibilities, STATE, EXECUTION); }</span>
+<span class="nc" id="L124">                case &quot;4b&quot; -&gt; { add(responsibilities, STATE, REGULATION); add(responsibilities, MUNICIPAL, EXECUTION); }</span>
+<span class="nc" id="L125">                case &quot;4&quot; -&gt; { add(responsibilities, STATE, REGULATION); possibleExecution(responsibilities); }</span>
+<span class="nc" id="L126">                case &quot;5&quot; -&gt; { add(responsibilities, MUNICIPAL, REGULATION); add(responsibilities, MUNICIPAL, EXECUTION); }</span>
+<span class="nc" id="L127">                case &quot;6&quot;,&quot;7&quot;,&quot;8&quot;,&quot;9&quot;,&quot;10&quot;,&quot;11&quot;,&quot;12&quot; -&gt; { /* No division of competencies asserted by these types. */ }</span>
+<span class="nc" id="L128">                default -&gt; throw invalid(&quot;Unrecognised FIM typisierung&quot;);</span>
+            }
+<span class="fc" id="L130">        }</span>
+<span class="fc" id="L131">        var successors = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L132">        var replacements = row.get(&quot;replacements&quot;);</span>
+<span class="pc bpc" id="L133" title="1 of 2 branches missed.">        if (replacements != null) {</span>
+<span class="pc bpc" id="L134" title="2 of 4 branches missed.">            if (!replacements.isArray() || replacements.size() &gt; 64) throw invalid(&quot;Invalid FIM replacements&quot;);</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">            for (var pair : replacements) {</span>
+<span class="pc bpc" id="L136" title="3 of 6 branches missed.">                if (!pair.isArray() || pair.size() != 2 || !pair.get(0).isString()</span>
+<span class="pc bpc" id="L137" title="1 of 2 branches missed.">                        || !pair.get(0).asString().matches(&quot;[0-9]{14}&quot;)) throw invalid(&quot;Invalid FIM successor&quot;);</span>
+<span class="fc" id="L138">                successors.add(pair.get(0).asString());</span>
+<span class="fc" id="L139">            }</span>
+        }
+<span class="fc" id="L141">        return new Source(&quot;FIM-LEIKA&quot;, key, title, Kind.SERVICE, &quot;FIM Portal / &quot; + editor, &quot;DE&quot;,</span>
+<span class="fc" id="L142">                List.copyOf(responsibilities), &quot;https://fimportal.de/api/v1/leistung-steckbriefe/&quot; + key, version,</span>
+<span class="pc bpc" id="L143" title="3 of 8 branches missed.">                status == 0 ? &quot;UNKNOWN&quot; : Integer.toString(status), status &gt;= 4 &amp;&amp; status &lt;= 6 &amp;&amp; successors.isEmpty(),</span>
+<span class="fc" id="L144">                List.copyOf(successors), sha256, Map.of(&quot;typisierung&quot;, String.join(&quot;,&quot;, java.util.stream.StreamSupport.stream(types.spliterator(), false).map(JsonNode::asString).toList())), List.of());</span>
+    }
+
+    private static void possibleExecution(Set&lt;Responsibility&gt; roles) {
+<span class="fc" id="L148">        add(roles, STATE, POSSIBLE_EXECUTION);</span>
+<span class="fc" id="L149">        add(roles, MUNICIPAL, POSSIBLE_EXECUTION);</span>
+<span class="fc" id="L150">    }</span>
+    private static void add(Set&lt;Responsibility&gt; roles, Level level, Role role) {
+<span class="fc" id="L152">        roles.add(new Responsibility(level, role));</span>
+<span class="fc" id="L153">    }</span>
+    private static String text(JsonNode node, String key, int max) {
+<span class="fc" id="L155">        var value = node.get(key);</span>
+<span class="pc bpc" id="L156" title="4 of 8 branches missed.">        if (value == null || !value.isString() || value.asString().isBlank() || value.asString().length() &gt; max)</span>
+<span class="nc" id="L157">            throw invalid(&quot;Missing or invalid FIM field &quot; + key);</span>
+<span class="fc" id="L158">        return value.asString().strip();</span>
+    }
+<span class="fc" id="L160">    private static IllegalArgumentException invalid(String reason) { return new IllegalArgumentException(reason); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

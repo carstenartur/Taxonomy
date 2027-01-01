@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ModelToAstMapper.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-dsl</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dsl.mapper</a> &gt; <span class="el_source">ModelToAstMapper.java</span></div><h1>ModelToAstMapper.java</h1><pre class="source lang-java linenums">package com.taxonomy.dsl.mapper;
+
+import com.taxonomy.dsl.ast.*;
+import com.taxonomy.dsl.model.*;
+
+import java.util.*;
+
+/**
+ * Maps canonical architecture model objects back to {@link BlockAst} nodes
+ * for serialization to DSL text.
+ */
+<span class="fc" id="L12">public class ModelToAstMapper {</span>
+
+    /**
+     * Map a complete canonical model to a document AST including meta header.
+     */
+    public DocumentAst toDocument(CanonicalArchitectureModel model, String namespace) {
+<span class="fc" id="L18">        MetaAst meta = new MetaAst(MetaAst.LANGUAGE_ID, MetaAst.CURRENT_VERSION, namespace, model.getCatalogueRevision(),</span>
+<span class="fc" id="L19">                model.getComparisonCatalogueRevision(), null);</span>
+<span class="fc" id="L20">        List&lt;BlockAst&gt; blocks = new ArrayList&lt;&gt;();</span>
+
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        for (ArchitectureOrganization organization : model.getOrganizations()) {</span>
+<span class="fc" id="L23">            List&lt;PropertyAst&gt; props = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L24">            addProperty(props, &quot;title&quot;, organization.title());</span>
+<span class="fc" id="L25">            addProperty(props, &quot;parentId&quot;, organization.parentId());</span>
+<span class="fc" id="L26">            addExtensions(props, organization.extensions());</span>
+<span class="fc" id="L27">            blocks.add(new BlockAst(&quot;organization&quot;, List.of(organization.id()), props, List.of(), organization.extensions(), null));</span>
+<span class="fc" id="L28">        }</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        for (CatalogueResponsibility assignment : model.getCatalogueResponsibilities()) {</span>
+<span class="fc" id="L30">            List&lt;PropertyAst&gt; props = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L31">            addProperty(props, CatalogueResponsibility.ORGANIZATION, assignment.organizationId());</span>
+<span class="fc" id="L32">            addProperty(props, CatalogueResponsibility.REVISION, assignment.catalogueRevision());</span>
+<span class="fc" id="L33">            blocks.add(new BlockAst(CatalogueResponsibility.KIND, List.of(assignment.code()), props,</span>
+<span class="fc" id="L34">                    List.of(), Map.of(), null));</span>
+<span class="fc" id="L35">        }</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        for (ArchitecturePackage pkg : model.getPackages()) {</span>
+<span class="fc" id="L37">            List&lt;PropertyAst&gt; props = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L38">            addProperty(props, &quot;title&quot;, pkg.title());</span>
+<span class="fc" id="L39">            addProperty(props, &quot;description&quot;, pkg.description());</span>
+<span class="fc" id="L40">            props.add(new PropertyAst(&quot;parent&quot;, pkg.parentId(), null));</span>
+<span class="fc" id="L41">            addProperty(props, &quot;position&quot;, Integer.toString(pkg.position()));</span>
+<span class="fc" id="L42">            addExtensions(props, pkg.extensions());</span>
+<span class="fc" id="L43">            blocks.add(new BlockAst(&quot;package&quot;, List.of(pkg.id()), props, List.of(), pkg.extensions(), null));</span>
+<span class="fc" id="L44">        }</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        for (ArchitectureElement el : model.getElements()) {</span>
+<span class="fc" id="L46">            blocks.add(elementToBlock(el));</span>
+<span class="fc" id="L47">        }</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        for (ArchitectureRelation rel : model.getRelations()) {</span>
+<span class="fc" id="L49">            blocks.add(relationToBlock(rel));</span>
+<span class="fc" id="L50">        }</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        for (ArchitectureRequirement req : model.getRequirements()) {</span>
+<span class="fc" id="L52">            blocks.add(requirementToBlock(req));</span>
+<span class="fc" id="L53">        }</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        for (RequirementMapping mapping : model.getMappings()) {</span>
+<span class="fc" id="L55">            blocks.add(mappingToBlock(mapping));</span>
+<span class="fc" id="L56">        }</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        for (ArchitectureView view : model.getViews()) {</span>
+<span class="fc" id="L58">            blocks.add(viewToBlock(view));</span>
+<span class="fc" id="L59">        }</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        for (ArchitectureEvidence ev : model.getEvidence()) {</span>
+<span class="fc" id="L61">            blocks.add(evidenceToBlock(ev));</span>
+<span class="fc" id="L62">        }</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        for (ArchitectureSource src : model.getSources()) {</span>
+<span class="fc" id="L64">            blocks.add(sourceToBlock(src));</span>
+<span class="fc" id="L65">        }</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        for (ArchitectureSourceVersion sv : model.getSourceVersions()) {</span>
+<span class="fc" id="L67">            blocks.add(sourceVersionToBlock(sv));</span>
+<span class="fc" id="L68">        }</span>
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">        for (ArchitectureSourceFragment sf : model.getSourceFragments()) {</span>
+<span class="nc" id="L70">            blocks.add(sourceFragmentToBlock(sf));</span>
+<span class="nc" id="L71">        }</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        for (ArchitectureRequirementSourceLink rsl : model.getRequirementSourceLinks()) {</span>
+<span class="fc" id="L73">            blocks.add(requirementSourceLinkToBlock(rsl));</span>
+<span class="fc" id="L74">        }</span>
+
+<span class="fc" id="L76">        return new DocumentAst(meta, blocks);</span>
+    }
+
+    private BlockAst elementToBlock(ArchitectureElement el) {
+<span class="fc" id="L80">        List&lt;String&gt; headerTokens = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">        if (el.getId() != null) headerTokens.add(el.getId());</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">        if (el.getType() != null) {</span>
+<span class="fc" id="L83">            headerTokens.add(&quot;type&quot;);</span>
+<span class="fc" id="L84">            headerTokens.add(el.getType());</span>
+        }
+
+<span class="fc" id="L87">        List&lt;PropertyAst&gt; props = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L88">        addProperty(props, &quot;title&quot;, el.getTitle());</span>
+<span class="fc" id="L89">        addProperty(props, &quot;description&quot;, el.getDescription());</span>
+<span class="fc" id="L90">        addProperty(props, &quot;taxonomy&quot;, el.getTaxonomy());</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (el.getPackageId() != null) {</span>
+<span class="fc" id="L92">            props.add(new PropertyAst(&quot;package&quot;, el.getPackageId(), null));</span>
+<span class="fc" id="L93">            addProperty(props, &quot;position&quot;, Integer.toString(el.getPackagePosition()));</span>
+        }
+<span class="fc" id="L95">        addExtensions(props, el.getExtensions());</span>
+
+<span class="fc" id="L97">        return new BlockAst(&quot;element&quot;, headerTokens, props, List.of(), el.getExtensions(), null);</span>
+    }
+
+    private BlockAst relationToBlock(ArchitectureRelation rel) {
+<span class="fc" id="L101">        List&lt;String&gt; headerTokens = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">        if (rel.getSourceId() != null) headerTokens.add(rel.getSourceId());</span>
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">        if (rel.getRelationType() != null) headerTokens.add(rel.getRelationType());</span>
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">        if (rel.getTargetId() != null) headerTokens.add(rel.getTargetId());</span>
+
+<span class="fc" id="L106">        List&lt;PropertyAst&gt; props = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L107">        addProperty(props, &quot;status&quot;, rel.getStatus());</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">        if (rel.getConfidence() != null) {</span>
+<span class="fc" id="L109">            addProperty(props, &quot;confidence&quot;, String.valueOf(rel.getConfidence()));</span>
+        }
+<span class="fc" id="L111">        addProperty(props, &quot;provenance&quot;, rel.getProvenance());</span>
+<span class="fc" id="L112">        addExtensions(props, rel.getExtensions());</span>
+
+<span class="fc" id="L114">        return new BlockAst(&quot;relation&quot;, headerTokens, props, List.of(), rel.getExtensions(), null);</span>
+    }
+
+    private BlockAst requirementToBlock(ArchitectureRequirement req) {
+<span class="fc" id="L118">        List&lt;String&gt; headerTokens = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">        if (req.getId() != null) headerTokens.add(req.getId());</span>
+
+<span class="fc" id="L121">        List&lt;PropertyAst&gt; props = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L122">        addProperty(props, &quot;title&quot;, req.getTitle());</span>
+<span class="fc" id="L123">        addProperty(props, &quot;text&quot;, req.getText());</span>
+<span class="fc" id="L124">        addExtensions(props, req.getExtensions());</span>
+
+<span class="fc" id="L126">        return new BlockAst(&quot;requirement&quot;, headerTokens, props, List.of(), req.getExtensions(), null);</span>
+    }
+
+    private BlockAst mappingToBlock(RequirementMapping mapping) {
+<span class="fc" id="L130">        List&lt;String&gt; headerTokens = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L131" title="1 of 2 branches missed.">        if (mapping.getRequirementId() != null) headerTokens.add(mapping.getRequirementId());</span>
+<span class="fc" id="L132">        headerTokens.add(&quot;-&gt;&quot;);</span>
+<span class="pc bpc" id="L133" title="1 of 2 branches missed.">        if (mapping.getElementId() != null) headerTokens.add(mapping.getElementId());</span>
+
+<span class="fc" id="L135">        List&lt;PropertyAst&gt; props = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L136" title="1 of 2 branches missed.">        if (mapping.getScore() != null) {</span>
+<span class="fc" id="L137">            addProperty(props, &quot;score&quot;, String.valueOf(mapping.getScore()));</span>
+        }
+<span class="fc" id="L139">        addProperty(props, &quot;source&quot;, mapping.getSource());</span>
+<span class="fc" id="L140">        addExtensions(props, mapping.getExtensions());</span>
+
+<span class="fc" id="L142">        return new BlockAst(&quot;mapping&quot;, headerTokens, props, List.of(), mapping.getExtensions(), null);</span>
+    }
+
+    private BlockAst viewToBlock(ArchitectureView view) {
+<span class="fc" id="L146">        List&lt;String&gt; headerTokens = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L147" title="1 of 2 branches missed.">        if (view.getId() != null) headerTokens.add(view.getId());</span>
+
+<span class="fc" id="L149">        List&lt;PropertyAst&gt; props = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L150">        addProperty(props, &quot;title&quot;, view.getTitle());</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        for (String inc : view.getIncludes()) {</span>
+<span class="fc" id="L152">            addProperty(props, &quot;include&quot;, inc);</span>
+<span class="fc" id="L153">        }</span>
+<span class="fc" id="L154">        addProperty(props, &quot;layout&quot;, view.getLayout());</span>
+<span class="fc" id="L155">        addExtensions(props, view.getExtensions());</span>
+
+<span class="fc" id="L157">        return new BlockAst(&quot;view&quot;, headerTokens, props, List.of(), view.getExtensions(), null);</span>
+    }
+
+    private BlockAst evidenceToBlock(ArchitectureEvidence ev) {
+<span class="fc" id="L161">        List&lt;String&gt; headerTokens = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L162" title="1 of 2 branches missed.">        if (ev.getId() != null) headerTokens.add(ev.getId());</span>
+
+<span class="fc" id="L164">        List&lt;PropertyAst&gt; props = new ArrayList&lt;&gt;();</span>
+        // Serialize for-relation as a property: &quot;SOURCE TYPE TARGET&quot;
+<span class="pc bpc" id="L166" title="1 of 2 branches missed.">        if (ev.getForRelationSource() != null) {</span>
+<span class="fc" id="L167">            StringBuilder forRel = new StringBuilder(ev.getForRelationSource());</span>
+<span class="pc bpc" id="L168" title="1 of 2 branches missed.">            if (ev.getForRelationType() != null) forRel.append(' ').append(ev.getForRelationType());</span>
+<span class="pc bpc" id="L169" title="1 of 2 branches missed.">            if (ev.getForRelationTarget() != null) forRel.append(' ').append(ev.getForRelationTarget());</span>
+<span class="fc" id="L170">            addProperty(props, &quot;for-relation&quot;, forRel.toString());</span>
+        }
+<span class="fc" id="L172">        addProperty(props, &quot;type&quot;, ev.getEvidenceType());</span>
+<span class="fc" id="L173">        addProperty(props, &quot;model&quot;, ev.getModel());</span>
+<span class="pc bpc" id="L174" title="1 of 2 branches missed.">        if (ev.getConfidence() != null) {</span>
+<span class="fc" id="L175">            addProperty(props, &quot;confidence&quot;, String.valueOf(ev.getConfidence()));</span>
+        }
+<span class="fc" id="L177">        addProperty(props, &quot;summary&quot;, ev.getSummary());</span>
+<span class="fc" id="L178">        addExtensions(props, ev.getExtensions());</span>
+
+<span class="fc" id="L180">        return new BlockAst(&quot;evidence&quot;, headerTokens, props, List.of(), ev.getExtensions(), null);</span>
+    }
+
+    private BlockAst sourceToBlock(ArchitectureSource src) {
+<span class="fc" id="L184">        List&lt;String&gt; headerTokens = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L185" title="1 of 2 branches missed.">        if (src.getId() != null) headerTokens.add(src.getId());</span>
+
+<span class="fc" id="L187">        List&lt;PropertyAst&gt; props = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L188">        addProperty(props, &quot;type&quot;, src.getSourceType());</span>
+<span class="fc" id="L189">        addProperty(props, &quot;title&quot;, src.getTitle());</span>
+<span class="fc" id="L190">        addProperty(props, &quot;canonicalIdentifier&quot;, src.getCanonicalIdentifier());</span>
+<span class="fc" id="L191">        addProperty(props, &quot;canonicalUrl&quot;, src.getCanonicalUrl());</span>
+<span class="fc" id="L192">        addProperty(props, &quot;originSystem&quot;, src.getOriginSystem());</span>
+<span class="fc" id="L193">        addProperty(props, &quot;language&quot;, src.getLanguage());</span>
+<span class="fc" id="L194">        addExtensions(props, src.getExtensions());</span>
+
+<span class="fc" id="L196">        return new BlockAst(&quot;source&quot;, headerTokens, props, List.of(), src.getExtensions(), null);</span>
+    }
+
+    private BlockAst sourceVersionToBlock(ArchitectureSourceVersion sv) {
+<span class="fc" id="L200">        List&lt;String&gt; headerTokens = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L201" title="1 of 2 branches missed.">        if (sv.getId() != null) headerTokens.add(sv.getId());</span>
+
+<span class="fc" id="L203">        List&lt;PropertyAst&gt; props = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L204">        addProperty(props, &quot;source&quot;, sv.getSourceId());</span>
+<span class="fc" id="L205">        addProperty(props, &quot;versionLabel&quot;, sv.getVersionLabel());</span>
+<span class="fc" id="L206">        addProperty(props, &quot;retrievedAt&quot;, sv.getRetrievedAt());</span>
+<span class="fc" id="L207">        addProperty(props, &quot;effectiveDate&quot;, sv.getEffectiveDate());</span>
+<span class="fc" id="L208">        addProperty(props, &quot;mimeType&quot;, sv.getMimeType());</span>
+<span class="fc" id="L209">        addProperty(props, &quot;contentHash&quot;, sv.getContentHash());</span>
+<span class="fc" id="L210">        addExtensions(props, sv.getExtensions());</span>
+
+<span class="fc" id="L212">        return new BlockAst(&quot;sourceVersion&quot;, headerTokens, props, List.of(), sv.getExtensions(), null);</span>
+    }
+
+    private BlockAst sourceFragmentToBlock(ArchitectureSourceFragment sf) {
+<span class="nc" id="L216">        List&lt;String&gt; headerTokens = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L217" title="All 2 branches missed.">        if (sf.getId() != null) headerTokens.add(sf.getId());</span>
+
+<span class="nc" id="L219">        List&lt;PropertyAst&gt; props = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L220">        addProperty(props, &quot;sourceVersion&quot;, sf.getSourceVersionId());</span>
+<span class="nc" id="L221">        addProperty(props, &quot;sectionPath&quot;, sf.getSectionPath());</span>
+<span class="nc" id="L222">        addProperty(props, &quot;paragraphRef&quot;, sf.getParagraphRef());</span>
+<span class="nc bnc" id="L223" title="All 2 branches missed.">        if (sf.getPageFrom() != null) {</span>
+<span class="nc" id="L224">            addProperty(props, &quot;pageFrom&quot;, String.valueOf(sf.getPageFrom()));</span>
+        }
+<span class="nc bnc" id="L226" title="All 2 branches missed.">        if (sf.getPageTo() != null) {</span>
+<span class="nc" id="L227">            addProperty(props, &quot;pageTo&quot;, String.valueOf(sf.getPageTo()));</span>
+        }
+<span class="nc" id="L229">        addProperty(props, &quot;text&quot;, sf.getText());</span>
+<span class="nc" id="L230">        addProperty(props, &quot;fragmentHash&quot;, sf.getFragmentHash());</span>
+<span class="nc" id="L231">        addExtensions(props, sf.getExtensions());</span>
+
+<span class="nc" id="L233">        return new BlockAst(&quot;sourceFragment&quot;, headerTokens, props, List.of(), sf.getExtensions(), null);</span>
+    }
+
+    private BlockAst requirementSourceLinkToBlock(ArchitectureRequirementSourceLink rsl) {
+<span class="fc" id="L237">        List&lt;String&gt; headerTokens = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L238" title="1 of 2 branches missed.">        if (rsl.getId() != null) headerTokens.add(rsl.getId());</span>
+
+<span class="fc" id="L240">        List&lt;PropertyAst&gt; props = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L241">        addProperty(props, &quot;requirement&quot;, rsl.getRequirementId());</span>
+<span class="fc" id="L242">        addProperty(props, &quot;source&quot;, rsl.getSourceId());</span>
+<span class="fc" id="L243">        addProperty(props, &quot;sourceVersion&quot;, rsl.getSourceVersionId());</span>
+<span class="fc" id="L244">        addProperty(props, &quot;sourceFragment&quot;, rsl.getSourceFragmentId());</span>
+<span class="fc" id="L245">        addProperty(props, &quot;linkType&quot;, rsl.getLinkType());</span>
+<span class="pc bpc" id="L246" title="1 of 2 branches missed.">        if (rsl.getConfidence() != null) {</span>
+<span class="fc" id="L247">            addProperty(props, &quot;confidence&quot;, String.valueOf(rsl.getConfidence()));</span>
+        }
+<span class="fc" id="L249">        addProperty(props, &quot;note&quot;, rsl.getNote());</span>
+<span class="fc" id="L250">        addExtensions(props, rsl.getExtensions());</span>
+
+<span class="fc" id="L252">        return new BlockAst(&quot;requirementSourceLink&quot;, headerTokens, props, List.of(), rsl.getExtensions(), null);</span>
+    }
+
+    private void addProperty(List&lt;PropertyAst&gt; props, String key, String value) {
+<span class="fc bfc" id="L256" title="All 2 branches covered.">        if (value != null) {</span>
+<span class="fc" id="L257">            props.add(new PropertyAst(key, value, null));</span>
+        }
+<span class="fc" id="L259">    }</span>
+
+    private void addExtensions(List&lt;PropertyAst&gt; props, Map&lt;String, String&gt; extensions) {
+<span class="pc bpc" id="L262" title="1 of 2 branches missed.">        if (extensions != null) {</span>
+<span class="fc bfc" id="L263" title="All 2 branches covered.">            for (Map.Entry&lt;String, String&gt; entry : extensions.entrySet()) {</span>
+<span class="fc" id="L264">                props.add(new PropertyAst(entry.getKey(), entry.getValue(), null));</span>
+<span class="fc" id="L265">            }</span>
+        }
+<span class="fc" id="L267">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

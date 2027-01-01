@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ReformulationReportDocxRenderer.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">ReformulationReportDocxRenderer.java</span></div><h1>ReformulationReportDocxRenderer.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.reporting.api.document.ArchitectureReportDocument;
+
+import com.taxonomy.reporting.render.decision.DecisionReportLabels;
+import com.taxonomy.export.LayeredDiagramLayoutService;
+import com.taxonomy.export.reformulation.*;
+import com.taxonomy.reformulation.DecisionQuestion;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.springframework.stereotype.Component;
+
+import java.io.ByteArrayOutputStream;
+import java.math.BigInteger;
+import java.util.*;
+
+/** POI adapter for the export-owned immutable reformulation and graph contracts. */
+@Component
+<span class="fc" id="L18">public final class ReformulationReportDocxRenderer implements ReformulationDocxPort {</span>
+    @Override public byte[] render(ReformulationReportRenderer.Input report, FrozenReformulationArchitecture architecture) {
+<span class="fc" id="L20">        try (var document = new XWPFDocument(); var output = new ByteArrayOutputStream()) {</span>
+<span class="fc" id="L21">            standalonePage(document);</span>
+            // Numerous short provenance records need a compact body rhythm, not smaller type.
+<span class="fc" id="L23">            var w = new WordDocumentWriter(document, new DecisionReportLabels(report.language()), 40);</span>
+<span class="fc" id="L24">            var graphNodes = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L25">            architecture.graph().nodes().forEach(node -&gt; graphNodes.add(node.id()));</span>
+<span class="fc" id="L26">            var graphEdges = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L27">            architecture.graph().edges().forEach(edge -&gt; graphEdges.add(edge.id()));</span>
+<span class="fc" id="L28">            boolean de = report.language().equals(&quot;de&quot;);</span>
+<span class="fc" id="L29">            String title = ReformulationReportRenderer.title(report);</span>
+<span class="fc" id="L30">            document.getProperties().getCoreProperties().setTitle(title);</span>
+<span class="fc" id="L31">            w.heading(title, 0, null);</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">            w.paragraph(report.adoptionReceipt()</span>
+<span class="fc" id="L33">                    ? t(de, &quot;Dokumentierte Übernahme zum angegebenen Zeitpunkt. Keine Aussage über die heute aktive Version oder fachliche Freigabe.&quot;,</span>
+                            &quot;Documented adoption at the stated time. Not a claim about today's active version or expert approval.&quot;)
+<span class="fc" id="L35">                    : t(de, &quot;Gespeicherter Vorschlag — nicht übernommen. Spätere Entscheidungen gehören nicht zu diesem Stand.&quot;,</span>
+                            &quot;Saved proposal — not adopted. Later decisions are not part of this record.&quot;));
+<span class="fc" id="L37">            report.reassessmentNotice().ifPresent(notice -&gt;</span>
+<span class="fc" id="L38">                    w.paragraph(notice).getRuns().forEach(run -&gt; run.setBold(true)));</span>
+<span class="fc" id="L39">            var contents = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L40">            contents.put(&quot;rf_source&quot;, t(de, &quot;Original und Vorschlag&quot;, &quot;Original and proposal&quot;));</span>
+<span class="fc" id="L41">            contents.put(&quot;rf_questions&quot;, t(de, &quot;Fragen und Antworten&quot;, &quot;Questions and answers&quot;));</span>
+<span class="fc" id="L42">            contents.put(&quot;rf_statements&quot;, t(de, &quot;Aussagen und Herkunft&quot;, &quot;Statements and provenance&quot;));</span>
+<span class="fc" id="L43">            contents.put(&quot;rf_validation&quot;, t(de, &quot;Prüfung und übernommene Evidenz&quot;, &quot;Validation and inherited evidence&quot;));</span>
+<span class="fc" id="L44">            contents.put(&quot;architecture_figures&quot;, t(de, &quot;Gespeicherte Architektur&quot;, &quot;Saved architecture&quot;));</span>
+<span class="fc" id="L45">            contents.put(&quot;architecture_evidence&quot;, t(de, &quot;Architekturbeleg&quot;, &quot;Architecture provenance&quot;));</span>
+<span class="fc" id="L46">            contents.put(&quot;rf_record&quot;, t(de, &quot;Versionsnachweis&quot;, &quot;Revision record&quot;));</span>
+<span class="fc" id="L47">            w.contents(contents, 1);</span>
+<span class="fc" id="L48">            w.heading(t(de, &quot;Original und Vorschlag&quot;, &quot;Original and proposal&quot;), 1, &quot;rf_source&quot;);</span>
+<span class="fc" id="L49">            w.heading(t(de, &quot;Originalanforderung&quot;, &quot;Original requirement&quot;), 2, null);</span>
+<span class="fc" id="L50">            w.sourceParagraphs(report.originalText());</span>
+<span class="fc" id="L51">            w.heading(t(de, &quot;Vollständiger Vorschlagstext&quot;, &quot;Complete proposed text&quot;), 2, null);</span>
+<span class="fc" id="L52">            w.sourceParagraphs(report.reviewedText());</span>
+<span class="fc" id="L53">            w.heading(t(de, &quot;Fragen und Antworten&quot;, &quot;Questions and answers&quot;), 1, &quot;rf_questions&quot;);</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">            if (report.questions().isEmpty()) w.paragraph(t(de, &quot;Keine Fragen gespeichert; dies bedeutet keine Freigabe.&quot;,</span>
+                    &quot;No questions recorded; this does not imply approval.&quot;));
+<span class="fc" id="L56">            var active = com.taxonomy.reformulation.DecisionAnswer.active(report.answers());</span>
+<span class="fc" id="L57">            var humanAnswers = ReformulationReportLabels.humanAnswers(active, de);</span>
+<span class="fc" id="L58">            var discoveryContexts = new LinkedHashMap&lt;String, Integer&gt;();</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">            for (var question : report.questions()) {</span>
+<span class="fc" id="L60">                w.heading(question.wording(), 2, bookmark(&quot;question&quot;, question.id()));</span>
+<span class="fc" id="L61">                w.paragraph(&quot;Status: &quot; + ReformulationReportLabels.questionState(question.state(), de));</span>
+<span class="fc" id="L62">                humanAnswers.getOrDefault(question.id(), List.of()).forEach(w::paragraph);</span>
+<span class="fc" id="L63">                w.paragraph(t(de, &quot;Fragenkennung: &quot;, &quot;Question ID: &quot;) + question.id());</span>
+<span class="fc" id="L64">                answerSchema(w, question.answerSchema(), de);</span>
+<span class="fc" id="L65">                w.paragraph(t(de, &quot;Auswirkungen: &quot;, &quot;Consequences: &quot;) + Objects.toString(question.consequences(), &quot;&quot;)</span>
+<span class="fc" id="L66">                        + &quot; · &quot; + t(de, &quot;Aussagen: &quot;, &quot;Statements: &quot;) + question.affectedStatementIds()</span>
+<span class="fc" id="L67">                        + &quot; · &quot; + t(de, &quot;Vorausgesetzte Fragen: &quot;, &quot;Prerequisite questions: &quot;) + question.prerequisites()</span>
+<span class="fc" id="L68">                        + &quot; · &quot; + t(de, &quot;Abhängige Fragen: &quot;, &quot;Dependent questions: &quot;) + question.dependentQuestionIds());</span>
+<span class="fc" id="L69">                question.discoveries().forEach(discovery -&gt; {</span>
+<span class="fc" id="L70">                    w.paragraph(t(de, &quot;Entdeckung: &quot;, &quot;Discovery: &quot;)</span>
+<span class="fc" id="L71">                            + discovery.location() + &quot; · &quot; + discovery.rationale());</span>
+<span class="fc" id="L72">                    discoveryContext(w, discoveryContexts, discovery.context(), de);</span>
+<span class="fc" id="L73">                    sourceSpans(w, discovery.sourceSpans(), de);</span>
+<span class="fc" id="L74">                    references(w, discovery.nodeIds(), graphNodes, de);</span>
+<span class="fc" id="L75">                    references(w, discovery.edgeIds(), graphEdges, de);</span>
+<span class="fc" id="L76">                });</span>
+<span class="fc" id="L77">                question.origins().forEach(origin -&gt; {</span>
+<span class="fc" id="L78">                    w.paragraph(t(de, &quot;Ursprungsfrage: &quot;, &quot;Origin question: &quot;)</span>
+<span class="fc" id="L79">                            + origin.id() + &quot; · &quot; + origin.wording());</span>
+<span class="fc" id="L80">                    w.paragraph(t(de, &quot;Ursprungsstatus: &quot;, &quot;Origin state: &quot;) + ReformulationReportLabels.questionState(origin.state(), de)</span>
+<span class="fc" id="L81">                            + &quot; · &quot; + t(de, &quot;Thema: &quot;, &quot;Subject: &quot;) + origin.key().subject()</span>
+<span class="fc" id="L82">                            + &quot; · &quot; + t(de, &quot;Dimension: &quot;, &quot;Dimension: &quot;) + origin.key().dimension()</span>
+<span class="fc" id="L83">                            + &quot; · &quot; + t(de, &quot;Geltungsbereich: &quot;, &quot;Scope: &quot;) + origin.key().scope());</span>
+<span class="fc" id="L84">                    answerSchema(w, origin.answerSchema(), de);</span>
+<span class="fc" id="L85">                    w.paragraph(t(de, &quot;Auswirkungen: &quot;, &quot;Consequences: &quot;)</span>
+<span class="fc" id="L86">                            + Objects.toString(origin.consequences(), &quot;&quot;)</span>
+<span class="fc" id="L87">                            + &quot; · &quot; + t(de, &quot;Aussagen: &quot;, &quot;Statements: &quot;) + origin.affectedStatementIds()</span>
+<span class="fc" id="L88">                            + &quot; · &quot; + t(de, &quot;Vorausgesetzte Fragen: &quot;, &quot;Prerequisite questions: &quot;)</span>
+<span class="fc" id="L89">                            + origin.prerequisites()</span>
+<span class="fc" id="L90">                            + &quot; · &quot; + t(de, &quot;Abhängige Fragen: &quot;, &quot;Dependent questions: &quot;)</span>
+<span class="fc" id="L91">                            + origin.dependentQuestionIds());</span>
+<span class="fc" id="L92">                    origin.discoveries().forEach(discovery -&gt; {</span>
+<span class="fc" id="L93">                        w.paragraph(t(de, &quot;Entdeckt bei: &quot;, &quot;Discovered at: &quot;) + discovery.location()</span>
+<span class="fc" id="L94">                                + &quot; · &quot; + t(de, &quot;Begründung: &quot;, &quot;Rationale: &quot;) + discovery.rationale());</span>
+<span class="fc" id="L95">                        discoveryContext(w, discoveryContexts, discovery.context(), de);</span>
+<span class="fc" id="L96">                        sourceSpans(w, discovery.sourceSpans(), de);</span>
+<span class="fc" id="L97">                        references(w, discovery.nodeIds(), graphNodes, de);</span>
+<span class="fc" id="L98">                        references(w, discovery.edgeIds(), graphEdges, de);</span>
+<span class="fc" id="L99">                    });</span>
+<span class="fc" id="L100">                });</span>
+<span class="fc" id="L101">                question.sourceResolutions().forEach(resolution -&gt; {</span>
+<span class="nc" id="L102">                    w.paragraph(t(de, &quot;Aus Original beantwortet: &quot;, &quot;Resolved from source: &quot;)</span>
+<span class="nc" id="L103">                            + resolution.values() + &quot; · &quot; + resolution.rationale());</span>
+<span class="nc" id="L104">                    sourceSpans(w, resolution.sourceSpans(), de);</span>
+<span class="nc" id="L105">                });</span>
+<span class="fc" id="L106">            }</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">            if (!report.answers().isEmpty())</span>
+<span class="fc" id="L108">                w.heading(t(de, &quot;Gespeicherte Antworten und Verlauf&quot;, &quot;Saved answers and history&quot;), 2, null);</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            for (var answer : report.answers()) w.paragraph(answer.questionId() + &quot; · &quot; + ReformulationReportLabels.questionState(answer.state(), de)</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">                    + (active.contains(answer) ? t(de, &quot; · wirksam&quot;, &quot; · active&quot;)</span>
+<span class="fc" id="L111">                            : t(de, &quot; · ersetzt&quot;, &quot; · superseded&quot;)) + &quot; · &quot; + answer.values()</span>
+<span class="fc" id="L112">                    + &quot; · &quot; + Objects.toString(answer.otherText(), &quot;&quot;) + &quot; · &quot; + answer.author() + &quot; · &quot;</span>
+<span class="fc" id="L113">                    + answer.occurredAt() + &quot; · &quot; + answer.rationale() + &quot; · &quot; + answer.disposition()</span>
+<span class="fc" id="L114">                    + &quot; · &quot; + t(de, &quot;ersetzt &quot;, &quot;supersedes &quot;) + answer.supersedes());</span>
+<span class="fc" id="L115">            w.heading(t(de, &quot;Aussagen und Herkunft&quot;, &quot;Statements and provenance&quot;), 1, &quot;rf_statements&quot;);</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            for (var section : report.sections()) {</span>
+<span class="fc" id="L117">                w.heading(section.id() + &quot; — &quot; + section.title(), 2, bookmark(&quot;section&quot;, section.id()));</span>
+<span class="fc" id="L118">                w.paragraph(section.summary() + &quot; · &quot; + section.taxonomyCode() + &quot; · &quot; + section.children());</span>
+<span class="fc" id="L119">                w.paragraph(t(de, &quot;Aussagen: &quot;, &quot;Statements: &quot;) + section.statementIds()</span>
+<span class="fc" id="L120">                        + &quot; · &quot; + t(de, &quot;Fragen: &quot;, &quot;Questions: &quot;) + section.questionIds());</span>
+<span class="fc" id="L121">            }</span>
+<span class="fc" id="L122">            int statementNumber = 0;</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">            for (var statement : report.statements()) {</span>
+<span class="fc" id="L124">                w.heading(ReformulationReportLabels.statementTitle(statement, ++statementNumber, de), 2, bookmark(&quot;statement&quot;, statement.id()));</span>
+<span class="fc" id="L125">                w.paragraph(statement.wording());</span>
+<span class="fc" id="L126">                ReformulationReportLabels.statementDetails(statement, de).forEach(w::paragraph);</span>
+<span class="fc" id="L127">                sourceSpans(w, statement.sourceSpans(), de);</span>
+<span class="fc" id="L128">                references(w, statement.architectureLinks(), graphNodes, graphEdges, de);</span>
+<span class="fc" id="L129">            }</span>
+<span class="fc" id="L130">            w.heading(t(de, &quot;Prüfung und übernommene Evidenz&quot;, &quot;Validation and inherited evidence&quot;), 1, &quot;rf_validation&quot;);</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">            if (report.validation().findings().isEmpty()) w.paragraph(t(de,</span>
+                    &quot;Keine Prüfbefunde gespeichert; dies bedeutet keine fachliche Freigabe.&quot;,
+                    &quot;No validation findings recorded; this does not imply expert approval.&quot;));
+<span class="fc" id="L134">            report.validation().findings().forEach(f -&gt; {</span>
+<span class="fc" id="L135">                w.paragraph(ReformulationReportLabels.finding(f, de));</span>
+<span class="fc" id="L136">                sourceSpans(w, f.sourceSpans(), de);</span>
+<span class="fc" id="L137">            });</span>
+            // The raw archive remains in JSON export. Word presents the reviewable evidence above.
+<span class="fc" id="L139">            boolean gapsSkipped = architecture.gaps().stream().anyMatch(value -&gt;</span>
+<span class="pc bpc" id="L140" title="1 of 2 branches missed.">                    &quot;Copilot reports were skipped because the analysis scope excludes taxonomy or relation work.&quot;.equals(value)</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">                            || &quot;Copilot reports were skipped because the retained analysis is partial or unavailable.&quot;.equals(value));</span>
+<span class="fc bfc" id="L142" title="All 4 branches covered.">            if (!gapsSkipped) w.paragraph(architecture.gapAnalysisAvailable()</span>
+<span class="fc" id="L143">                    ? t(de, &quot;Lückenanalyse gespeichert&quot;, &quot;Gap analysis recorded&quot;)</span>
+<span class="fc" id="L144">                    : t(de, &quot;Lückenanalyse nicht verfügbar — nicht als lückenfrei zu interpretieren&quot;,</span>
+                            &quot;Gap analysis unavailable — not evidence of completeness&quot;));
+<span class="fc" id="L146">            architecture.warnings().stream().distinct()</span>
+<span class="fc" id="L147">                    .map(value -&gt; ReformulationReportLabels.diagnostic(value, de)).forEach(w::paragraph);</span>
+<span class="fc" id="L148">            architecture.elementDetails().forEach(w::paragraph);</span>
+<span class="fc" id="L149">            architecture.relationDetails().forEach(w::paragraph);</span>
+<span class="fc" id="L150">            var graph = architecture.graph();</span>
+<span class="pc bpc" id="L151" title="1 of 4 branches missed.">            if (!graph.nodes().isEmpty() || !graph.edges().isEmpty())</span>
+<span class="fc" id="L152">                w.heading(t(de, &quot;Nachweisbare Architekturbezüge&quot;, &quot;Navigable architecture references&quot;), 2, null);</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">            for (var node : graph.nodes()) {</span>
+<span class="fc" id="L154">                var p = w.paragraph(node.id() + &quot; — &quot; + node.label());</span>
+<span class="fc" id="L155">                w.bookmark(p, referenceBookmark(node.id()));</span>
+<span class="fc" id="L156">            }</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">            for (var edge : graph.edges()) {</span>
+<span class="fc" id="L158">                var p = w.paragraph(edge.id() + &quot; · &quot; + edge.sourceId() + &quot; → &quot; + edge.targetId()</span>
+<span class="fc" id="L159">                        + &quot; · &quot; + edge.relationType());</span>
+<span class="fc" id="L160">                w.bookmark(p, referenceBookmark(edge.id()));</span>
+<span class="fc" id="L161">            }</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">            if (graph.nodes().isEmpty()) {</span>
+<span class="fc" id="L163">                w.heading(t(de, &quot;Gespeicherte Architektur&quot;, &quot;Saved architecture&quot;), 1, &quot;architecture_figures&quot;);</span>
+<span class="fc" id="L164">                w.paragraph(t(de, &quot;Kein Architekturgraph im ausgewählten Snapshot gespeichert.&quot;,</span>
+                        &quot;No architecture graph recorded in the selected snapshot.&quot;));
+<span class="fc bfc" id="L166" title="All 2 branches covered.">                if (architecture.gapAnalysisAvailable()) {</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">                    w.heading(gapsSkipped ? t(de, &quot;Lückenbewertung ausgesetzt&quot;, &quot;Gap assessment skipped&quot;)</span>
+<span class="fc" id="L168">                            : t(de, &quot;Gespeicherte Lücken&quot;, &quot;Saved gaps&quot;), 2, null);</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">                    if (architecture.gaps().isEmpty()) w.paragraph(t(de, &quot;Keine Lücken gespeichert.&quot;, &quot;No gaps recorded.&quot;));</span>
+<span class="fc" id="L170">                    else architecture.gaps().stream().map(value -&gt; ReformulationReportLabels.diagnostic(value, de))</span>
+<span class="fc" id="L171">                            .forEach(w::paragraph);</span>
+                }
+<span class="fc" id="L173">                w.heading(t(de, &quot;Architekturbeleg&quot;, &quot;Architecture provenance&quot;), 1, &quot;architecture_evidence&quot;);</span>
+<span class="fc" id="L174">                w.paragraph(&quot;SHA-256: &quot; + ArchitectureReportDocument.graphSha256(graph));</span>
+            } else {
+<span class="fc" id="L176">                var source = architecture.source();</span>
+<span class="fc" id="L177">                var evidence = new ArchitectureReportDocument.SnapshotEvidence(</span>
+<span class="pc bpc" id="L178" title="2 of 4 branches missed.">                        source == null ? null : source.projectId(), source == null ? null : source.requirementId(),</span>
+<span class="pc bpc" id="L179" title="2 of 4 branches missed.">                        source == null ? null : source.versionId(), source == null ? null : source.versionNumber(),</span>
+<span class="fc" id="L180">                        architecture.identity().get(&quot;Snapshot&quot;), architecture.identity().get(&quot;Repository&quot;),</span>
+<span class="fc" id="L181">                        architecture.identity().get(&quot;Workspace&quot;), architecture.identity().get(&quot;Analysis based-on branch&quot;),</span>
+<span class="pc bpc" id="L182" title="1 of 2 branches missed.">                        architecture.identity().get(&quot;Analysis based-on commit&quot;), source == null ? null : source.provider(),</span>
+<span class="pc bpc" id="L183" title="2 of 4 branches missed.">                        source == null ? null : source.model(), source == null ? null : source.taxonomyFingerprint(),</span>
+<span class="fc" id="L184">                        ArchitectureReportDocument.graphSha256(graph));</span>
+<span class="fc" id="L185">                var architectureDocument = ArchitectureReportDocuments.from(title, report.language(), report.originalText(),</span>
+<span class="fc" id="L186">                        t(de, &quot;Gespeicherte Architektur des Analysestands. Die Versionsangaben stehen am Ende des Berichts.&quot;,</span>
+                                &quot;Architecture saved with this analysis. Version details are at the end of this report.&quot;),
+<span class="fc" id="L188">                        t(de, &quot;Historischer Stand; keine fachliche Freigabe.&quot;,</span>
+                                &quot;Historical record; no expert approval.&quot;),
+<span class="pc bpc" id="L190" title="1 of 2 branches missed.">                        architecture.gapAnalysisAvailable() ? architecture.gaps().stream()</span>
+<span class="fc" id="L191">                                .map(value -&gt; ReformulationReportLabels.diagnostic(value, de)).toList()</span>
+<span class="pc" id="L192">                                : List.of(t(de, &quot;Nicht verfügbar&quot;, &quot;Unavailable&quot;)), graph,</span>
+<span class="fc" id="L193">                        new LayeredDiagramLayoutService().layout(graph), null, evidence);</span>
+<span class="fc" id="L194">                new ArchitectureWordSectionRenderer().write(document, architectureDocument);</span>
+            }
+<span class="fc" id="L196">            w.heading(t(de, &quot;Versionsnachweis&quot;, &quot;Revision record&quot;), 1, &quot;rf_record&quot;);</span>
+<span class="fc" id="L197">            report.metadata().forEach((key, value) -&gt; w.paragraph(ReformulationReportLabels.metadataLine(de, key, value)).setSpacingAfter(0));</span>
+<span class="pc bpc" id="L198" title="1 of 2 branches missed.">            if (!architecture.identity().isEmpty()) {</span>
+<span class="fc" id="L199">                w.heading(t(de, &quot;Gespeicherter Analysestand&quot;, &quot;Saved analysis record&quot;), 2, null);</span>
+<span class="fc" id="L200">                architecture.identity().forEach((key, value) -&gt; w.paragraph(ReformulationReportLabels.metadataLine(de, key, value)).setSpacingAfter(0));</span>
+            }
+<span class="fc" id="L202">            w.completeContents();</span>
+<span class="fc" id="L203">            document.write(output);</span>
+<span class="fc" id="L204">            return output.toByteArray();</span>
+<span class="nc" id="L205">        } catch (Exception exception) {</span>
+<span class="nc" id="L206">            throw new IllegalStateException(&quot;Could not render frozen reformulation Word report&quot;, exception);</span>
+        }
+    }
+    private static void discoveryContext(WordDocumentWriter w, Map&lt;String, Integer&gt; contexts,
+            String context, boolean de) {
+<span class="fc" id="L211">        Integer number = contexts.get(context);</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">        if (number != null) {</span>
+<span class="fc" id="L213">            w.link(w.paragraph(t(de, &quot;Kontext: &quot;, &quot;Context: &quot;)), &quot;rf_context_&quot; + number,</span>
+<span class="fc" id="L214">                    t(de, &quot;Siehe Kontext &quot;, &quot;See context &quot;) + number);</span>
+        } else {
+<span class="fc" id="L216">            number = contexts.size() + 1;</span>
+<span class="fc" id="L217">            contexts.put(context, number);</span>
+<span class="fc" id="L218">            var details = com.taxonomy.export.reformulation.ReformulationDiscoveryPresentation.context(context, de);</span>
+<span class="fc" id="L219">            var paragraph = w.paragraph(t(de, &quot;Kontext &quot;, &quot;Context &quot;) + number + &quot;: &quot; + details.getFirst());</span>
+<span class="fc" id="L220">            w.bookmark(paragraph, &quot;rf_context_&quot; + number);</span>
+<span class="fc" id="L221">            details.stream().skip(1).forEach(w::paragraph);</span>
+        }
+<span class="fc" id="L223">    }</span>
+
+    private static void sourceSpans(WordDocumentWriter writer, List&lt;com.taxonomy.reformulation.Statement.SourceSpan&gt; spans, boolean de) {
+<span class="fc bfc" id="L226" title="All 2 branches covered.">        for (var span : spans) {</span>
+<span class="fc" id="L227">            var label = writer.paragraph(t(de, &quot;Originalstelle (UTF-16): &quot;, &quot;Source span (UTF-16): &quot;) + span.start() + &quot;–&quot; + span.end());</span>
+<span class="fc" id="L228">            label.setKeepNext(true);</span>
+<span class="fc" id="L229">            writer.paragraph(span.exactText());</span>
+<span class="fc" id="L230">        }</span>
+<span class="fc" id="L231">    }</span>
+    private static void answerSchema(WordDocumentWriter w, DecisionQuestion.AnswerSchema schema, boolean de) {
+<span class="fc" id="L233">        w.paragraph(t(de, &quot;Antworttyp: &quot;, &quot;Answer type: &quot;) + schema.kind()</span>
+<span class="fc" id="L234">                + &quot; · &quot; + t(de, &quot;Optionen: &quot;, &quot;Options: &quot;) + schema.options()</span>
+<span class="fc" id="L235">                + &quot; · &quot; + t(de, &quot;Einheit: &quot;, &quot;Unit: &quot;) + Objects.toString(schema.unit(), &quot;—&quot;)</span>
+<span class="fc" id="L236">                + &quot; · &quot; + t(de, &quot;Minimum: &quot;, &quot;Minimum: &quot;) + Objects.toString(schema.minimum(), &quot;—&quot;)</span>
+<span class="fc" id="L237">                + &quot; · &quot; + t(de, &quot;Maximum: &quot;, &quot;Maximum: &quot;) + Objects.toString(schema.maximum(), &quot;—&quot;));</span>
+<span class="fc" id="L238">        w.paragraph(t(de, &quot;Optionsbedeutungen: &quot;, &quot;Option meanings: &quot;)</span>
+<span class="fc" id="L239">                + new TreeMap&lt;&gt;(schema.optionMeanings()).entrySet().stream()</span>
+<span class="fc" id="L240">                        .map(entry -&gt; entry.getKey() + &quot;=&quot; + entry.getValue()).toList()</span>
+<span class="fc" id="L241">                + &quot; · &quot; + t(de, &quot;Unvereinbare Optionen: &quot;, &quot;Incompatible options: &quot;) + schema.incompatibleOptions()</span>
+<span class="fc" id="L242">                + &quot; · &quot; + t(de, &quot;Anwendbarkeit: &quot;, &quot;Applicability: &quot;)</span>
+<span class="fc" id="L243">                + schema.applicability().stream().map(condition -&gt; condition.questionId()</span>
+<span class="fc" id="L244">                        + &quot; → &quot; + condition.anyOf()).toList());</span>
+<span class="fc" id="L245">    }</span>
+    private static void standalonePage(XWPFDocument document) {
+<span class="fc" id="L247">        var styles = document.createStyles();</span>
+<span class="fc" id="L248">        var fonts = org.openxmlformats.schemas.wordprocessingml.x2006.main.CTFonts.Factory.newInstance();</span>
+<span class="fc" id="L249">        fonts.setAscii(&quot;Aptos&quot;); fonts.setHAnsi(&quot;Aptos&quot;); fonts.setCs(&quot;Aptos&quot;); fonts.setEastAsia(&quot;Aptos&quot;);</span>
+<span class="fc" id="L250">        styles.setDefaultFonts(fonts);</span>
+<span class="fc" id="L251">        styles.getDefaultRunStyle().getRPr().addNewSz().setVal(BigInteger.valueOf(20));</span>
+<span class="fc" id="L252">        var section = document.getDocument().getBody().addNewSectPr();</span>
+<span class="fc" id="L253">        var size = section.addNewPgSz();</span>
+<span class="fc" id="L254">        size.setW(BigInteger.valueOf(11906)); size.setH(BigInteger.valueOf(16838));</span>
+<span class="fc" id="L255">        var margin = section.addNewPgMar();</span>
+<span class="fc" id="L256">        margin.setLeft(BigInteger.valueOf(1050)); margin.setRight(BigInteger.valueOf(1050));</span>
+<span class="fc" id="L257">        margin.setTop(BigInteger.valueOf(1020)); margin.setBottom(BigInteger.valueOf(1160));</span>
+<span class="fc" id="L258">        margin.setHeader(BigInteger.valueOf(420)); margin.setFooter(BigInteger.valueOf(560));</span>
+<span class="fc" id="L259">    }</span>
+<span class="fc bfc" id="L260" title="All 2 branches covered.">    private static String t(boolean de, String german, String english) { return de ? german : english; }</span>
+    private static String bookmark(String kind, String id) {
+<span class="fc" id="L262">        return &quot;rf_&quot; + kind + &quot;_&quot; + Integer.toUnsignedString(id.hashCode(), 36);</span>
+    }
+    private static void references(WordDocumentWriter writer, List&lt;String&gt; ids, Set&lt;String&gt; nodes, boolean de) {
+<span class="fc" id="L265">        references(writer, ids, nodes, Set.of(), de);</span>
+<span class="fc" id="L266">    }</span>
+    private static void references(WordDocumentWriter writer, List&lt;String&gt; ids, Set&lt;String&gt; nodes,
+            Set&lt;String&gt; edges, boolean de) {
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        for (String id : ids) {</span>
+<span class="fc bfc" id="L270" title="All 4 branches covered.">            if (nodes.contains(id) || edges.contains(id)) {</span>
+<span class="fc" id="L271">                writer.link(writer.paragraph(t(de, &quot;Architekturbezug: &quot;, &quot;Architecture reference: &quot;)),</span>
+<span class="fc" id="L272">                        referenceBookmark(id), id);</span>
+            } else {
+<span class="fc" id="L274">                writer.paragraph(t(de, &quot;Bezug nicht im gespeicherten Graph verfügbar: &quot;,</span>
+                        &quot;Reference unavailable in saved graph: &quot;) + id);
+            }
+<span class="fc" id="L277">        }</span>
+<span class="fc" id="L278">    }</span>
+    private static String referenceBookmark(String id) {
+<span class="fc" id="L280">        StringBuilder out = new StringBuilder(&quot;rf_ref_&quot;);</span>
+<span class="fc bfc" id="L281" title="All 2 branches covered.">        for (int i = 0; i &lt; id.length(); i++) {</span>
+<span class="fc" id="L282">            char c = id.charAt(i);</span>
+<span class="fc bfc" id="L283" title="All 2 branches covered.">            if (c == '-') out.append('_');</span>
+<span class="pc bpc" id="L284" title="1 of 2 branches missed.">            else if (c == '_') out.append(&quot;_u&quot;);</span>
+<span class="pc bpc" id="L285" title="2 of 4 branches missed.">            else if (Character.isLetterOrDigit(c) &amp;&amp; c &lt; 128) out.append(c);</span>
+<span class="nc" id="L286">            else out.append(&quot;_x&quot;).append(Integer.toHexString(c));</span>
+        }
+<span class="pc bpc" id="L288" title="1 of 2 branches missed.">        return out.length() &lt;= 40 ? out.toString()</span>
+<span class="nc" id="L289">                : &quot;rf_ref_&quot; + Integer.toUnsignedString(id.hashCode(), 36);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

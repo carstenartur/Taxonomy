@@ -1,0 +1,421 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueRelationPreparationStore.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.relations</a> &gt; <span class="el_source">CatalogueRelationPreparationStore.java</span></div><h1>CatalogueRelationPreparationStore.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.relations;
+
+import com.taxonomy.catalog.relations.CatalogueRelationCandidates.Pair;
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
+import com.taxonomy.dto.PreparedRelationGraph;
+import com.taxonomy.dto.PreparedRelationGraph.Evidence;
+import com.taxonomy.dto.PreparedRelationGraph.Hypothesis;
+import jakarta.persistence.*;
+import org.springframework.orm.jpa.SharedEntityManagerCreator;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.*;
+import java.util.function.ToIntFunction;
+
+/** A claim admits one provider request. The database lock is released before the caller can issue it. */
+@Service
+public class CatalogueRelationPreparationStore {
+    private static final int FORMAT_VERSION = 1;
+    private static final int MAX_BATCH = 32;
+    private static final int ASSESSMENT_QUERY_BATCH = 128;
+<span class="fc" id="L27">    private static final long LEASE_MS = Duration.ofMinutes(15).toMillis();</span>
+
+    private final EntityManager em;
+    private final ObjectMapper json;
+    private final TransactionTemplate tx;
+    private final CatalogueRelationCandidates candidates;
+
+    public CatalogueRelationPreparationStore(EntityManagerFactory factory, PlatformTransactionManager transactions,
+<span class="fc" id="L35">            ObjectMapper json, CatalogueRelationCandidates candidates) {</span>
+<span class="fc" id="L36">        this.em = SharedEntityManagerCreator.createSharedEntityManager(factory);</span>
+<span class="fc" id="L37">        this.tx = new TransactionTemplate(transactions);</span>
+<span class="fc" id="L38">        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);</span>
+<span class="fc" id="L39">        this.json = json;</span>
+<span class="fc" id="L40">        this.candidates = candidates;</span>
+<span class="fc" id="L41">    }</span>
+
+    public record Preparation(String id, String catalogueRevision, String definitionFingerprint, String providerId,
+            String modelFingerprint, String policyFingerprint, Set&lt;String&gt; sourceRoots, int perSource, String status,
+            int totalPairs, int completedPairs, int reusedPairs, int logicalRequests, String lastError,
+            Map&lt;String,Integer&gt; outcomeCounts, Integer skippedPublishedPairs, Integer skippedInsufficientPairs) {
+<span class="fc" id="L47">        public Preparation {</span>
+<span class="fc" id="L48">            sourceRoots = Set.copyOf(sourceRoots);</span>
+<span class="fc" id="L49">            outcomeCounts = Map.copyOf(outcomeCounts);</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">            skippedPublishedPairs = skippedPublishedPairs == null ? 0 : skippedPublishedPairs;</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">            skippedInsufficientPairs = skippedInsufficientPairs == null ? 0 : skippedInsufficientPairs;</span>
+<span class="fc" id="L52">        }</span>
+
+        Preparation update(String status, int completed, int reused, int requests, String error, Map&lt;String,Integer&gt; counts) {
+<span class="fc" id="L55">            return new Preparation(id, catalogueRevision, definitionFingerprint, providerId, modelFingerprint, policyFingerprint,</span>
+                    sourceRoots, perSource, status, totalPairs, completed, reused, requests, error, counts, skippedPublishedPairs, skippedInsufficientPairs);
+        }
+    }
+
+    public static final class ClaimLostException extends IllegalStateException {
+<span class="fc" id="L61">        private ClaimLostException() { super(&quot;Preparation claim is no longer current&quot;); }</span>
+    }
+
+    public record ClaimedBatch(String token, List&lt;Pair&gt; pairs) {
+<span class="fc" id="L65">        public ClaimedBatch { pairs = List.copyOf(pairs); }</span>
+    }
+
+    public record Decision(String sourceCode, String targetCode, String outcome, String relationType,
+            List&lt;Evidence&gt; evidence, List&lt;String&gt; conditions, String rationale) {
+<span class="fc" id="L70">        public Decision {</span>
+<span class="fc" id="L71">            evidence = List.copyOf(evidence);</span>
+<span class="fc" id="L72">            conditions = List.copyOf(conditions);</span>
+<span class="fc" id="L73">        }</span>
+    }
+
+    /** Deterministic identity deduplicates parallel create/resume. Candidate search occurs outside a transaction. */
+    public Preparation create(List&lt;RootCatalogueSnapshot&gt; snapshots, Set&lt;String&gt; sourceRoots, int perSource,
+            String providerId, String modelFingerprint, String policyFingerprint) {
+<span class="fc" id="L79">        return create(snapshots, sourceRoots, perSource, providerId, modelFingerprint, policyFingerprint, false);</span>
+    }
+
+    public Preparation create(List&lt;RootCatalogueSnapshot&gt; snapshots, Set&lt;String&gt; sourceRoots, int perSource,
+            String providerId, String modelFingerprint, String policyFingerprint, boolean skipPublished) {
+<span class="fc" id="L84">        return create(snapshots, sourceRoots, perSource, providerId, modelFingerprint, policyFingerprint, skipPublished, false);</span>
+    }
+
+    public Preparation create(List&lt;RootCatalogueSnapshot&gt; snapshots, Set&lt;String&gt; sourceRoots, int perSource,
+            String providerId, String modelFingerprint, String policyFingerprint, boolean skipPublished, boolean skipInsufficient) {
+<span class="fc" id="L89">        var catalogue = RelationCatalogue.of(snapshots);</span>
+<span class="pc bpc" id="L90" title="1 of 2 branches missed.">        if (snapshots.size() != catalogue.definition().rootCodes().size()) throw new IllegalArgumentException(&quot;Preparation requires all retained roots&quot;);</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        for (String value : List.of(providerId, modelFingerprint, policyFingerprint))</span>
+<span class="pc bpc" id="L92" title="2 of 4 branches missed.">            if (value.isBlank() || value.length() &gt; 512) throw new IllegalArgumentException(&quot;Invalid provider configuration identity&quot;);</span>
+<span class="fc" id="L93">        var roots = new TreeSet&lt;&gt;(sourceRoots);</span>
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">        if (roots.isEmpty()) roots.addAll(catalogue.definition().rootCodes());</span>
+<span class="fc" id="L95">        var retrieval = candidates.retrievalIdentity();</span>
+<span class="fc" id="L96">        String config = RelationCatalogue.hash(FORMAT_VERSION, providerId, modelFingerprint, policyFingerprint);</span>
+<span class="fc bfc" id="L97" title="All 4 branches covered.">        var published = skipPublished || skipInsufficient ? BundledCatalogueRelations.read(snapshots) : Optional.&lt;PreparedRelationGraph&gt;empty();</span>
+<span class="fc" id="L98">        String planKey = RelationCatalogue.hash(config, catalogue.sourceFingerprint(), catalogue.definitionFingerprint(),</span>
+<span class="fc" id="L99">                CatalogueRelationCandidates.VERSION, retrieval, roots, perSource);</span>
+<span class="fc" id="L100">        var nodes = RelationCatalogue.nodes(snapshots);</span>
+<span class="pc bpc" id="L101" title="1 of 4 branches missed.">        var review = skipInsufficient &amp;&amp; published.isPresent() ? BundledCatalogueReview.read(nodes) : Optional.&lt;BundledCatalogueReview&gt;empty();</span>
+<span class="pc bpc" id="L102" title="1 of 4 branches missed.">        String key = skipPublished &amp;&amp; published.isPresent() ? RelationCatalogue.hash(planKey, published.get().preparationId()) : planKey;</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        String id = uuid(review.isPresent() ? RelationCatalogue.hash(key, review.get().digest(), published.orElseThrow().preparationId()) : key);</span>
+<span class="fc" id="L104">        var found = existing(id);</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (found.isPresent()) return found.get();</span>
+<span class="fc" id="L106">        var plan = candidates.select(snapshots, roots, perSource, retrieval);</span>
+<span class="fc" id="L107">        var alreadyPublished = new HashSet&lt;DirectedPair&gt;();</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">        if (skipPublished) published.ifPresent(graph -&gt; graph.hypotheses().forEach(h -&gt; alreadyPublished.add(new DirectedPair(h.sourceCode(), h.targetCode()))));</span>
+<span class="fc" id="L109">        var insufficient = review.map(BundledCatalogueReview::insufficient).orElse(Set.of());</span>
+<span class="fc" id="L110">        int skippedInsufficient = 0;</span>
+<span class="fc" id="L111">        var rows = new ArrayList&lt;CataloguePairRecord&gt;(plan.size());</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        for (var pair : plan) {</span>
+<span class="fc" id="L113">            var direction = new DirectedPair(pair.sourceCode(), pair.targetCode());</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">            if (alreadyPublished.contains(direction)) continue;</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">            if (insufficient.contains(direction)) {</span>
+<span class="fc" id="L116">                skippedInsufficient++;</span>
+<span class="fc" id="L117">                continue;</span>
+            }
+<span class="fc" id="L119">            var row = new CataloguePairRecord();</span>
+<span class="fc" id="L120">            row.id = uuid(id + &quot;:&quot; + rows.size());</span>
+<span class="fc" id="L121">            row.preparationId = id;</span>
+<span class="fc" id="L122">            row.position = rows.size();</span>
+<span class="fc" id="L123">            row.sourceCode = pair.sourceCode();</span>
+<span class="fc" id="L124">            row.targetCode = pair.targetCode();</span>
+<span class="fc" id="L125">            row.sourceUuid = nodes.get(row.sourceCode).uuid();</span>
+<span class="fc" id="L126">            row.targetUuid = nodes.get(row.targetCode).uuid();</span>
+<span class="fc" id="L127">            row.reuseKey = RelationCatalogue.hash(config, pair.fingerprint());</span>
+<span class="fc" id="L128">            row.pair = json.writeValueAsBytes(pair);</span>
+<span class="fc" id="L129">            rows.add(row);</span>
+<span class="fc" id="L130">        }</span>
+<span class="fc" id="L131">        var prep = new Preparation(id, catalogue.revision(), catalogue.definitionFingerprint(), providerId, modelFingerprint,</span>
+<span class="fc" id="L132">                policyFingerprint, roots, perSource, &quot;READY&quot;, rows.size(), 0, 0, 0, null, Map.of(), plan.size() - rows.size() - skippedInsufficient, skippedInsufficient);</span>
+        try {
+<span class="fc" id="L134">            return tx.execute(status -&gt; {</span>
+<span class="fc" id="L135">                var record = new CataloguePreparationRecord();</span>
+<span class="fc" id="L136">                record.id = id;</span>
+<span class="fc" id="L137">                record.createdMs = System.currentTimeMillis();</span>
+<span class="fc" id="L138">                record.sourceKey = catalogue.sourceFingerprint();</span>
+<span class="fc" id="L139">                record.configKey = RelationCatalogue.hash(catalogue.definitionFingerprint(), config);</span>
+<span class="fc" id="L140">                record.progress = json.writeValueAsBytes(prep);</span>
+<span class="fc" id="L141">                em.persist(record);</span>
+<span class="fc" id="L142">                em.flush(); // Resolve competing creates before inserting any pair rows.</span>
+<span class="fc" id="L143">                var counts = new HashMap&lt;String,Integer&gt;();</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">                for (int start = 0; start &lt; rows.size(); start += 256) {</span>
+<span class="fc" id="L145">                    var group = rows.subList(start, Math.min(rows.size(), start + 256));</span>
+<span class="fc" id="L146">                    var reuse = reusable(group);</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">                    for (var row : group) {</span>
+<span class="fc" id="L148">                        var old = reuse.get(row.reuseKey);</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">                        if (old != null) {</span>
+<span class="fc" id="L150">                            row.outcome = old.outcome;</span>
+<span class="fc" id="L151">                            row.decision = old.decision;</span>
+<span class="fc" id="L152">                            row.hypothesisId = old.hypothesisId;</span>
+<span class="fc" id="L153">                            counts.merge(row.outcome, 1, Integer::sum);</span>
+                        }
+<span class="fc" id="L155">                        em.persist(row);</span>
+<span class="fc" id="L156">                    }</span>
+                }
+<span class="fc" id="L158">                int reused = counts.values().stream().mapToInt(Integer::intValue).sum();</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">                return save(record, prep.update(reused == rows.size() ? &quot;COMPLETE&quot; : &quot;READY&quot;, reused, reused, 0, null, counts));</span>
+            });
+<span class="nc" id="L161">        } catch (RuntimeException race) {</span>
+            // A concurrent transaction may have created this exact immutable generation.
+<span class="nc" id="L163">            return existing(id).orElseThrow(() -&gt; race);</span>
+        }
+    }
+
+    private Map&lt;String,CataloguePairRecord&gt; reusable(List&lt;CataloguePairRecord&gt; group) {
+<span class="fc" id="L168">        var existing = em.createQuery(&quot;&quot;&quot;</span>
+                from CataloguePairRecord p where p.reuseKey in :keys and p.outcome is not null
+                order by p.preparationId, p.position
+<span class="fc" id="L171">                &quot;&quot;&quot;, CataloguePairRecord.class).setParameter(&quot;keys&quot;, group.stream().map(row -&gt; row.reuseKey).toList()).getResultList();</span>
+<span class="fc" id="L172">        var result = new HashMap&lt;String,CataloguePairRecord&gt;();</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">        for (var row : existing) result.putIfAbsent(row.reuseKey, row);</span>
+<span class="fc" id="L174">        return result;</span>
+    }
+
+<span class="pc" id="L177">    public Preparation read(String id) { return existing(id).orElseThrow(() -&gt; new NoSuchElementException(&quot;Unknown catalogue preparation&quot;)); }</span>
+
+    private Optional&lt;Preparation&gt; existing(String id) {
+<span class="fc" id="L180">        return tx.execute(status -&gt; Optional.ofNullable(em.find(CataloguePreparationRecord.class, id)).map(this::progress));</span>
+    }
+
+    public Optional&lt;Preparation&gt; latest() {
+<span class="fc" id="L184">        return tx.execute(status -&gt; em.createQuery(&quot;from CataloguePreparationRecord order by createdMs desc,id desc&quot;,</span>
+<span class="fc" id="L185">                CataloguePreparationRecord.class).setMaxResults(1).getResultList().stream().findFirst().map(this::progress));</span>
+    }
+
+    public Optional&lt;ClaimedBatch&gt; claim(String id, List&lt;RootCatalogueSnapshot&gt; snapshots, int batchSize) {
+<span class="fc" id="L189">        return claim(id, snapshots, batchSize, List::size);</span>
+    }
+
+    public Optional&lt;ClaimedBatch&gt; claim(String id, List&lt;RootCatalogueSnapshot&gt; snapshots, int batchSize,
+            ToIntFunction&lt;List&lt;Pair&gt;&gt; selectPrefixSize) {
+<span class="pc bpc" id="L194" title="2 of 4 branches missed.">        if (batchSize &lt; 1 || batchSize &gt; MAX_BATCH) throw new IllegalArgumentException(&quot;Invalid preparation batch size&quot;);</span>
+<span class="fc" id="L195">        var catalogue = RelationCatalogue.of(snapshots);</span>
+<span class="fc" id="L196">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L197">            var row = locked(id);</span>
+<span class="fc" id="L198">            var p = progress(row);</span>
+<span class="fc" id="L199">            requireSource(row, p, catalogue);</span>
+<span class="fc bfc" id="L200" title="All 6 branches covered.">            if (p.completedPairs() == p.totalPairs() || row.leaseToken != null &amp;&amp; row.leaseUntil &gt; System.currentTimeMillis())</span>
+<span class="fc" id="L201">                return Optional.empty();</span>
+<span class="fc" id="L202">            var pending = pending(id, batchSize).stream().map(this::pair).toList();</span>
+<span class="fc" id="L203">            int count = selectPrefixSize.applyAsInt(pending);</span>
+<span class="pc bpc" id="L204" title="1 of 2 branches missed.">            if (count == 0) throw new IllegalArgumentException(&quot;One catalogue pair exceeds the provider prompt budget&quot;);</span>
+<span class="pc bpc" id="L205" title="2 of 4 branches missed.">            if (count &lt; 0 || count &gt; pending.size()) throw new IllegalArgumentException(&quot;Invalid selected preparation batch size&quot;);</span>
+<span class="fc" id="L206">            row.leaseToken = UUID.randomUUID().toString();</span>
+<span class="fc" id="L207">            row.leaseUntil = System.currentTimeMillis() + LEASE_MS;</span>
+<span class="fc" id="L208">            row.claimSize = count;</span>
+<span class="fc" id="L209">            save(row, p.update(&quot;RUNNING&quot;, p.completedPairs(), p.reusedPairs(), p.logicalRequests()+1, null, p.outcomeCounts()));</span>
+<span class="fc" id="L210">            return Optional.of(new ClaimedBatch(row.leaseToken, pending.subList(0, count)));</span>
+        });
+    }
+
+    public Preparation checkpoint(String id, String token, List&lt;RootCatalogueSnapshot&gt; snapshots, List&lt;Decision&gt; decisions) {
+<span class="pc bpc" id="L215" title="3 of 6 branches missed.">        if (token == null || decisions.isEmpty() || decisions.size() &gt; MAX_BATCH) throw new IllegalArgumentException(&quot;Invalid checkpoint&quot;);</span>
+<span class="fc" id="L216">        var catalogue = RelationCatalogue.of(snapshots);</span>
+<span class="fc" id="L217">        var nodes = RelationCatalogue.nodes(snapshots);</span>
+<span class="fc" id="L218">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L219">            var row = locked(id);</span>
+<span class="fc" id="L220">            var p = progress(row);</span>
+<span class="fc" id="L221">            requireSource(row, p, catalogue);</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            var batch = token.equals(row.leaseToken) ? pending(id, row.claimSize) : completedByToken(id, token);</span>
+<span class="fc bfc" id="L223" title="All 2 branches covered.">            if (batch.isEmpty()) throw new ClaimLostException();</span>
+<span class="fc" id="L224">            var byEndpoints = new HashMap&lt;List&lt;String&gt;,Decision&gt;();</span>
+<span class="fc bfc" id="L225" title="All 2 branches covered.">            for (var decision : decisions) byEndpoints.put(List.of(decision.sourceCode(), decision.targetCode()), decision);</span>
+<span class="pc bpc" id="L226" title="2 of 4 branches missed.">            if (batch.size() != decisions.size() || byEndpoints.size() != decisions.size())</span>
+<span class="nc" id="L227">                throw new IllegalArgumentException(&quot;One decision is required for each claimed pair&quot;);</span>
+<span class="fc" id="L228">            var counts = new HashMap&lt;&gt;(p.outcomeCounts());</span>
+<span class="fc bfc" id="L229" title="All 2 branches covered.">            boolean replay = !token.equals(row.leaseToken);</span>
+<span class="fc bfc" id="L230" title="All 2 branches covered.">            for (var result : batch) {</span>
+<span class="fc" id="L231">                var decision = byEndpoints.get(List.of(result.sourceCode, result.targetCode));</span>
+<span class="pc bpc" id="L232" title="1 of 2 branches missed.">                if (decision == null) throw new IllegalArgumentException(&quot;Missing decision for a claimed pair&quot;);</span>
+<span class="fc bfc" id="L233" title="All 2 branches covered.">                if (replay) {</span>
+<span class="pc bpc" id="L234" title="1 of 2 branches missed.">                    if (!decision.equals(decision(result))) throw new IllegalStateException(&quot;Checkpoint already published with different decisions&quot;);</span>
+                } else {
+<span class="fc" id="L236">                    CatalogueRelationValidator.validate(pair(result), nodes, decision);</span>
+<span class="fc" id="L237">                    result.decision = json.writeValueAsBytes(decision);</span>
+<span class="fc" id="L238">                    result.outcome = decision.outcome();</span>
+<span class="fc" id="L239">                    result.completedToken = token;</span>
+<span class="fc bfc" id="L240" title="All 2 branches covered.">                    if (&quot;SUPPORTED&quot;.equals(result.outcome)) result.hypothesisId = RelationCatalogue.hash(result.reuseKey, decision.relationType());</span>
+<span class="fc" id="L241">                    counts.merge(result.outcome, 1, Integer::sum);</span>
+                }
+<span class="fc" id="L243">            }</span>
+<span class="fc bfc" id="L244" title="All 2 branches covered.">            if (replay) return p;</span>
+<span class="fc" id="L245">            clearLease(row);</span>
+<span class="fc" id="L246">            int done = p.completedPairs() + batch.size();</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">            return save(row, p.update(done == p.totalPairs() ? &quot;COMPLETE&quot; : &quot;READY&quot;, done, p.reusedPairs(), p.logicalRequests(), null, counts));</span>
+        });
+    }
+
+    public Preparation fail(String id, String token, String error) {
+<span class="fc" id="L252">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L253">            var row = locked(id);</span>
+<span class="pc bpc" id="L254" title="2 of 4 branches missed.">            if (token == null || !token.equals(row.leaseToken)) throw new ClaimLostException();</span>
+<span class="fc" id="L255">            var p = progress(row);</span>
+<span class="fc" id="L256">            clearLease(row);</span>
+<span class="pc bpc" id="L257" title="1 of 2 branches missed.">            var message = error == null ? &quot;Preparation request failed&quot; : error.substring(0, Math.min(error.length(), 1024));</span>
+<span class="fc" id="L258">            return save(row, p.update(&quot;FAILED&quot;, p.completedPairs(), p.reusedPairs(), p.logicalRequests(), message, p.outcomeCounts()));</span>
+        });
+    }
+
+    private static void clearLease(CataloguePreparationRecord row) {
+<span class="fc" id="L263">        row.leaseToken = null;</span>
+<span class="fc" id="L264">        row.leaseUntil = 0;</span>
+<span class="fc" id="L265">        row.claimSize = 0;</span>
+<span class="fc" id="L266">    }</span>
+
+    private List&lt;CataloguePairRecord&gt; pending(String id, int max) {
+<span class="fc" id="L269">        return em.createQuery(&quot;from CataloguePairRecord where preparationId=:id and outcome is null order by position&quot;,</span>
+<span class="fc" id="L270">                CataloguePairRecord.class).setParameter(&quot;id&quot;, id).setMaxResults(max).getResultList();</span>
+    }
+
+    private List&lt;CataloguePairRecord&gt; completedByToken(String id, String token) {
+<span class="fc" id="L274">        return em.createQuery(&quot;from CataloguePairRecord where preparationId=:id and completedToken=:token order by position&quot;,</span>
+<span class="fc" id="L275">                CataloguePairRecord.class).setParameter(&quot;id&quot;, id).setParameter(&quot;token&quot;, token).getResultList();</span>
+    }
+
+    public List&lt;Decision&gt; outcomes(String id, String outcome, int offset, int limit) {
+<span class="pc bpc" id="L279" title="3 of 6 branches missed.">        if (offset &lt; 0 || limit &lt; 1 || limit &gt; 256) throw new IllegalArgumentException(&quot;Invalid outcome page&quot;);</span>
+<span class="fc" id="L280">        return tx.execute(status -&gt; em.createQuery(&quot;&quot;&quot;</span>
+                from CataloguePairRecord where preparationId=:id and outcome=:outcome order by position
+<span class="fc" id="L282">                &quot;&quot;&quot;, CataloguePairRecord.class).setParameter(&quot;id&quot;, id).setParameter(&quot;outcome&quot;, outcome)</span>
+<span class="fc" id="L283">                .setFirstResult(offset).setMaxResults(limit).getResultList().stream().map(this::decision).toList());</span>
+    }
+
+<span class="fc" id="L286">    public Optional&lt;PreparedRelationGraph&gt; readCurrent(List&lt;RootCatalogueSnapshot&gt; snapshots) { return graph(null, snapshots, null, null); }</span>
+
+    public Optional&lt;PreparedRelationGraph&gt; readCurrent(List&lt;RootCatalogueSnapshot&gt; snapshots, Set&lt;String&gt; incidentCodes) {
+<span class="pc bpc" id="L289" title="1 of 2 branches missed.">        if (incidentCodes.size() &gt; 512) throw new IllegalArgumentException(&quot;Too many direct catalogue candidates&quot;);</span>
+<span class="fc" id="L290">        return graph(null, snapshots, Set.copyOf(incidentCodes), null);</span>
+    }
+
+    public Optional&lt;PreparedRelationGraph&gt; readGraph(String id, List&lt;RootCatalogueSnapshot&gt; snapshots) {
+<span class="fc" id="L294">        return graph(Objects.requireNonNull(id), snapshots, null, null);</span>
+    }
+
+    public Optional&lt;Hypothesis&gt; find(String id, List&lt;RootCatalogueSnapshot&gt; snapshots, String hypothesisId) {
+<span class="fc" id="L298">        Objects.requireNonNull(id);</span>
+        // A stale preview must not submit a packaged suggestion after a local assessment for that pair.
+<span class="fc bfc" id="L300" title="All 2 branches covered.">        return graph(BundledCatalogueRelations.owns(id) ? null : id, snapshots, null, Objects.requireNonNull(hypothesisId))</span>
+<span class="fc" id="L301">                .flatMap(graph -&gt; graph.hypotheses().stream().filter(h -&gt; id.equals(h.preparationId())).findFirst());</span>
+    }
+
+    private Optional&lt;PreparedRelationGraph&gt; graph(String id, List&lt;RootCatalogueSnapshot&gt; snapshots, Set&lt;String&gt; incident, String hypothesisId) {
+<span class="fc" id="L305">        var catalogue = RelationCatalogue.of(snapshots);</span>
+<span class="fc bfc" id="L306" title="All 4 branches covered.">        if (id != null &amp;&amp; BundledCatalogueRelations.owns(id)) return BundledCatalogueRelations.read(snapshots, incident, hypothesisId);</span>
+<span class="fc bfc" id="L307" title="All 2 branches covered.">        Optional&lt;PreparedRelationGraph&gt; bundled = id == null ? BundledCatalogueRelations.read(snapshots, incident, hypothesisId) : Optional.empty();</span>
+<span class="fc bfc" id="L308" title="All 6 branches covered.">        if (id == null &amp;&amp; hypothesisId != null &amp;&amp; bundled.isEmpty()) return Optional.empty();</span>
+<span class="fc" id="L309">        return tx.execute(status -&gt; {</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">            var row = id == null ? em.createQuery(&quot;&quot;&quot;</span>
+                    from CataloguePreparationRecord where sourceKey=:source order by createdMs desc,id desc
+<span class="fc" id="L312">                    &quot;&quot;&quot;, CataloguePreparationRecord.class).setParameter(&quot;source&quot;, catalogue.sourceFingerprint())</span>
+<span class="fc" id="L313">                    .setMaxResults(1).getResultList().stream().findFirst().orElse(null) : em.find(CataloguePreparationRecord.class, id);</span>
+<span class="fc bfc" id="L314" title="All 2 branches covered.">            if (row == null) return bundled;</span>
+<span class="fc" id="L315">            var p = progress(row);</span>
+<span class="fc bfc" id="L316" title="All 2 branches covered.">            if (!matches(row, p, catalogue)) return bundled;</span>
+<span class="fc" id="L317">            boolean complete = &quot;COMPLETE&quot;.equals(p.status());</span>
+<span class="fc bfc" id="L318" title="All 4 branches covered.">            if (id == null &amp;&amp; complete) {</span>
+                // A completed narrow plan can share its graph with an earlier, unfinished broader plan.
+<span class="fc" id="L320">                complete = em.createQuery(&quot;&quot;&quot;</span>
+                        select r.id from CataloguePairRecord r join CataloguePreparationRecord g on g.id=r.preparationId
+                        where g.sourceKey=:source and g.configKey=:config and r.outcome is null
+<span class="fc" id="L323">                        &quot;&quot;&quot;, String.class).setParameter(&quot;source&quot;, row.sourceKey).setParameter(&quot;config&quot;, row.configKey)</span>
+<span class="fc" id="L324">                        .setMaxResults(1).getResultList().isEmpty();</span>
+            }
+<span class="fc" id="L326">            var seeds = bundled.map(PreparedRelationGraph::hypotheses).orElse(List.of());</span>
+<span class="fc" id="L327">            var hypotheses = hypotheses(row, p, id, incident, hypothesisId, seeds);</span>
+<span class="fc" id="L328">            return Optional.of(new PreparedRelationGraph(p.id(), p.catalogueRevision(), p.definitionFingerprint(),</span>
+<span class="fc" id="L329">                    p.modelFingerprint(), p.policyFingerprint(), complete, hypotheses));</span>
+        });
+    }
+
+<span class="fc" id="L333">    record DirectedPair(String source, String target) {}</span>
+
+    private List&lt;Hypothesis&gt; hypotheses(CataloguePreparationRecord row, Preparation p, String id, Set&lt;String&gt; incident,
+            String hypothesisId, List&lt;Hypothesis&gt; seeds) {
+<span class="pc bpc" id="L337" title="1 of 4 branches missed.">        if (incident != null &amp;&amp; incident.isEmpty()) return List.of();</span>
+<span class="fc bfc" id="L338" title="All 2 branches covered.">        String selection = id == null ? &quot;g.sourceKey=:source and g.configKey=:config&quot; : &quot;g.id=:id&quot;;</span>
+<span class="fc bfc" id="L339" title="All 2 branches covered.">        String scope = incident != null ? &quot; and (r.sourceCode in :codes or r.targetCode in :codes)&quot;</span>
+<span class="fc bfc" id="L340" title="All 2 branches covered.">                : hypothesisId != null ? &quot; and r.hypothesisId=:hypothesis&quot; : &quot;&quot;;</span>
+<span class="fc" id="L341">        var query = em.createQuery(&quot;&quot;&quot;</span>
+                select r from CataloguePairRecord r join CataloguePreparationRecord g on g.id=r.preparationId
+                where r.outcome='SUPPORTED'
+                &quot;&quot;&quot; + &quot; and &quot; + selection + scope
+                + &quot; order by g.createdMs desc, g.id desc, r.position&quot;, CataloguePairRecord.class);
+<span class="fc bfc" id="L346" title="All 2 branches covered.">        if (id == null) query.setParameter(&quot;source&quot;, row.sourceKey).setParameter(&quot;config&quot;, row.configKey);</span>
+<span class="fc" id="L347">        else query.setParameter(&quot;id&quot;, id);</span>
+<span class="fc bfc" id="L348" title="All 2 branches covered.">        if (incident != null) query.setParameter(&quot;codes&quot;, incident);</span>
+<span class="fc bfc" id="L349" title="All 2 branches covered.">        if (hypothesisId != null) query.setParameter(&quot;hypothesis&quot;, hypothesisId);</span>
+<span class="fc" id="L350">        var unique = new LinkedHashMap&lt;String, Hypothesis&gt;();</span>
+<span class="fc bfc" id="L351" title="All 2 branches covered.">        for (var pair : query.getResultList()) {</span>
+<span class="pc bpc" id="L352" title="1 of 2 branches missed.">            if (unique.containsKey(pair.hypothesisId)) continue;</span>
+<span class="fc" id="L353">            var decision = decision(pair);</span>
+<span class="fc" id="L354">            unique.put(pair.hypothesisId, new Hypothesis(pair.hypothesisId, pair.sourceCode, pair.sourceUuid, pair.targetCode,</span>
+<span class="fc" id="L355">                    pair.targetUuid, decision.relationType(), decision.evidence(), decision.conditions(), decision.rationale(),</span>
+<span class="fc" id="L356">                    pair.preparationId, p.catalogueRevision(), p.modelFingerprint(), p.policyFingerprint()));</span>
+<span class="fc" id="L357">        }</span>
+<span class="fc" id="L358">        var assessed = assessedSeeds(row, seeds);</span>
+<span class="fc bfc" id="L359" title="All 2 branches covered.">        for (var seed : seeds) {</span>
+<span class="fc bfc" id="L360" title="All 2 branches covered.">            if (!assessed.contains(new DirectedPair(seed.sourceCode(), seed.targetCode()))) unique.putIfAbsent(seed.id(), seed);</span>
+<span class="fc" id="L361">        }</span>
+<span class="fc" id="L362">        return List.copyOf(unique.values());</span>
+    }
+
+    // Look up exact source/target tuples using existing indexes. Return only endpoint columns, even when
+    // thousands of decisions carry evidence payloads. Batches also stay below database bind limits.
+    private Set&lt;DirectedPair&gt; assessedSeeds(CataloguePreparationRecord row, List&lt;Hypothesis&gt; seeds) {
+<span class="fc" id="L368">        var assessed = new HashSet&lt;DirectedPair&gt;();</span>
+<span class="fc bfc" id="L369" title="All 2 branches covered.">        for (int start = 0; start &lt; seeds.size(); start += ASSESSMENT_QUERY_BATCH) {</span>
+<span class="fc" id="L370">            var group = seeds.subList(start, Math.min(start + ASSESSMENT_QUERY_BATCH, seeds.size()));</span>
+<span class="fc" id="L371">            var targets = new LinkedHashMap&lt;String, List&lt;String&gt;&gt;();</span>
+<span class="fc bfc" id="L372" title="All 2 branches covered.">            for (var edge : group) targets.computeIfAbsent(edge.sourceCode(), unused -&gt; new ArrayList&lt;&gt;()).add(edge.targetCode());</span>
+<span class="fc" id="L373">            var terms = new StringJoiner(&quot; or &quot;);</span>
+<span class="fc bfc" id="L374" title="All 2 branches covered.">            for (int i = 0; i &lt; targets.size(); i++) terms.add(&quot;(r.sourceCode=:s&quot; + i + &quot; and r.targetCode in :t&quot; + i + &quot;)&quot;);</span>
+<span class="fc" id="L375">            var query = em.createQuery(&quot;&quot;&quot;</span>
+                    select distinct r.sourceCode, r.targetCode from CataloguePairRecord r
+                    join CataloguePreparationRecord g on g.id=r.preparationId
+                    where g.sourceKey=:source and g.configKey=:config and r.outcome is not null and (
+                    &quot;&quot;&quot; + terms + &quot;)&quot;, Object[].class)
+<span class="fc" id="L380">                    .setParameter(&quot;source&quot;, row.sourceKey).setParameter(&quot;config&quot;, row.configKey);</span>
+<span class="fc" id="L381">            int i = 0;</span>
+<span class="fc bfc" id="L382" title="All 2 branches covered.">            for (var entry : targets.entrySet()) {</span>
+<span class="fc" id="L383">                query.setParameter(&quot;s&quot; + i, entry.getKey()).setParameter(&quot;t&quot; + i, entry.getValue());</span>
+<span class="fc" id="L384">                i++;</span>
+<span class="fc" id="L385">            }</span>
+<span class="fc bfc" id="L386" title="All 2 branches covered.">            for (var result : query.getResultList()) assessed.add(new DirectedPair((String) result[0], (String) result[1]));</span>
+        }
+<span class="fc" id="L388">        return assessed;</span>
+    }
+
+    private CataloguePreparationRecord locked(String id) {
+        // As in CatalogueSourceJournal, obtain physical row ownership before reading.
+        // HSQL MVCC can return pre-wait contents from SELECT FOR UPDATE.
+<span class="fc" id="L394">        int changed = em.createQuery(&quot;update CataloguePreparationRecord p set p.rowVersion=p.rowVersion+1 where p.id=:id&quot;)</span>
+<span class="fc" id="L395">                .setParameter(&quot;id&quot;, id).executeUpdate();</span>
+<span class="pc bpc" id="L396" title="1 of 2 branches missed.">        if (changed == 0) throw new NoSuchElementException(&quot;Unknown catalogue preparation&quot;);</span>
+<span class="fc" id="L397">        var row = em.find(CataloguePreparationRecord.class, id);</span>
+<span class="fc" id="L398">        em.refresh(row);</span>
+<span class="fc" id="L399">        return row;</span>
+    }
+
+    private static boolean matches(CataloguePreparationRecord row, Preparation p, RelationCatalogue catalogue) {
+<span class="fc bfc" id="L403" title="All 4 branches covered.">        return catalogue.sourceFingerprint().equals(row.sourceKey) &amp;&amp; catalogue.definitionFingerprint().equals(p.definitionFingerprint())</span>
+<span class="pc bpc" id="L404" title="1 of 2 branches missed.">                &amp;&amp; catalogue.revision().equals(p.catalogueRevision());</span>
+    }
+
+    private static void requireSource(CataloguePreparationRecord row, Preparation p, RelationCatalogue catalogue) {
+<span class="pc bpc" id="L408" title="1 of 2 branches missed.">        if (!matches(row, p, catalogue)) throw new IllegalStateException(&quot;Catalogue preparation source or definition has changed&quot;);</span>
+<span class="fc" id="L409">    }</span>
+
+    private Preparation save(CataloguePreparationRecord row, Preparation progress) {
+<span class="fc" id="L412">        row.progress = json.writeValueAsBytes(progress);</span>
+<span class="fc" id="L413">        return progress;</span>
+    }
+
+<span class="fc" id="L416">    private Preparation progress(CataloguePreparationRecord row) { return json.readValue(row.progress, Preparation.class); }</span>
+<span class="fc" id="L417">    private Pair pair(CataloguePairRecord row) { return json.readValue(row.pair, Pair.class); }</span>
+<span class="fc" id="L418">    private Decision decision(CataloguePairRecord row) { return json.readValue(row.decision, Decision.class); }</span>
+<span class="fc" id="L419">    private static String uuid(String key) { return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString(); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

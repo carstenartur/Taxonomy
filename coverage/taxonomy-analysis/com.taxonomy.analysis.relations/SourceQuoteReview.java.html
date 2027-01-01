@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SourceQuoteReview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">SourceQuoteReview.java</span></div><h1>SourceQuoteReview.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.analysis.service.AnalysisLanguageContext;
+import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.dto.ArchitectureFragmentMatch;
+import com.taxonomy.dto.CandidateRetrievalPlan;
+import com.taxonomy.dto.QuestionOwner;
+import com.taxonomy.dto.RelationSearchModel.Contribution;
+import com.taxonomy.dto.RelationSearchModel.Node;
+import com.taxonomy.dto.RelationSearchModel.SourceAssessment;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+
+/** The wire limits the choice of evidence. A literal choice alone cannot justify a catalogue mapping. */
+final class SourceQuoteReview {
+<span class="fc" id="L21">    private static final JsonMapper JSON = JsonMapper.builder().build();</span>
+    private static final String FOCUSED_TASK = &quot;&quot;&quot;
+            Extract ONLY each source element's contribution. Return selections with nodeId, outcome, contributions, rationale and question.
+            EXPLICIT: 1–4 distinct contributions with text, requirementQuote and condition. Choose a verbatim inspectWording excerpt only if supported by INPUT.original.
+            Preserve roles, guards, alternatives and read/write distinctions. REJECT or UNRESOLVED: no contributions. Only UNRESOLVED needs a question.
+            Reassess validationErrors.
+            &quot;&quot;&quot;;
+    private static final String REVIEW_TASK = &quot;&quot;&quot;
+            Return a JSON object with a selections array. For each node give nodeId, outcome, rationale, question and contributions.
+            Use EXPLICIT when the original requires this function. Give 1–4 contributions with requirementQuote, text and condition.
+            Quote this node's inspectWording if offered, otherwise original verbatim. Give condition verbatim from that quote or &quot;&quot;.
+            REJECT unrelated functions. For missing facts use UNRESOLVED with a question. Both require empty contributions.
+            Reassess validationErrors.
+            &quot;&quot;&quot;;
+
+    private SourceQuoteReview() {}
+
+    static boolean enabled(CandidateRetrievalPlan plan, RelationSearchProtocol.Templates templates) {
+<span class="fc bfc" id="L39" title="All 4 branches covered.">        if (plan == null || !plan.usesSourceQuoteChoices()) return false;</span>
+<span class="fc" id="L40">        var current = RelationSearchProtocol.Templates.current(Map.of());</span>
+<span class="pc bpc" id="L41" title="1 of 4 branches missed.">        return templates.equals(RelationSearchProtocol.Templates.DEFAULT) || templates.equals(current)</span>
+<span class="pc bpc" id="L42" title="1 of 4 branches missed.">                || !plan.reviewsSourceQuotes() &amp;&amp; templates.equals(current.withoutIndexedSourceCorrection());</span>
+    }
+
+<span class="fc" id="L45">    record Packet(String prompt, boolean focused) {}</span>
+
+    /** Keep the v3 singleton contract. For v4 remove the example even if the expanded schema cannot fit. */
+    static Packet pack(String prompt, String task, String original, List&lt;Node&gt; nodes, boolean reviewed, int budget) {
+<span class="fc bfc" id="L49" title="All 4 branches covered.">        if (!reviewed &amp;&amp; nodes.size() != 1) return new Packet(prompt, false);</span>
+<span class="fc" id="L50">        int marker = prompt.lastIndexOf(&quot;INPUT\n&quot;);</span>
+<span class="fc" id="L51">        var input = JSON.readTree(prompt.substring(marker + 6)).asObject();</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        var prefix = prompt.substring(0, marker).replace(task, reviewed ? REVIEW_TASK : FOCUSED_TASK);</span>
+<span class="fc bfc" id="L53" title="All 4 branches covered.">        if (nodes.stream().anyMatch(node -&gt; !excerpts(input, original, node.id()).isEmpty())) {</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">            if (reviewed) {</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">                for (Node node : nodes) {</span>
+<span class="fc" id="L56">                    var detail = input.path(&quot;reviewFocus&quot;).path(node.id());</span>
+<span class="pc bpc" id="L57" title="1 of 2 branches missed.">                    if (!detail.has(&quot;inspectWording&quot;)) continue;</span>
+                    // Place the candidate function next to its excerpts after the unverified search context.
+<span class="fc" id="L59">                    var wording = detail.asObject().remove(&quot;inspectWording&quot;);</span>
+<span class="fc" id="L60">                    detail.asObject().put(&quot;functionToCheck&quot;, node.name());</span>
+<span class="fc" id="L61">                    detail.asObject().set(&quot;inspectWording&quot;, wording);</span>
+<span class="fc" id="L62">                }</span>
+            }
+<span class="fc" id="L64">            input.put(&quot;useInspectWording&quot;, true);</span>
+<span class="fc" id="L65">            String focused = prefix + &quot;INPUT\n&quot; + JSON.writeValueAsString(input);</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">            if (RelationSearchProtocol.requestCharacters(focused) &lt;= budget) return new Packet(focused, true);</span>
+        }
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        return new Packet(reviewed ? prefix + prompt.substring(marker) : prompt, false);</span>
+    }
+
+<span class="fc" id="L71">    record Choices(Map&lt;String, List&lt;String&gt;&gt; byNode, boolean reviewed) {</span>
+<span class="fc" id="L72">        static final Choices NONE = new Choices(Map.of(), false);</span>
+    }
+
+    /** Both the schema and every parser path use only the excerpts actually sent for this node. */
+    static Choices choices(JsonNode input, String original) {
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        if (!input.path(&quot;useInspectWording&quot;).asBoolean(false)) return Choices.NONE;</span>
+<span class="fc" id="L78">        var result = new LinkedHashMap&lt;String, List&lt;String&gt;&gt;();</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        for (var node : input.path(&quot;nodes&quot;)) {</span>
+<span class="fc" id="L80">            var id = node.path(&quot;id&quot;).asString();</span>
+<span class="fc" id="L81">            var wording = excerpts(input, original, id);</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">            if (!wording.isEmpty()) result.put(id, wording);</span>
+<span class="fc" id="L83">        }</span>
+<span class="fc" id="L84">        boolean reviewed = result.keySet().stream().anyMatch(id -&gt; input.path(&quot;reviewFocus&quot;).path(id).has(&quot;functionToCheck&quot;));</span>
+<span class="fc" id="L85">        return new Choices(Map.copyOf(result), reviewed);</span>
+    }
+
+    private static List&lt;String&gt; excerpts(JsonNode input, String original, String id) {
+<span class="fc" id="L89">        var wording = input.path(&quot;reviewFocus&quot;).path(id).path(&quot;inspectWording&quot;);</span>
+<span class="pc bpc" id="L90" title="1 of 4 branches missed.">        if (!wording.isArray() || wording.size() &gt; 2) return List.of();</span>
+<span class="fc" id="L91">        var excerpts = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        for (var entry : wording) {</span>
+<span class="pc bpc" id="L93" title="3 of 6 branches missed.">            if (!entry.isString() || entry.asString().isBlank() || !original.contains(entry.asString())) return List.of();</span>
+<span class="fc" id="L94">            excerpts.add(entry.asString());</span>
+<span class="fc" id="L95">        }</span>
+<span class="fc" id="L96">        return List.copyOf(excerpts);</span>
+    }
+
+    /** In a simple excerpt a weak decoder can borrow a restriction from a different duty.
+     * Keep the full wording available. For guarded actions allow a more precise literal condition. */
+    static Map&lt;String, Object&gt; conditionSchema(List&lt;String&gt; excerpts, Map&lt;String, Object&gt; ordinary) {
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (excerpts.isEmpty()) return ordinary;</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        for (String excerpt : excerpts) {</span>
+<span class="fc" id="L104">            var hints = com.taxonomy.dto.RequirementDutyHints.analyze(excerpt);</span>
+<span class="pc bpc" id="L105" title="1 of 6 branches missed.">            if (!hints.isComplete() || hints.fragments().stream().anyMatch(f -&gt; !f.conditionCues().isEmpty()))</span>
+<span class="fc" id="L106">                return ordinary;</span>
+<span class="fc" id="L107">        }</span>
+<span class="fc" id="L108">        var conditions = new java.util.ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L109">        conditions.add(&quot;&quot;);</span>
+<span class="fc" id="L110">        conditions.addAll(excerpts);</span>
+<span class="fc" id="L111">        return Map.of(&quot;type&quot;, &quot;string&quot;, &quot;enum&quot;, conditions);</span>
+    }
+
+    /** A fragment must bind this candidate to this positive role at this source position. */
+    static boolean corroborated(CandidateRetrievalPlan plan, String id, CandidateRetrievalPlan.Query query) {
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        if (query.corroboratedCodes().contains(id)) return true;</span>
+<span class="pc bpc" id="L117" title="1 of 2 branches missed.">        for (var fragment : plan.architectureFragments()) {</span>
+<span class="nc bnc" id="L118" title="All 2 branches missed.">            if (fragment.status() != ArchitectureFragmentMatch.Status.SUGGESTED) continue;</span>
+<span class="nc bnc" id="L119" title="All 2 branches missed.">            for (var role : fragment.roles()) {</span>
+<span class="nc" id="L120">                var evidence = role.evidence();</span>
+<span class="nc bnc" id="L121" title="All 4 branches missed.">                if (role.finding() != ArchitectureFragmentMatch.Finding.PRESENT || evidence == null</span>
+<span class="nc bnc" id="L122" title="All 4 branches missed.">                        || evidence.start() &lt; query.span().start() || evidence.end() &gt; query.span().end()) continue;</span>
+<span class="nc bnc" id="L123" title="All 4 branches missed.">                if (fragment.candidates().stream().anyMatch(b -&gt; b.code().equals(id)</span>
+<span class="nc bnc" id="L124" title="All 4 branches missed.">                        &amp;&amp; (b.role().equals(role.id()) || b.role().equals(role.reviewRole())))) return true;</span>
+<span class="nc" id="L125">            }</span>
+<span class="nc" id="L126">        }</span>
+<span class="fc" id="L127">        return false;</span>
+    }
+
+    /** Keep supported siblings. An uncorroborated explicit answer needs review, never a new technical edge. */
+    static SourceAssessment check(CandidateRetrievalPlan plan, String original, SourceAssessment answer) {
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">        if (answer.contributions().isEmpty()) return answer;</span>
+<span class="fc" id="L133">        var node = answer.node();</span>
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">        if (CandidateDutyReview.leads(original, node, plan).isEmpty()) return answer;</span>
+        // A tight packet may lose its enum. Keep literal subquotes possible across the frozen queries,
+        // but never let a budget fallback confer support on an unrelated candidate.
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        var passages = plan.queries().stream().filter(q -&gt; q.codes().contains(node.id())</span>
+<span class="pc bpc" id="L138" title="1 of 4 branches missed.">                        &amp;&amp; q.span().matches(original) &amp;&amp; corroborated(plan, node.id(), q))</span>
+<span class="fc" id="L139">                .map(q -&gt; q.span().exactText()).toList();</span>
+<span class="fc" id="L140">        List&lt;Contribution&gt; retained = answer.contributions().stream()</span>
+<span class="fc" id="L141">                .filter(part -&gt; part.quote().contains(part.condition()))</span>
+<span class="fc" id="L142">                .filter(part -&gt; passages.stream().anyMatch(text -&gt; text.contains(part.quote()))).toList();</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (retained.size() == answer.contributions().size()) return answer;</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        boolean de = AnalysisLanguageContext.current() == AnalysisLanguage.GERMAN;</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        if (retained.isEmpty()) {</span>
+<span class="fc" id="L146">            return new SourceAssessment(node, List.of(),</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">                    de ? &quot;Das Zitat belegt die Zuordnung zur Katalogfunktion nicht hinreichend.&quot;</span>
+<span class="fc" id="L148">                            : &quot;The quoted passage does not sufficiently support this catalogue mapping.&quot;,</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">                    de ? &quot;Welche geforderte Funktion erfüllt „&quot; + node.name() + &quot;“?&quot;</span>
+<span class="fc" id="L150">                            : &quot;Which required function does “&quot; + node.name() + &quot;” provide?&quot;,</span>
+<span class="fc" id="L151">                    QuestionOwner.ARCHITECTURE, answer.flowPeersOffered());</span>
+        }
+<span class="fc" id="L153">        var example = retained.getFirst().quote();</span>
+<span class="pc bpc" id="L154" title="1 of 2 branches missed.">        String reason = de ? &quot;Die Zuordnung zu „&quot; + node.name() + &quot;“ stützt sich auf „&quot; + example</span>
+<span class="fc" id="L155">                + &quot;“. Weitere Beiträge ohne Funktionsbezug wurden verworfen.&quot;</span>
+<span class="pc" id="L156">                : &quot;The mapping to “&quot; + node.name() + &quot;” is supported by “&quot; + example</span>
+<span class="nc" id="L157">                + &quot;”. Contributions without matching functional evidence were discarded.&quot;;</span>
+<span class="fc" id="L158">        return new SourceAssessment(node, retained, reason, &quot;&quot;, null, answer.flowPeersOffered());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

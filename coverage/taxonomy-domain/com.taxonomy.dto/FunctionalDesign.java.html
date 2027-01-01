@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FunctionalDesign.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">FunctionalDesign.java</span></div><h1>FunctionalDesign.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.text.BreakIterator;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+
+/** Proposed requirement-level behaviour. These statements neither select catalogue components nor verify deployment. */
+public record FunctionalDesign(String sourceSha256, Status status, List&lt;Step&gt; steps, List&lt;Transfer&gt; transfers,
+                               List&lt;String&gt; gaps, List&lt;SourceSpan&gt; unassessedSources,
+                               @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;Clarification&gt; clarifications,
+                               @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;Clarification&gt; reviewQuestions) {
+<span class="fc" id="L18">    public enum Status { PROPOSED, PARTIAL }</span>
+
+    /** A validated question preserves unfinished human review without authorizing another unchanged model request. */
+    public record Clarification(SourceSpan source, String question) {
+<span class="fc" id="L22">        public Clarification {</span>
+<span class="fc" id="L23">            Objects.requireNonNull(source);</span>
+<span class="pc bpc" id="L24" title="1 of 6 branches missed.">            if (question == null || question.isBlank() || question.length() &gt; 800)</span>
+<span class="fc" id="L25">                throw new IllegalArgumentException(&quot;Invalid functional clarification&quot;);</span>
+<span class="fc" id="L26">        }</span>
+    }
+
+    public FunctionalDesign(String sourceSha256, Status status, List&lt;Step&gt; steps, List&lt;Transfer&gt; transfers,
+            List&lt;String&gt; gaps, List&lt;SourceSpan&gt; unassessedSources) {
+<span class="fc" id="L31">        this(sourceSha256, status, steps, transfers, gaps, unassessedSources, List.of());</span>
+<span class="fc" id="L32">    }</span>
+
+    public FunctionalDesign(String sourceSha256, Status status, List&lt;Step&gt; steps, List&lt;Transfer&gt; transfers,
+            List&lt;String&gt; gaps, List&lt;SourceSpan&gt; unassessedSources, List&lt;Clarification&gt; clarifications) {
+<span class="fc" id="L36">        this(sourceSha256, status, steps, transfers, gaps, unassessedSources, clarifications, List.of());</span>
+<span class="fc" id="L37">    }</span>
+
+    /** Null on historical rows where authorship cannot be established. */
+<span class="fc" id="L40">    public enum Origin { MODEL, DUTY, FRAGMENT, STATE_MATCH, EXPLICIT, PATTERN }</span>
+
+    public record Derivation(Origin origin, @JsonInclude(JsonInclude.Include.NON_NULL) String fragment,
+                             @JsonInclude(JsonInclude.Include.NON_NULL) String version) {
+<span class="fc" id="L44">        public Derivation {</span>
+<span class="fc" id="L45">            Objects.requireNonNull(origin);</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">            if (origin == Origin.FRAGMENT) {</span>
+<span class="pc bpc" id="L47" title="3 of 6 branches missed.">                if (fragment == null || !fragment.matches(&quot;[A-Z_]{1,64}&quot;) || version == null</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">                        || !version.matches(&quot;c3-fragments-v[0-9]{1,5}&quot;))</span>
+<span class="nc" id="L49">                    throw new IllegalArgumentException(&quot;Invalid fragment identity&quot;);</span>
+<span class="pc bpc" id="L50" title="2 of 4 branches missed.">            } else if (fragment != null || version != null) {</span>
+<span class="nc" id="L51">                throw new IllegalArgumentException(&quot;Unexpected fragment identity&quot;);</span>
+            }
+<span class="fc" id="L53">        }</span>
+<span class="fc" id="L54">        public Derivation(Origin origin) { this(origin, null, null); }</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">        public String key() { return fragment == null ? origin.name() : fragment + &quot;@&quot; + version; }</span>
+    }
+
+    public record Step(String id, String actor, String role, String action, String object, String inputState,
+                       String outputState, String condition, RequirementDuty.Kind kind, SourceSpan source,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Derivation derivation,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String follows) {
+        public Step(String id, String actor, String role, String action, String object, String inputState,
+                String outputState, String condition, RequirementDuty.Kind kind, SourceSpan source, Derivation derivation) {
+<span class="fc" id="L64">            this(id, actor, role, action, object, inputState, outputState, condition, kind, source, derivation, null);</span>
+<span class="fc" id="L65">        }</span>
+
+        public Step(String id, String actor, String role, String action, String object, String inputState,
+                String outputState, String condition, RequirementDuty.Kind kind, SourceSpan source) {
+<span class="fc" id="L69">            this(id, actor, role, action, object, inputState, outputState, condition, kind, source, null);</span>
+<span class="fc" id="L70">        }</span>
+
+<span class="fc" id="L72">        public Step {</span>
+<span class="pc bpc" id="L73" title="4 of 8 branches missed.">            if (id == null || !id.matches(&quot;S[1-9][0-9]*&quot;) || action == null || action.isBlank())</span>
+<span class="nc" id="L74">                throw new IllegalArgumentException(&quot;Invalid proposed function&quot;);</span>
+<span class="fc" id="L75">            Objects.requireNonNull(kind);</span>
+<span class="fc" id="L76">            Objects.requireNonNull(source);</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">            for (String literal : List.of(actor, object, condition))</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">                if (!source.exactText().contains(literal)) throw new IllegalArgumentException(&quot;Unanchored functional field&quot;);</span>
+<span class="fc" id="L79">            Objects.requireNonNull(role); Objects.requireNonNull(inputState); Objects.requireNonNull(outputState);</span>
+<span class="fc bfc" id="L80" title="All 4 branches covered.">            if (derivation != null &amp;&amp; derivation.origin() == Origin.EXPLICIT) {</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">                var duty = ExplicitObligation.parse(source.exactText(), follows != null);</span>
+<span class="pc bpc" id="L82" title="5 of 10 branches missed.">                if (duty == null || !duty.actor().equals(actor) || !duty.role().equals(role) || !duty.action().equals(action)</span>
+<span class="pc bpc" id="L83" title="2 of 4 branches missed.">                        || kind != RequirementDuty.Kind.FUNCTION || !condition.isEmpty() || !object.isEmpty()</span>
+<span class="pc bpc" id="L84" title="3 of 8 branches missed.">                        || !inputState.isEmpty() || !outputState.isEmpty() || follows != null &amp;&amp; !duty.linked())</span>
+<span class="nc" id="L85">                    throw new IllegalArgumentException(&quot;Invalid explicit obligation&quot;);</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">            } else if (follows != null) {</span>
+<span class="nc" id="L87">                throw new IllegalArgumentException(&quot;Control requires an explicit obligation&quot;);</span>
+            }
+<span class="fc" id="L89">        }</span>
+
+        public boolean pattern() {
+<span class="fc bfc" id="L92" title="All 4 branches covered.">            return derivation != null &amp;&amp; derivation.origin() == Origin.PATTERN;</span>
+        }
+
+        public boolean explicit() {
+<span class="fc bfc" id="L96" title="All 4 branches covered.">            return derivation != null &amp;&amp; derivation.origin() == Origin.EXPLICIT;</span>
+        }
+
+        /** A connector may only reference the preceding grounded step. No business state is inferred. */
+        public static Step explicit(String id, String original, SourceSpan source, Step previous) {
+<span class="fc" id="L101">            var duty = ExplicitObligation.parse(source.exactText(), true);</span>
+<span class="pc bpc" id="L102" title="1 of 4 branches missed.">            if (duty == null || !source.matches(original)) return null;</span>
+<span class="pc bpc" id="L103" title="1 of 6 branches missed.">            String predecessor = duty.linked() &amp;&amp; previous != null &amp;&amp; previous.explicit()</span>
+<span class="pc bpc" id="L104" title="1 of 4 branches missed.">                    &amp;&amp; previous.source().matches(original) &amp;&amp; ExplicitObligation.adjacent(original, previous.source(), source)</span>
+<span class="fc" id="L105">                    ? previous.id() : null;</span>
+<span class="fc bfc" id="L106" title="All 4 branches covered.">            if (!ExplicitObligation.bounded(original, source, duty.actor(), predecessor != null)) return null;</span>
+<span class="fc" id="L107">            return new Step(id, duty.actor(), duty.role(), duty.action(), &quot;&quot;, &quot;&quot;, &quot;&quot;, &quot;&quot;, RequirementDuty.Kind.FUNCTION,</span>
+                    source, new Derivation(Origin.EXPLICIT), predecessor);
+        }
+    }
+
+<span class="fc" id="L112">    public record Transfer(String fromStep, String toStep, String object, String state, SourceSpan source, String reference,</span>
+                           @JsonInclude(JsonInclude.Include.NON_NULL) Derivation derivation) {
+        public Transfer(String fromStep, String toStep, String object, String state, SourceSpan source, String reference) {
+<span class="fc" id="L115">            this(fromStep, toStep, object, state, source, reference, null);</span>
+<span class="fc" id="L116">        }</span>
+
+        public Transfer(String fromStep, String toStep, String object, String state, SourceSpan source) {
+<span class="fc" id="L119">            this(fromStep, toStep, object, state, source, &quot;&quot;);</span>
+<span class="fc" id="L120">        }</span>
+
+        public boolean connects(Step from, Step to) {
+<span class="pc bpc" id="L123" title="3 of 8 branches missed.">            if (from == null || to == null || from.id().equals(to.id()) || from.kind() != RequirementDuty.Kind.FUNCTION</span>
+<span class="pc bpc" id="L124" title="3 of 8 branches missed.">                    || to.kind() != RequirementDuty.Kind.FUNCTION || object == null || object.isBlank() || state == null</span>
+<span class="pc bpc" id="L125" title="3 of 8 branches missed.">                    || state.isBlank() || !state.equals(from.outputState()) || !state.equals(to.inputState()) || source == null</span>
+<span class="pc bpc" id="L126" title="2 of 4 branches missed.">                    || !object.equals(from.object()) || !source.exactText().contains(object)</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">                    || source.start() &gt; Math.min(from.source().start(), to.source().start())</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">                    || source.end() &lt; Math.max(from.source().end(), to.source().end())) return false;</span>
+<span class="pc bpc" id="L129" title="2 of 6 branches missed.">            if (object.equals(to.object())) return reference == null || source.exactText().contains(reference);</span>
+<span class="pc bpc" id="L130" title="3 of 6 branches missed.">            return !to.object().isBlank() &amp;&amp; reference != null &amp;&amp; !reference.isBlank()</span>
+<span class="pc bpc" id="L131" title="2 of 6 branches missed.">                    &amp;&amp; source.exactText().contains(reference) &amp;&amp; reference.contains(object) &amp;&amp; reference.contains(to.object());</span>
+        }
+    }
+
+<span class="fc" id="L135">    public FunctionalDesign {</span>
+<span class="pc bpc" id="L136" title="2 of 4 branches missed.">        if (sourceSha256 == null || !sourceSha256.matches(&quot;[0-9a-f]{64}&quot;)) throw new IllegalArgumentException(&quot;Invalid source identity&quot;);</span>
+<span class="fc" id="L137">        Objects.requireNonNull(status);</span>
+<span class="fc" id="L138">        steps = List.copyOf(steps); transfers = List.copyOf(transfers); gaps = List.copyOf(gaps);</span>
+<span class="fc" id="L139">        unassessedSources = List.copyOf(unassessedSources);</span>
+        // Historical snapshots have no per-passage evidence and must remain eligible for review.
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        clarifications = clarifications == null ? List.of() : List.copyOf(clarifications);</span>
+        // Local prompts must never count as a validated model reply on continuation.
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        reviewQuestions = reviewQuestions == null ? List.of() : List.copyOf(reviewQuestions);</span>
+<span class="fc" id="L144">        var byId = new HashMap&lt;String, Step&gt;();</span>
+<span class="pc bpc" id="L145" title="1 of 4 branches missed.">        for (var step : steps) if (byId.put(step.id(), step) != null) throw new IllegalArgumentException(&quot;Duplicate step&quot;);</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">        for (var step : steps) {</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">            if (step.follows() == null) continue;</span>
+<span class="fc" id="L148">            var prior = byId.get(step.follows());</span>
+<span class="pc bpc" id="L149" title="3 of 6 branches missed.">            if (prior == null || !prior.explicit() || prior.source().end() &gt;= step.source().start())</span>
+<span class="nc" id="L150">                throw new IllegalArgumentException(&quot;Invalid control predecessor&quot;);</span>
+<span class="fc" id="L151">        }</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        for (var transfer : transfers)</span>
+<span class="pc bpc" id="L153" title="1 of 2 branches missed.">            if (!transfer.connects(byId.get(transfer.fromStep()), byId.get(transfer.toStep())))</span>
+<span class="nc" id="L154">                throw new IllegalArgumentException(&quot;Unconnected functional transfer&quot;);</span>
+<span class="fc" id="L155">    }</span>
+
+    /** The numbered source passages used both during extraction and in the saved design questionnaire. */
+    public static List&lt;SourceSpan&gt; passages(String original, Locale language) {
+<span class="fc" id="L159">        var spans = new ArrayList&lt;SourceSpan&gt;();</span>
+<span class="fc" id="L160">        var sentences = BreakIterator.getSentenceInstance(language);</span>
+<span class="fc" id="L161">        sentences.setText(original);</span>
+<span class="fc" id="L162">        int start = sentences.first();</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">        for (int end = sentences.next(); end != BreakIterator.DONE; start = end, end = sentences.next()) {</span>
+<span class="fc" id="L164">            int line = start;</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">            while (line &lt; end) {</span>
+<span class="fc" id="L166">                int next = original.indexOf('\n', line, end);</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">                if (next &lt; 0) next = end;</span>
+<span class="fc" id="L168">                int left = line, right = next;</span>
+<span class="fc bfc" id="L169" title="All 4 branches covered.">                while (left &lt; right &amp;&amp; Character.isWhitespace(original.charAt(left))) left++;</span>
+<span class="fc bfc" id="L170" title="All 4 branches covered.">                while (right &gt; left &amp;&amp; Character.isWhitespace(original.charAt(right - 1))) right--;</span>
+<span class="fc bfc" id="L171" title="All 2 branches covered.">                if (right &gt; left) spans.add(new SourceSpan(left,right,original.substring(left,right)));</span>
+<span class="fc" id="L172">                line = next + 1;</span>
+<span class="fc" id="L173">            }</span>
+        }
+<span class="fc" id="L175">        return List.copyOf(spans);</span>
+    }
+
+    private boolean validSequence(String original) {
+<span class="fc" id="L179">        var explicit = new HashMap&lt;String, Step&gt;();</span>
+<span class="fc" id="L180">        var starts = new java.util.HashSet&lt;Integer&gt;();</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        for (var step : steps) {</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">            if (!step.explicit()) continue;</span>
+<span class="pc bpc" id="L183" title="1 of 2 branches missed.">            if (!starts.add(step.source().start())</span>
+<span class="pc bpc" id="L184" title="1 of 4 branches missed.">                    || !ExplicitObligation.bounded(original, step.source(), step.actor(), step.follows() != null)) return false;</span>
+<span class="fc" id="L185">            explicit.put(step.id(), step);</span>
+<span class="fc" id="L186">        }</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">        for (var step : explicit.values()) {</span>
+<span class="fc bfc" id="L188" title="All 4 branches covered.">            if (step.follows() != null &amp;&amp; !ExplicitObligation.adjacent(original,</span>
+<span class="fc" id="L189">                    explicit.get(step.follows()).source(), step.source())) return false;</span>
+<span class="fc" id="L190">        }</span>
+<span class="fc" id="L191">        return true;</span>
+    }
+
+    public boolean matches(String original) {
+<span class="pc bpc" id="L195" title="1 of 4 branches missed.">        return original != null &amp;&amp; StableIdentityHash.sha256(original).equals(sourceSha256)</span>
+<span class="pc bpc" id="L196" title="1 of 4 branches missed.">                &amp;&amp; steps.stream().allMatch(s -&gt; s.source().matches(original)) &amp;&amp; validSequence(original)</span>
+<span class="pc bpc" id="L197" title="1 of 2 branches missed.">                &amp;&amp; transfers.stream().allMatch(t -&gt; t.source().matches(original))</span>
+<span class="pc bpc" id="L198" title="1 of 2 branches missed.">                &amp;&amp; unassessedSources.stream().allMatch(s -&gt; s.matches(original))</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">                &amp;&amp; reviewQuestions.stream().allMatch(c -&gt; c.source().matches(original))</span>
+<span class="fc bfc" id="L200" title="All 2 branches covered.">                &amp;&amp; clarifications.stream().allMatch(c -&gt; c.source().matches(original));</span>
+    }
+
+    /** A partial design may contain answered questions; only unfinished source review needs another call. */
+    public boolean fullyAssessed(String original) {
+<span class="pc bpc" id="L205" title="1 of 6 branches missed.">        return matches(original) &amp;&amp; !steps.isEmpty() &amp;&amp; unassessedSources.isEmpty();</span>
+    }
+
+    /** Continuation may add source-bound evidence, but cannot rewrite an accepted step or handoff. */
+    public boolean retains(FunctionalDesign previous) {
+<span class="pc bpc" id="L210" title="1 of 4 branches missed.">        return previous == null || sourceSha256.equals(previous.sourceSha256())</span>
+<span class="pc bpc" id="L211" title="2 of 4 branches missed.">                &amp;&amp; steps.containsAll(previous.steps()) &amp;&amp; transfers.containsAll(previous.transfers())</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">                &amp;&amp; reviewQuestions.containsAll(previous.reviewQuestions())</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">                &amp;&amp; clarifications.containsAll(previous.clarifications())</span>
+<span class="pc bpc" id="L214" title="1 of 4 branches missed.">                &amp;&amp; (previous.steps().isEmpty() &amp;&amp; previous.unassessedSources().isEmpty()</span>
+<span class="pc bpc" id="L215" title="1 of 2 branches missed.">                    || previous.unassessedSources().containsAll(unassessedSources));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

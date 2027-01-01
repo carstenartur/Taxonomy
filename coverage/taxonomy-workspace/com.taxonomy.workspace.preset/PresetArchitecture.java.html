@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PresetArchitecture.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.workspace.preset</a> &gt; <span class="el_source">PresetArchitecture.java</span></div><h1>PresetArchitecture.java</h1><pre class="source lang-java linenums">package com.taxonomy.workspace.preset;
+
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks;
+import com.taxonomy.dsl.command.ArchitectureCommand;
+import com.taxonomy.dsl.command.ArchitectureDslCommands;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Project a pinned preset into an ordinary architecture brief and reusable, frozen DSL publications. */
+final class PresetArchitecture {
+<span class="fc" id="L17">    private static final Pattern TOKEN = Pattern.compile(&quot;\\{\\{([^{}]*)}}|\\{\\{|}}&quot;);</span>
+    private final Map&lt;String, String&gt; lexicon;
+
+<span class="fc" id="L20">    private PresetArchitecture(Map&lt;String, String&gt; lexicon) {</span>
+<span class="fc" id="L21">        this.lexicon = lexicon;</span>
+<span class="pc bpc" id="L22" title="1 of 2 branches missed.">        if (lexicon.values().stream().anyMatch(value -&gt; TOKEN.matcher(value).find()))</span>
+<span class="nc" id="L23">            throw new IllegalArgumentException(&quot;Preset lexicon entries must be literal text&quot;);</span>
+<span class="fc" id="L24">    }</span>
+
+    static String render(ArchitecturePreset preset, String commit, String sha256) {
+<span class="pc bpc" id="L27" title="2 of 4 branches missed.">        if (!commit.matches(&quot;[0-9a-f]{40}&quot;) || !sha256.matches(&quot;[0-9a-f]{64}&quot;))</span>
+<span class="nc" id="L28">            throw new IllegalArgumentException(&quot;An exact preset commit and SHA-256 digest are required&quot;);</span>
+<span class="fc" id="L29">        var renderer = new PresetArchitecture(preset.lexicon());</span>
+<span class="fc" id="L30">        var commands = new ArrayList&lt;ArchitectureCommand&gt;();</span>
+<span class="fc" id="L31">        var fields = new TreeMap&lt;String, String&gt;();</span>
+<span class="fc" id="L32">        fields.put(&quot;objective&quot;, renderer.expand(preset.objective()));</span>
+<span class="fc" id="L33">        var policy = preset.analysis();</span>
+<span class="fc" id="L34">        fields.put(&quot;referenceArchitecture&quot;, preset.id() + &quot;@&quot; + preset.version() + &quot; git:&quot; + commit + &quot; sha256:&quot; + sha256</span>
+<span class="fc" id="L35">                + &quot; provider:&quot; + policy.provider() + &quot; model:&quot; + policy.modelId() + &quot;@&quot; + policy.modelRevision());</span>
+<span class="fc" id="L36">        var advice = new ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">        if (!preset.lexicon().isEmpty()) advice.add(renderer.guidance(&quot;Lexicon&quot;, preset.lexicon()));</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">        if (!preset.promptRules().isEmpty()) advice.add(renderer.guidance(&quot;Prompt&quot;, preset.promptRules()));</span>
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">        if (!advice.isEmpty()) fields.put(&quot;decision&quot;, String.join(&quot; &quot;, advice));</span>
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">        if (!preset.reviewRules().isEmpty()) fields.put(&quot;deliverables&quot;, renderer.guidance(&quot;Review&quot;, preset.reviewRules()));</span>
+<span class="fc" id="L41">        commands.add(new ArchitectureCommand.SetArchitectureBrief(fields));</span>
+        // The DTO sorts every map by stable identifier, including the block and member selections.
+<span class="fc" id="L43">        preset.blocks().forEach((id, block) -&gt; renderer.publish(commands, id, preset.version(), block));</span>
+<span class="fc" id="L44">        return new ArchitectureDslCommands().applyAll(&quot;&quot;, commands).dsl();</span>
+    }
+
+    private void publish(List&lt;ArchitectureCommand&gt; commands, String id, String version, ArchitecturePreset.Block block) {
+<span class="fc" id="L48">        block.elements().forEach((key, element) -&gt; commands.add(new ArchitectureCommand.CreateArchitectureElement(</span>
+<span class="fc" id="L49">                key, element.type(), Map.of(&quot;title&quot;, expand(element.title()), &quot;description&quot;, expand(element.description())))));</span>
+<span class="fc" id="L50">        var relations = new ArrayList&lt;ArchitectureCommand.RelationKey&gt;();</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        for (var edge : block.relations().values()) {</span>
+<span class="fc" id="L52">            var relation = new ArchitectureCommand.RelationKey(edge.source(), edge.type(), edge.target());</span>
+<span class="fc" id="L53">            commands.add(new ArchitectureCommand.CreateArchitectureRelation(relation, &quot;proposed&quot;,</span>
+<span class="fc" id="L54">                    Map.of(&quot;provenance&quot;, expand(edge.rationale()))));</span>
+<span class="fc" id="L55">            relations.add(relation);</span>
+<span class="fc" id="L56">        }</span>
+<span class="fc" id="L57">        commands.add(new ArchitectureCommand.PublishBuildingBlock(new ArchitectureBuildingBlocks.Definition(</span>
+<span class="fc" id="L58">                id, version, expand(block.title()), expand(block.description()),</span>
+<span class="fc" id="L59">                List.copyOf(block.elements().keySet()), relations, Set.of())));</span>
+<span class="fc" id="L60">    }</span>
+
+    private String guidance(String label, Map&lt;String, String&gt; rules) {
+<span class="fc" id="L63">        var result = new StringBuilder(label);</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        for (var rule : rules.entrySet()) {</span>
+<span class="fc" id="L65">            result.append(&quot; [&quot;).append(rule.getKey()).append(&quot;] &quot;).append(expand(rule.getValue()));</span>
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">            if (result.length() &gt; 4096) throw new IllegalArgumentException(label + &quot; rules exceed 4096 characters&quot;);</span>
+<span class="fc" id="L67">        }</span>
+<span class="fc" id="L68">        return result.toString();</span>
+    }
+
+    /** Expand text once, before DSL quoting. IDs, relation types and source pins cannot be templated. */
+    private String expand(String text) {
+<span class="fc" id="L73">        var matcher = TOKEN.matcher(text);</span>
+<span class="fc" id="L74">        var result = new StringBuilder();</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        while (matcher.find()) {</span>
+<span class="fc" id="L76">            String key = matcher.group(1);</span>
+<span class="fc bfc" id="L77" title="All 4 branches covered.">            if (key == null || !lexicon.containsKey(key))</span>
+<span class="fc" id="L78">                throw new IllegalArgumentException(&quot;Unknown or malformed preset lexicon token &quot; + matcher.group());</span>
+<span class="fc" id="L79">            matcher.appendReplacement(result, Matcher.quoteReplacement(lexicon.get(key)));</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">            if (result.length() &gt; 8000) throw new IllegalArgumentException(&quot;Expanded preset text exceeds 8000 characters&quot;);</span>
+<span class="fc" id="L81">        }</span>
+<span class="fc" id="L82">        return matcher.appendTail(result).toString();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

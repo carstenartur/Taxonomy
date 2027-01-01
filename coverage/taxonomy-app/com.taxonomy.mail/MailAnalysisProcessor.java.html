@@ -1,0 +1,399 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>MailAnalysisProcessor.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-app</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.mail</a> &gt; <span class="el_source">MailAnalysisProcessor.java</span></div><h1>MailAnalysisProcessor.java</h1><pre class="source lang-java linenums">package com.taxonomy.mail;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
+
+import com.taxonomy.analysis.service.AnalysisRuntimeSettings;
+import com.taxonomy.composition.analysis.SelectedArchitectureAdmissionModel;
+import com.taxonomy.analysis.usecase.AnalyzeRequirementCommand;
+import com.taxonomy.analysis.usecase.AnalyzeRequirementUseCase;
+import com.taxonomy.architecture.decision.DecisionRationaleReportService;
+import com.taxonomy.architecture.decision.DecisionRationaleScoreSemanticsAdapter;
+import com.taxonomy.architecture.service.ArchitectureReportService;
+import com.taxonomy.catalog.service.TaxonomyService;
+import com.taxonomy.dto.AnalysisClarification;
+import com.taxonomy.dto.AnalysisCoverage;
+import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.dto.AnalysisMode;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.dto.RequirementArchitectureView;
+import com.taxonomy.export.AnalysisDiagramSource;
+import com.taxonomy.export.ArchitecturePdfRenderer;
+import com.taxonomy.export.LayeredDiagramLayoutService;
+import com.taxonomy.export.service.ExportFacade;
+import com.taxonomy.export.spi.ExportContext;
+import com.taxonomy.extension.api.report.ReportRenderContext;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reporting.api.decision.DecisionReportOptions;
+import com.taxonomy.reporting.api.document.CatalogueCoverageSummary;
+import com.taxonomy.reporting.api.document.SiblingAssessmentReviewSummary;
+import com.taxonomy.shared.features.ConditionalOnFeature;
+import com.taxonomy.workspace.model.SystemRepository;
+import com.taxonomy.workspace.service.RepositoryMembershipService;
+import com.taxonomy.workspace.service.SystemRepositoryService;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.web.server.ResponseStatusException;
+
+/** Adapts a validated email command to the same analysis and renderers as the application. */
+@Service
+@ConditionalOnProperty(name = &quot;taxonomy.mail.enabled&quot;, havingValue = &quot;true&quot;)
+@ConditionalOnFeature({&quot;analysis&quot;, &quot;architecture&quot;, &quot;reporting&quot;})
+final class MailAnalysisProcessor {
+<span class="fc" id="L59">    private static final Logger log = LoggerFactory.getLogger(MailAnalysisProcessor.class);</span>
+    private static final String READINESS_ACTOR = &quot;mail-readiness&quot;;
+
+    static final class Rejected extends RuntimeException {
+<span class="fc" id="L63">        Rejected(String message) { super(message); }</span>
+    }
+
+<span class="fc" id="L66">    static final class SourceUnavailable extends RuntimeException { }</span>
+
+    private final MailAnalysisCommandClassifier classifier;
+    private final TaxonomyService taxonomies;
+    private final SystemRepositoryService repositories;
+    private final RepositoryMembershipService membership;
+    private final SelectedArchitectureAdmissionModel admission;
+    private final AnalysisRuntimeSettings settings;
+    private final AnalyzeRequirementUseCase analysis;
+    private final ExportFacade diagrams;
+    private final MailAnalysisRenderers renderers;
+    private final LayeredDiagramLayoutService layout;
+    private final ArchitecturePdfRenderer pdf;
+    private final ArchitectureReportService architectureReport;
+    private final DecisionRationaleReportService reports;
+<span class="fc" id="L81">    private final DecisionRationaleScoreSemanticsAdapter scoreSemantics = new DecisionRationaleScoreSemanticsAdapter();</span>
+    private final Locale locale;
+    private final AnalysisLanguage language;
+    private final int maxResultBytes;
+
+    MailAnalysisProcessor(MailAnalysisCommandClassifier classifier, TaxonomyService taxonomies,
+            SystemRepositoryService repositories, RepositoryMembershipService membership,
+            SelectedArchitectureAdmissionModel admission, AnalysisRuntimeSettings settings,
+            AnalyzeRequirementUseCase analysis, ExportFacade diagrams, MailAnalysisRenderers renderers,
+            LayeredDiagramLayoutService layout, ArchitecturePdfRenderer pdf,
+            ArchitectureReportService architectureReport, DecisionRationaleReportService reports,
+            @Value(&quot;${taxonomy.mail.queue.language:de}&quot;) String language,
+<span class="fc" id="L93">            @Value(&quot;${taxonomy.mail.queue.max-result-bytes:15000000}&quot;) int maxResultBytes) {</span>
+<span class="fc" id="L94">        this.classifier = classifier;</span>
+<span class="fc" id="L95">        this.taxonomies = taxonomies;</span>
+<span class="fc" id="L96">        this.repositories = repositories;</span>
+<span class="fc" id="L97">        this.membership = membership;</span>
+<span class="fc" id="L98">        this.admission = admission;</span>
+<span class="fc" id="L99">        this.settings = settings;</span>
+<span class="fc" id="L100">        this.analysis = analysis;</span>
+<span class="fc" id="L101">        this.diagrams = diagrams;</span>
+<span class="fc" id="L102">        this.renderers = renderers;</span>
+<span class="fc" id="L103">        this.layout = layout;</span>
+<span class="fc" id="L104">        this.pdf = pdf;</span>
+<span class="fc" id="L105">        this.architectureReport = architectureReport;</span>
+<span class="fc" id="L106">        this.reports = reports;</span>
+<span class="fc" id="L107">        this.language = AnalysisLanguage.fromValue(language);</span>
+<span class="fc" id="L108">        this.locale = Locale.forLanguageTag(language);</span>
+<span class="pc bpc" id="L109" title="2 of 4 branches missed.">        if (maxResultBytes &lt; 1 || maxResultBytes &gt; 50_000_000) throw new IllegalArgumentException(&quot;Invalid email export size limit&quot;);</span>
+<span class="fc" id="L110">        this.maxResultBytes = maxResultBytes;</span>
+<span class="fc" id="L111">    }</span>
+
+    boolean sourceReady() {
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (!taxonomies.isLiveCatalogueReady()) return false;</span>
+        try {
+<span class="fc" id="L116">            return admission.hasPrimarySource(primaryRepository(READINESS_ACTOR), READINESS_ACTOR);</span>
+<span class="fc" id="L117">        } catch (IOException | RuntimeException unavailable) {</span>
+<span class="fc" id="L118">            log.debug(&quot;Primary mail analysis source is unavailable ({})&quot;, unavailable.getClass().getSimpleName());</span>
+<span class="fc" id="L119">            return false;</span>
+        }
+    }
+
+    MailAnalysisCommand classify(String subject, String requirementText) {
+<span class="fc" id="L124">        int maxText = Math.max(100, Math.min(100_000, settings.getInt(&quot;limits.max-business-text&quot;, 5_000)));</span>
+<span class="pc bpc" id="L125" title="3 of 6 branches missed.">        if (requirementText == null || requirementText.isBlank() || requirementText.length() &gt; maxText) {</span>
+<span class="nc" id="L126">            throw new Rejected(&quot;Der Anforderungstext ist leer oder überschreitet die Grenze von &quot; + maxText + &quot; Zeichen.&quot;);</span>
+        }
+        try {
+<span class="fc" id="L129">            return classifier.classify(subject);</span>
+<span class="fc" id="L130">        } catch (DataAccessException | CannotCreateTransactionException unavailable) {</span>
+<span class="fc" id="L131">            throw new SourceUnavailable();</span>
+<span class="fc" id="L132">        } catch (IllegalArgumentException invalid) {</span>
+<span class="fc" id="L133">            throw new Rejected(&quot;Der Betreff beschreibt keinen eindeutigen Auftrag mit verfügbaren Exportformaten.&quot;</span>
+                    + &quot; Beispiel: Entscheidungsbaum BP und CR als Word.&quot;);
+        }
+    }
+
+    MailAnalysisQueue.Outcome process(String privateJobId, MailAnalysisCommand command, String requirementText,
+                                      BooleanSupplier sourceReady) {
+<span class="fc" id="L140">        Objects.requireNonNull(privateJobId, &quot;Private email analysis identity&quot;);</span>
+        // The queue generates this private key separately from its public status token.
+<span class="fc" id="L142">        String actor = &quot;mail-&quot; + StableIdentityHash.sha256(&quot;mail-analysis-owner:v1:&quot; + privateJobId);</span>
+<span class="fc" id="L143">        String operationId = &quot;mail-&quot; + StableIdentityHash.sha256(&quot;mail-analysis-operation:v1:&quot; + privateJobId);</span>
+<span class="fc" id="L144">        var primary = primaryRepository(actor);</span>
+<span class="fc" id="L145">        var context = new WorkspaceContext(actor, null, primary.getDefaultBranch(), primary.getRepositoryId());</span>
+
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        boolean architecture = command.mode() == MailAnalysisCommand.Mode.ARCHITECTURE;</span>
+<span class="fc" id="L148">        Set&lt;String&gt; roots = Set.copyOf(command.taxonomyCodes());</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        AnalysisScope scope = new AnalysisScope(roots, architecture ? AnalysisMode.FULL : AnalysisMode.TAXONOMIES_ONLY);</span>
+        AnalysisResult result;
+        try {
+<span class="fc" id="L152">            result = analysis.analyzeUnpublished(operationId, context, requirementText,</span>
+<span class="fc" id="L153">                    () -&gt; captureRequest(primary, context, scope, architecture, requirementText, sourceReady)).analysisResult();</span>
+<span class="fc" id="L154">        } catch (DataAccessException | CannotCreateTransactionException unavailable) {</span>
+<span class="fc" id="L155">            throw new SourceUnavailable();</span>
+<span class="fc" id="L156">        }</span>
+<span class="fc" id="L157">        var questions = AnalysisClarification.from(result).stream().map(AnalysisClarification::wording).distinct().toList();</span>
+<span class="fc" id="L158">        var coverage = recordedCoverage(result);</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        var assessmentProblem = coverage == null ? null : coverage.assessmentProblem(result.getRecovery(), AnalysisLanguage.GERMAN);</span>
+<span class="fc" id="L160">        var view = result.getArchitectureView();</span>
+<span class="fc bfc" id="L161" title="All 6 branches covered.">        boolean missingArchitecture = architecture &amp;&amp; (view == null || view.getIncludedElements() == null</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">                || view.getIncludedElements().isEmpty());</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">        var unavailable = missingArchitecture ? command.exports().stream()</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">                .filter(format -&gt; format.architectureRoute() != MailAnalysisCommand.ArchitectureRoute.REPORT).toList()</span>
+<span class="fc" id="L165">                : List.&lt;MailAnalysisCommand.Format&gt;of();</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">        var selected = command.exports().stream().filter(format -&gt; !unavailable.contains(format)).toList();</span>
+<span class="fc" id="L167">        var search = result.getRelationSearchReport();</span>
+<span class="fc bfc" id="L168" title="All 4 branches covered.">        if (search == null &amp;&amp; view != null) search = view.getRelationSearchReport();</span>
+<span class="pc bpc" id="L169" title="1 of 6 branches missed.">        boolean openRelations = architecture &amp;&amp; search != null &amp;&amp; !search.isSearchExhausted();</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        boolean hasScores = !result.getScores().isEmpty();</span>
+<span class="fc" id="L171">        var copilot = result.getCopilot();</span>
+<span class="pc bpc" id="L172" title="1 of 6 branches missed.">        boolean reportEvidence = hasScores || !result.getNodeAssessments().isEmpty()</span>
+<span class="pc bpc" id="L173" title="1 of 4 branches missed.">                || copilot != null &amp;&amp; (&quot;COMPLETED&quot;.equals(copilot.state()) || &quot;PARTIAL&quot;.equals(copilot.state()));</span>
+<span class="fc bfc" id="L174" title="All 6 branches covered.">        boolean hasOutput = missingArchitecture ? reportEvidence &amp;&amp; !selected.isEmpty()</span>
+<span class="pc bpc" id="L175" title="1 of 4 branches missed.">                : hasScores &amp;&amp; !&quot;ERROR&quot;.equals(result.getStatus());</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        String drawingNotice = unavailable.isEmpty() ? &quot;&quot; : &quot; Ohne Architekturdiagramm nicht lieferbar: &quot;</span>
+<span class="fc" id="L177">                + unavailable.stream().map(MailAnalysisCommand.Format::displayName).collect(Collectors.joining(&quot;, &quot;)) + &quot;.&quot;;</span>
+<span class="fc" id="L178">        StringBuilder summary = new StringBuilder();</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">        if (!hasOutput) {</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">            summary.append(missingArchitecture ? &quot;Die Analyse hat keine exportierbare Architektur geliefert.&quot;</span>
+<span class="fc" id="L181">                    : &quot;Die Analyse hat keine exportierbaren Bewertungen geliefert.&quot;).append(drawingNotice);</span>
+<span class="fc bfc" id="L182" title="All 4 branches covered.">            if (missingArchitecture &amp;&amp; !reportEvidence)</span>
+<span class="fc" id="L183">                summary.append(&quot; Es liegen keine auswertbaren Bewertungen oder Berichtsbefunde vor.&quot;);</span>
+<span class="fc" id="L184">            appendAssessmentSummary(summary, coverage, result);</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">            if (assessmentProblem != null) summary.append(&quot; &quot;).append(assessmentProblem);</span>
+<span class="pc bpc" id="L186" title="1 of 2 branches missed.">            if (openRelations) summary.append(&quot; Die Suche nach Beziehungen ist unvollständig.&quot;);</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">            if (questions.isEmpty()) {</span>
+<span class="pc bpc" id="L188" title="1 of 4 branches missed.">                if (coverage != null &amp;&amp; coverage.hasOpenEvaluations()) appendAssessmentRetry(summary);</span>
+<span class="fc" id="L189">                throw new Rejected(summary.toString());</span>
+            }
+<span class="fc" id="L191">            summary.insert(0, &quot;Die Analyse liefert einen Teilstand. &quot;).append(&quot; Diese Nachricht enthält keine Exportdateien.&quot;);</span>
+<span class="fc" id="L192">            return new MailAnalysisQueue.Outcome(withQuestions(summary, questions), List.of(), true, true);</span>
+        }
+<span class="pc bpc" id="L194" title="2 of 10 branches missed.">        boolean partial = missingArchitecture || !&quot;SUCCESS&quot;.equals(result.getStatus()) || !questions.isEmpty() || openRelations</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">                || coverage != null &amp;&amp; coverage.hasOpenEvaluations();</span>
+<span class="fc bfc" id="L196" title="All 4 branches covered.">        if (partial &amp;&amp; &quot;SUCCESS&quot;.equals(result.getStatus())) {</span>
+<span class="fc" id="L197">            result.setStatus(&quot;PARTIAL&quot;);</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">            if (result.getArchitectureView() != null) result.getArchitectureView().setAnalysisStatus(&quot;PARTIAL&quot;);</span>
+        }
+<span class="fc bfc" id="L200" title="All 2 branches covered.">        var notes = missingArchitecture ? missingArchitectureNotes(result, questions, openRelations) : List.&lt;String&gt;of();</span>
+<span class="fc bfc" id="L201" title="All 2 branches covered.">        var attachments = architecture ? architectureFiles(selected, result, requirementText, notes)</span>
+<span class="fc" id="L202">                : decisionFiles(command, result, requirementText, context);</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        summary.append(partial ? &quot;Die Analyse liefert einen Teilstand.&quot; : &quot;Die Analyse ist abgeschlossen.&quot;);</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">        if (missingArchitecture) {</span>
+<span class="fc" id="L205">            summary.append(&quot; Die angeforderten Berichte sind angehängt. Für diesen Analysestand ist kein Architekturdiagramm gespeichert.&quot;)</span>
+<span class="fc" id="L206">                    .append(drawingNotice);</span>
+<span class="fc" id="L207">        } else summary.append(&quot; Die angeforderten Exporte sind angehängt.&quot;);</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        if (architecture) {</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">            int elements = missingArchitecture ? 0 : view.getIncludedElements().size();</span>
+<span class="pc bpc" id="L210" title="1 of 4 branches missed.">            int relationships = missingArchitecture || view.getIncludedRelationships() == null</span>
+<span class="fc" id="L211">                    ? 0 : view.getIncludedRelationships().size();</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">            summary.append(&quot;\nArchitekturstand mit &quot;).append(elements).append(elements == 1 ? &quot; Element&quot; : &quot; Elementen&quot;)</span>
+<span class="pc bpc" id="L213" title="1 of 2 branches missed.">                    .append(&quot; und &quot;).append(relationships).append(relationships == 1 ? &quot; Beziehung.&quot; : &quot; Beziehungen.&quot;);</span>
+        }
+<span class="fc" id="L215">        appendAssessmentSummary(summary, coverage, result);</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">        if (assessmentProblem != null) summary.append(&quot;\n&quot;).append(assessmentProblem);</span>
+<span class="pc bpc" id="L217" title="1 of 2 branches missed.">        if (openRelations) summary.append(&quot;\nDie Suche nach Beziehungen ist unvollständig.&quot;);</span>
+<span class="fc bfc" id="L218" title="All 4 branches covered.">        if (partial &amp;&amp; questions.isEmpty()) {</span>
+<span class="pc bpc" id="L219" title="1 of 2 branches missed.">            if (openRelations) summary.append(&quot; Prüfen Sie die Beziehungen vor der fachlichen Freigabe.&quot;);</span>
+<span class="pc bpc" id="L220" title="1 of 4 branches missed.">            if (coverage != null &amp;&amp; coverage.hasOpenEvaluations()) {</span>
+<span class="fc" id="L221">                appendAssessmentRetry(summary);</span>
+<span class="pc bpc" id="L222" title="1 of 2 branches missed.">            } else if (missingArchitecture) {</span>
+<span class="fc" id="L223">                summary.append(&quot;\nPrüfen Sie die Zuordnungen im beigefügten Bericht, bevor Sie sie als Architektur übernehmen.&quot;);</span>
+            }
+        }
+<span class="fc" id="L226">        return new MailAnalysisQueue.Outcome(withQuestions(summary, questions), List.copyOf(attachments), true, partial);</span>
+    }
+
+    private List&lt;String&gt; missingArchitectureNotes(AnalysisResult result, List&lt;String&gt; questions, boolean openRelations) {
+<span class="pc bpc" id="L230" title="1 of 2 branches missed.">        boolean de = language == AnalysisLanguage.GERMAN;</span>
+<span class="fc" id="L231">        var notes = new ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L232" title="1 of 2 branches missed.">        notes.add(de ? &quot;Teilstand: Für diesen Analysestand ist kein Architekturdiagramm gespeichert.&quot;</span>
+<span class="nc" id="L233">                : &quot;Partial result: no architecture diagram was recorded for this analysis.&quot;);</span>
+<span class="fc" id="L234">        var coverage = recordedCoverage(result);</span>
+<span class="fc bfc" id="L235" title="All 2 branches covered.">        String detail = coverage == null ? null : coverage.assessmentProblem(result.getRecovery(), language);</span>
+<span class="fc bfc" id="L236" title="All 2 branches covered.">        if (detail != null) notes.add(detail);</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        if (coverage != null) notes.add(CatalogueCoverageSummary.compact(coverage, de));</span>
+<span class="pc bpc" id="L238" title="3 of 4 branches missed.">        if (openRelations) notes.add(de ? &quot;Die Suche nach Beziehungen ist unvollständig.&quot; : &quot;The relationship search is incomplete.&quot;);</span>
+<span class="pc bpc" id="L239" title="1 of 2 branches missed.">        questions.forEach(q -&gt; notes.add((de ? &quot;Offene Frage: &quot; : &quot;Open question: &quot;) + q));</span>
+<span class="fc" id="L240">        return notes;</span>
+    }
+
+    private static void appendAssessmentRetry(StringBuilder summary) {
+<span class="fc" id="L244">        summary.append(&quot;\nLassen Sie die offenen Bewertungen prüfen. Für einen neuen Durchlauf senden Sie&quot;</span>
+                + &quot; den vollständigen Anforderungstext erneut. Im Betreff können Sie die zu prüfenden Teiltaxonomien eingrenzen.&quot;);
+<span class="fc" id="L246">    }</span>
+
+    private static void appendAssessmentSummary(StringBuilder summary, AnalysisCoverage coverage, AnalysisResult result) {
+<span class="fc bfc" id="L249" title="All 2 branches covered.">        if (coverage != null) summary.append(&quot;\n&quot;).append(CatalogueCoverageSummary.compact(coverage, true));</span>
+<span class="fc bfc" id="L250" title="All 2 branches covered.">        else if (!result.getScores().isEmpty()) summary.append(&quot;\n&quot;).append(</span>
+<span class="fc" id="L251">                CatalogueCoverageSummary.recordedScoresWithoutCatalogueScope(result.getScores().size(), true));</span>
+<span class="fc" id="L252">        SiblingAssessmentReviewSummary.lines(result.activeSiblingAssessmentReviews(), true)</span>
+<span class="fc" id="L253">                .forEach(line -&gt; summary.append(&quot;\n&quot;).append(line));</span>
+<span class="fc" id="L254">    }</span>
+
+    private static AnalysisCoverage recordedCoverage(AnalysisResult result) {
+<span class="fc bfc" id="L257" title="All 2 branches covered.">        if (result.getAnalysisCoverage() != null) return result.getAnalysisCoverage();</span>
+<span class="fc" id="L258">        var view = result.getArchitectureView();</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">        return view == null ? null : view.getAnalysisCoverage();</span>
+    }
+
+    private static String withQuestions(StringBuilder summary, List&lt;String&gt; questions) {
+<span class="fc bfc" id="L263" title="All 2 branches covered.">        if (!questions.isEmpty()) {</span>
+<span class="fc" id="L264">            int shown = Math.min(8, questions.size());</span>
+<span class="fc" id="L265">            summary.append(&quot;\n\nFachliche Rückfragen (&quot;).append(shown).append(&quot; von &quot;).append(questions.size()).append(&quot;):&quot;);</span>
+<span class="fc bfc" id="L266" title="All 2 branches covered.">            for (int i = 0; i &lt; shown; i++) summary.append(&quot;\n&quot;).append(i + 1).append(&quot;. &quot;).append(questions.get(i));</span>
+<span class="fc" id="L267">            summary.append(&quot;\n\nFür eine erneute Analyse senden Sie eine neue E-Mail mit dem ursprünglichen Auftrag im Betreff &quot;</span>
+                    + &quot;und dem vollständigen, um Ihre Antworten ergänzten Anforderungstext. Sie erhalten einen neuen Statuslink.&quot;);
+        }
+<span class="fc" id="L270">        return summary.toString();</span>
+    }
+
+    private SystemRepository primaryRepository(String actor) {
+        try {
+<span class="fc" id="L275">            var primary = repositories.getPrimaryRepository();</span>
+<span class="pc bpc" id="L276" title="1 of 2 branches missed.">            if (!membership.canRead(primary, actor)) throw new Rejected(&quot;Die gemeinsame Taxonomie ist derzeit nicht verfügbar.&quot;);</span>
+<span class="fc" id="L277">            return primary;</span>
+<span class="fc" id="L278">        } catch (IllegalStateException | DataAccessException | CannotCreateTransactionException unavailable) {</span>
+<span class="fc" id="L279">            throw new SourceUnavailable();</span>
+        }
+    }
+
+    private AnalyzeRequirementCommand captureRequest(SystemRepository primary, WorkspaceContext context, AnalysisScope scope,
+            boolean architecture, String requirementText, BooleanSupplier sourceReady) {
+<span class="pc bpc" id="L285" title="1 of 2 branches missed.">        if (!sourceReady.getAsBoolean()) throw new SourceUnavailable();</span>
+        try {
+<span class="fc" id="L287">            scope.validateRoots(taxonomies.getRootCodes());</span>
+<span class="nc" id="L288">        } catch (IllegalArgumentException changed) {</span>
+<span class="nc" id="L289">            throw new Rejected(&quot;Eine ausgewählte Teiltaxonomie ist derzeit nicht verfügbar.&quot;);</span>
+<span class="fc" id="L290">        }</span>
+        AnalysisModelBinding source;
+        try {
+<span class="fc" id="L293">            source = admission.capturePrimary(primary, context.username(), scope);</span>
+<span class="fc" id="L294">        } catch (ResponseStatusException failure) {</span>
+<span class="fc bfc" id="L295" title="All 2 branches covered.">            if (HttpStatus.SERVICE_UNAVAILABLE.equals(failure.getStatusCode())) throw new SourceUnavailable();</span>
+<span class="fc" id="L296">            throw failure;</span>
+<span class="fc" id="L297">        }</span>
+<span class="fc" id="L298">        int maxNodes = Math.max(1, Math.min(1_000, settings.getInt(&quot;limits.max-architecture-nodes&quot;, 50)));</span>
+<span class="fc" id="L299">        return new AnalyzeRequirementCommand(requirementText, architecture, maxNodes, null, context.username(), context, null, scope)</span>
+<span class="fc" id="L300">                .withAnalysisLanguage(language).withModelBinding(source);</span>
+    }
+
+    private List&lt;MailAnalysisAttachment&gt; architectureFiles(List&lt;MailAnalysisCommand.Format&gt; selected, AnalysisResult result,
+            String requirementText, List&lt;String&gt; notes) {
+<span class="fc" id="L305">        RequirementArchitectureView view = result.getArchitectureView();</span>
+<span class="fc" id="L306">        boolean exportDrawing = selected.stream()</span>
+<span class="fc bfc" id="L307" title="All 2 branches covered.">                .anyMatch(format -&gt; format.architectureRoute() != MailAnalysisCommand.ArchitectureRoute.REPORT);</span>
+<span class="fc bfc" id="L308" title="All 2 branches covered.">        var diagram = exportDrawing ? diagrams.buildCurrentDiagram(view, language.value()) : null;</span>
+<span class="fc" id="L309">        var reasons = ExportFacade.elementReasons(view);</span>
+<span class="fc" id="L310">        var source = AnalysisDiagramSource.from(result);</span>
+<span class="fc" id="L311">        var options = new java.util.HashMap&lt;String, Object&gt;();</span>
+<span class="fc" id="L312">        options.put(&quot;elementReasons&quot;, reasons);</span>
+<span class="fc" id="L313">        options.put(&quot;locale&quot;, language.value());</span>
+<span class="fc" id="L314">        options.put(&quot;analysisSource&quot;, source);</span>
+<span class="fc" id="L315">        options.put(&quot;originalRequirementText&quot;, requirementText);</span>
+
+<span class="fc" id="L317">        var files = new ArrayList&lt;MailAnalysisAttachment&gt;();</span>
+<span class="fc" id="L318">        ReportRenderContext report = null;</span>
+<span class="fc" id="L319">        long total = 0;</span>
+<span class="fc bfc" id="L320" title="All 2 branches covered.">        for (var format : selected) {</span>
+            MailAnalysisAttachment file;
+<span class="pc bpc" id="L322" title="1 of 4 branches missed.">            switch (format.architectureRoute()) {</span>
+                case ARCHITECTURE_PDF -&gt; {
+<span class="fc" id="L324">                    byte[] bytes = pdf.renderAnalysis(layout.layout(diagram), source, reasons, locale, requirementText);</span>
+<span class="fc" id="L325">                    file = new MailAnalysisAttachment(&quot;requirement-architecture.pdf&quot;, &quot;application/pdf&quot;, bytes);</span>
+<span class="fc" id="L326">                }</span>
+                case REPORT -&gt; {
+<span class="fc bfc" id="L328" title="All 2 branches covered.">                    if (report == null) report = prepareArchitectureReport(result, requirementText, notes);</span>
+<span class="fc" id="L329">                    var renderer = renderers.report(MailAnalysisCommand.Mode.ARCHITECTURE, format)</span>
+<span class="pc" id="L330">                            .orElseThrow(() -&gt; new Rejected(&quot;Ein angefordertes Berichtsformat ist derzeit nicht verfügbar.&quot;));</span>
+<span class="fc" id="L331">                    var descriptor = renderer.descriptor();</span>
+<span class="fc" id="L332">                    file = new MailAnalysisAttachment(&quot;architecture-report.&quot; + descriptor.fileExtension(),</span>
+<span class="fc" id="L333">                            descriptor.contentType(), renderer.render(report).bytes());</span>
+<span class="fc" id="L334">                }</span>
+                case DIAGRAM -&gt; {
+<span class="fc" id="L336">                    var renderer = renderers.diagram(format)</span>
+<span class="pc" id="L337">                            .orElseThrow(() -&gt; new Rejected(&quot;Ein angefordertes Diagrammformat ist derzeit nicht verfügbar.&quot;));</span>
+<span class="fc" id="L338">                    var descriptor = renderer.descriptor();</span>
+<span class="fc" id="L339">                    var output = renderer.export(new ExportContext(diagram, options));</span>
+<span class="fc" id="L340">                    file = new MailAnalysisAttachment(&quot;requirement-architecture.&quot; + descriptor.fileExtension(),</span>
+<span class="fc" id="L341">                            descriptor.contentType(), output.bytes());</span>
+<span class="fc" id="L342">                }</span>
+<span class="nc" id="L343">                default -&gt; throw new IllegalStateException(&quot;Unknown architecture export route&quot;);</span>
+            }
+<span class="fc" id="L345">            total = include(files, file, total);</span>
+<span class="fc" id="L346">        }</span>
+<span class="fc" id="L347">        return files;</span>
+    }
+
+    private ReportRenderContext prepareArchitectureReport(AnalysisResult result, String requirementText, List&lt;String&gt; notes) {
+<span class="fc" id="L351">        var report = architectureReport.generateRetainedReport(result, requirementText);</span>
+<span class="pc bpc" id="L352" title="1 of 2 branches missed.">        Map&lt;String, String&gt; reasons = result.getReasons() == null ? Map.of() : result.getReasons();</span>
+<span class="fc" id="L353">        report.setNodeReasons(reasons);</span>
+<span class="fc" id="L354">        report.setAnalysisNotes(notes);</span>
+<span class="fc" id="L355">        report.setLanguageTag(language.value());</span>
+<span class="fc" id="L356">        return new ReportRenderContext(report, Map.of(&quot;language&quot;, language.value(), &quot;nodeReasons&quot;, reasons, &quot;retainedAnalysis&quot;, true));</span>
+    }
+
+    private List&lt;MailAnalysisAttachment&gt; decisionFiles(MailAnalysisCommand command, AnalysisResult result,
+            String requirementText, WorkspaceContext context) {
+<span class="fc" id="L361">        var scope = new AnalysisScope(Set.copyOf(command.taxonomyCodes()), AnalysisMode.TAXONOMIES_ONLY);</span>
+<span class="fc" id="L362">        var details = result.getScoreDetails();</span>
+<span class="fc" id="L363">        var reasons = scoreSemantics.enrichReasons(result.getReasons(), details, locale);</span>
+<span class="fc" id="L364">        var input = new DecisionRationaleReportService.DecisionAnalysisInput(requirementText, result.getEffectiveScores(),</span>
+<span class="fc" id="L365">                reasons, result.getProvider(), result.getStatus(), result.getDiscrepancies(), result.getProductCoverageGaps(),</span>
+<span class="fc" id="L366">                scope.selectedTree(result.getTree()), null, details, result.getAnalysisDurationMillis())</span>
+<span class="fc" id="L367">                .withRecordedReasons(result.getReasons()).withScope(scope, recordedCoverage(result))</span>
+<span class="fc" id="L368">                .withAnalysisReasonLength(result.getAnalysisReasonLength())</span>
+<span class="fc" id="L369">                .withNodeAssessments(result.getNodeAssessments()).withRequirementEvidence(result.getRequirementEvidence());</span>
+<span class="fc" id="L370">        var options = new DecisionReportOptions(DecisionReportOptions.Profile.COMPACT, scope.taxonomyRoots(),</span>
+<span class="fc" id="L371">                null, null, null, false);</span>
+
+        // Attribute exported reports to the mail adapter.
+<span class="fc" id="L374">        var reportContext = new WorkspaceContext(&quot;mail&quot;, context.workspaceId(), context.currentBranch(), context.repositoryId());</span>
+<span class="fc" id="L375">        var report = scoreSemantics.adapt(reports.generate(input, reportContext, result.getViewContext(), locale, options), details, locale)</span>
+<span class="fc" id="L376">                .withSiblingAssessmentReviews(result.activeSiblingAssessmentReviews());</span>
+<span class="fc bfc" id="L377" title="All 2 branches covered.">        if (result.getModelBinding() != null) report = report.withScope(report.scope().withModelBinding(result.getModelBinding()));</span>
+<span class="fc" id="L378">        var files = new ArrayList&lt;MailAnalysisAttachment&gt;();</span>
+<span class="fc" id="L379">        long total = 0;</span>
+<span class="fc bfc" id="L380" title="All 2 branches covered.">        for (var format : command.exports()) {</span>
+<span class="fc" id="L381">            var renderer = renderers.report(command.mode(), format)</span>
+<span class="pc" id="L382">                    .orElseThrow(() -&gt; new Rejected(&quot;Ein angefordertes Entscheidungsbaumformat ist derzeit nicht verfügbar.&quot;));</span>
+<span class="fc" id="L383">            var descriptor = renderer.descriptor();</span>
+<span class="fc" id="L384">            byte[] bytes = renderer.render(ReportRenderContext.ofPayload(report)).bytes();</span>
+<span class="fc" id="L385">            total = include(files, new MailAnalysisAttachment(&quot;decision-tree.&quot; + descriptor.fileExtension(),</span>
+<span class="fc" id="L386">                    descriptor.contentType(), bytes), total);</span>
+<span class="fc" id="L387">        }</span>
+<span class="fc" id="L388">        return files;</span>
+    }
+
+    private long include(List&lt;MailAnalysisAttachment&gt; files, MailAnalysisAttachment file, long previous) {
+<span class="fc" id="L392">        long total = previous + file.content().length;</span>
+<span class="pc bpc" id="L393" title="1 of 2 branches missed.">        if (file.content().length == 0) throw new Rejected(&quot;Ein angeforderter Export ist leer.&quot;);</span>
+<span class="fc bfc" id="L394" title="All 2 branches covered.">        if (total &gt; maxResultBytes) throw new Rejected(&quot;Die angeforderten Exporte sind zu groß für den E-Mail-Versand.&quot;);</span>
+<span class="fc" id="L395">        files.add(file);</span>
+<span class="fc" id="L396">        return total;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

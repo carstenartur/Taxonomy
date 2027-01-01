@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SourceWorkflow.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.usecase</a> &gt; <span class="el_source">SourceWorkflow.java</span></div><h1>SourceWorkflow.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.usecase;
+
+import com.taxonomy.dto.FunctionalDesign.Derivation;
+import com.taxonomy.dto.FunctionalDesign.Origin;
+import com.taxonomy.dto.FunctionalDesign.Step;
+import com.taxonomy.dto.RequirementDuty.Kind;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/** Provisional decompositions for a single clear obligation without a matching catalogue workflow.
+ * A proposed role is a question for the author. List order encodes neither control nor data flow. */
+<span class="fc" id="L15">record SourceWorkflow(List&lt;Action&gt; actions, String question) {</span>
+<span class="fc" id="L16">    private static final Pattern RESTRICTED = words(&quot;only|except|when|but|instead|mustn['’]t|can['’]t|&quot;</span>
+            + &quot;nur|außer|jedoch|aber|anstatt|ausschließlich|solange|sobald|unter der Bedingung&quot;);
+    // Exclusions can concern a dependency or explicitly prohibit a proposed action.
+<span class="fc" id="L19">    private static final Pattern EXCLUDED_ACTION = words(&quot;reply|replying|responding|reading|saving|sending|receiving|&quot;</span>
+            + &quot;checking|verifying|reopening|opening|signing|antwort\\p{L}*|lesen|speichern|senden|empfangen|prüfen|&quot;
+            + &quot;kontrollieren|öffnen|anmelden|anzumelden|berechtigungsprüfung&quot;);
+<span class="fc" id="L22">    private static final Pattern UNAUTHORIZED = words(&quot;nicht berechtigt\\p{L}*|unberechtigt\\p{L}*|unauthori[sz]ed&quot;);</span>
+<span class="fc" id="L23">    private static final Pattern PARTICIPANTS = words(</span>
+            &quot;zwei berechtigte (?:\\p{L}*konten|Personen|Nutzer|Mitglieder|Beschäftigte|Teilnehmende) müssen&quot;
+            + &quot;|two authori[sz]ed (?:\\p{L}+ )?(?:accounts|users|people|members|participants|employees|staff) (?:must|shall)&quot;);
+    private static final String SCOPE = &quot;(?:im (?:[\\p{L}-]+ ){0,2}[\\p{L}-]+ |in (?:the )?[\\p{L}-]+ mode,? )?&quot;;
+<span class="fc" id="L27">    private static final Pattern SESSION = Pattern.compile(&quot;(?iuU)&quot; + SCOPE + &quot;(?:&quot;</span>
+            + &quot;(?:muss (?:eine? )?berechtigte[rns]? \\p{L}+|(?:eine? )?berechtigte[rns]? \\p{L}+ muss)&quot;
+            + &quot; (?:eine |die )?(?:neue )?(Sitzung) (?:beginnen|starten|eröffnen)(?: können)?&quot;
+            + &quot;|(?:an? |the )?authori[sz]ed (?:user|users|person|member|members|staff) (?:must|shall) (?:be able to )?&quot;
+            + &quot;(?:start|begin|open) (?:a |the )?(?:new )?(session))[.,!]?\\s*&quot;);
+<span class="fc" id="L32">    private static final Pattern EXCHANGE = Pattern.compile(&quot;(?iuU) &quot; + SCOPE + &quot;(?:&quot;</span>
+            + &quot;(?:neue )?(\\p{L}*nachrichten) austauschen(?: können)?&quot;
+            + &quot;|(?:be able to )?exchange (?:new )?(?:chat |instant )?(messages))[.,!]?\\s*&quot;);
+<span class="fc" id="L35">    private static final Pattern DOCUMENT = Pattern.compile(&quot;(?iuU) (?:&quot;</span>
+            + &quot;(?:ein|das) (?:[\\p{L}-]+ ){0,3}\\p{L}*dokument lesen |(?:be able to )?read )&quot;);
+<span class="fc" id="L37">    private static final Pattern DOCUMENTATION = Pattern.compile(&quot;(?iuU)(?:das Modell muss .+ (?:enthalten|zeigen|darstellen)&quot;</span>
+            + &quot;|the model (?:must|shall) (?:include|show|depict) .+)[.!]?&quot;);
+
+    private static Pattern words(String pattern) {
+<span class="fc" id="L41">        return Pattern.compile(&quot;(?iuU)\\b(?:&quot; + pattern + &quot;)\\b&quot;);</span>
+    }
+
+<span class="fc" id="L44">    record Action(String actor, String role, String action, String object, String condition, Kind kind) {</span>
+        Step step(String id, SourceSpan span) {
+<span class="fc" id="L46">            return step(id, span, new Derivation(Origin.PATTERN));</span>
+        }
+
+        Step step(String id, SourceSpan span, Derivation derivation) {
+<span class="fc" id="L50">            return new Step(id, actor, role, action, object, &quot;&quot;, &quot;&quot;, condition, kind, span, derivation);</span>
+        }
+    }
+
+    static SourceWorkflow propose(SourceSpan span, Locale language) {
+<span class="fc" id="L55">        String text = span.exactText();</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        if (!FragmentWorkflow.eligible(text)) return null;</span>
+<span class="fc" id="L57">        boolean de = language.getLanguage().equals(&quot;de&quot;);</span>
+<span class="fc" id="L58">        var list = ReviewList.propose(text, de);</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (list != null) return list;</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (RESTRICTED.matcher(text).find()) return null;</span>
+<span class="fc" id="L61">        int separator = text.indexOf(';');</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        if (separator &gt;= 0) {</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">            if (separator != text.lastIndexOf(';')) return null;</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">            if (!FragmentWorkflow.required(text.substring(0, separator))) return null;</span>
+<span class="fc" id="L65">            var ban = AccessDenial.parse(text).orElse(null);</span>
+<span class="fc bfc" id="L66" title="All 4 branches covered.">            if (ban != null &amp;&amp; UNAUTHORIZED.matcher(ban.actor()).find()) return denial(ban, de);</span>
+            // Only a separate documentation duty can follow an otherwise complete obligation.
+<span class="fc bfc" id="L68" title="All 2 branches covered.">            if (!DOCUMENTATION.matcher(text.substring(separator + 1).strip()).matches()</span>
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">                    || !FragmentWorkflow.required(text.substring(separator + 1))) return null;</span>
+<span class="fc" id="L70">            text = text.substring(0, separator);</span>
+        }
+<span class="fc" id="L72">        var without = FragmentWorkflow.WITHOUT.matcher(text);</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        int boundary = without.find() ? without.start() : text.length();</span>
+<span class="fc" id="L74">        String duty = text.substring(0, boundary);</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        if (!FragmentWorkflow.required(duty)) return null;</span>
+<span class="fc" id="L76">        String condition = text.substring(boundary);</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        if (EXCLUDED_ACTION.matcher(condition).find()) return null;</span>
+<span class="fc" id="L78">        var session = SESSION.matcher(duty);</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (session.matches()) {</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            String object = session.group(1) == null ? session.group(2) : session.group(1);</span>
+<span class="fc" id="L81">            return new SourceWorkflow(List.of(</span>
+<span class="fc" id="L82">                    action(de, object, condition, &quot;Anfragende Seite&quot;, &quot;Requester&quot;, &quot;Sitzung anfordern&quot;, &quot;Request session&quot;),</span>
+<span class="fc" id="L83">                    action(de, object, condition, &quot;Zugangsprüfung&quot;, &quot;Verifier&quot;, &quot;Berechtigung prüfen&quot;, &quot;Check eligibility&quot;),</span>
+<span class="fc" id="L84">                    action(de, object, condition, &quot;Anmeldung&quot;, &quot;Sign-in&quot;, &quot;Sitzung eröffnen&quot;, &quot;Start session&quot;)),</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">                    de ? &quot;Wer prüft vor der Anmeldung die Berechtigung und woran erkennt die Person den erfolgreichen Sitzungsbeginn?&quot;</span>
+<span class="fc" id="L86">                       : &quot;Who checks eligibility before sign-in and how can the user tell that the session has started?&quot;);</span>
+        }
+<span class="fc" id="L88">        var participants = PARTICIPANTS.matcher(duty);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (!participants.lookingAt()) return null;</span>
+<span class="fc" id="L90">        String predicate = duty.substring(participants.end());</span>
+<span class="fc" id="L91">        var exchange = EXCHANGE.matcher(predicate);</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (exchange.matches()) {</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">            String object = exchange.group(1) == null ? exchange.group(2) : exchange.group(1);</span>
+<span class="fc" id="L94">            return new SourceWorkflow(List.of(</span>
+<span class="fc" id="L95">                    action(de, object, condition, &quot;Sendende Seite&quot;, &quot;Sender&quot;, &quot;Nachricht senden&quot;, &quot;Send message&quot;),</span>
+<span class="fc" id="L96">                    action(de, object, condition, &quot;Empfangende Seite&quot;, &quot;Recipient&quot;, &quot;Nachricht empfangen&quot;, &quot;Receive message&quot;),</span>
+<span class="fc" id="L97">                    action(de, object, condition, &quot;Empfangende Seite&quot;, &quot;Recipient&quot;, &quot;Auf Nachricht antworten&quot;, &quot;Reply to message&quot;),</span>
+<span class="fc" id="L98">                    action(de, object, condition, &quot;Sendende Seite&quot;, &quot;Sender&quot;, &quot;Antwort lesen&quot;, &quot;Read reply&quot;)),</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">                    de ? &quot;Wer sendet die erste Nachricht, wer antwortet und wie lässt sich die Antwort demselben Gespräch zuordnen?&quot;</span>
+<span class="fc" id="L100">                       : &quot;Who initiates the exchange, who replies and how is the reply linked to the same conversation?&quot;);</span>
+        }
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (!DOCUMENT.matcher(predicate).lookingAt()) return null;</span>
+<span class="fc" id="L103">        String object = FragmentWorkflow.sharedDocument(duty);</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        if (object.isEmpty()) return null;</span>
+<span class="fc" id="L105">        return new SourceWorkflow(List.of(</span>
+<span class="fc" id="L106">                action(de, object, condition, &quot;Lesende Seite&quot;, &quot;Reader&quot;, &quot;Dokumentstand lesen&quot;, &quot;Read document version&quot;),</span>
+<span class="fc" id="L107">                action(de, object, condition, &quot;Bearbeitende Seite&quot;, &quot;Editor&quot;, &quot;Gemeinsame Änderung speichern&quot;, &quot;Save shared change&quot;),</span>
+<span class="fc" id="L108">                action(de, object, condition, &quot;Prüfende Seite&quot;, &quot;Verifier&quot;, &quot;Gespeicherten Stand erneut öffnen&quot;, &quot;Reopen saved version&quot;)),</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">                de ? &quot;Wer speichert die Änderung und wer prüft beim erneuten Öffnen, ob beide denselben Stand sehen?&quot;</span>
+<span class="fc" id="L110">                   : &quot;Who saves the change and who checks whether both participants see the same version on reopening?&quot;);</span>
+    }
+
+    private static Action action(boolean de, String object, String condition, String roleDe, String roleEn,
+            String actionDe, String actionEn) {
+<span class="fc bfc" id="L115" title="All 4 branches covered.">        return new Action(&quot;&quot;, de ? roleDe : roleEn, de ? actionDe : actionEn, object, condition, Kind.FUNCTION);</span>
+    }
+
+    private static SourceWorkflow denial(AccessDenial ban, boolean de) {
+<span class="fc" id="L119">        var actions = new ArrayList&lt;Action&gt;();</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        for (String object : ban.objects()) {</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">            for (var operation : ban.operations()) {</span>
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">                actions.add(new Action(ban.actor(), de ? &quot;Anfragende Seite&quot; : &quot;Requester&quot;,</span>
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">                        de ? operation.german : operation.english, object, &quot;&quot;, Kind.PROHIBITION));</span>
+<span class="fc" id="L124">            }</span>
+<span class="fc" id="L125">        }</span>
+<span class="fc" id="L126">        return new SourceWorkflow(List.copyOf(actions),</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">                de ? &quot;Wer prüft die Berechtigung und wie wird die Ablehnung je Objekt und Vorgang nachgewiesen?&quot;</span>
+<span class="fc" id="L128">                   : &quot;Who checks permission and how is denial demonstrated for each object and operation?&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

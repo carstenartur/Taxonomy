@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitecturePipelineInvariantValidator.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-architecture</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.architecture.pipeline</a> &gt; <span class="el_source">ArchitecturePipelineInvariantValidator.java</span></div><h1>ArchitecturePipelineInvariantValidator.java</h1><pre class="source lang-java linenums">package com.taxonomy.architecture.pipeline;
+
+import com.taxonomy.dto.RequirementAnchor;
+import com.taxonomy.dto.RequirementElementView;
+import com.taxonomy.dto.RequirementRelationshipView;
+import org.springframework.stereotype.Component;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Validates cross-step invariants after each architecture pipeline stage and
+ * before the final view is returned. A faulty custom step therefore fails at
+ * the point where it corrupts the shared context instead of producing a
+ * plausible but inconsistent architecture result.
+ */
+@Component
+<span class="fc" id="L19">public class ArchitecturePipelineInvariantValidator {</span>
+
+    public void afterStep(ArchitecturePipelineStep step, ArchitectureViewContext context) {
+<span class="pc bpc" id="L22" title="1 of 2 branches missed.">        if (step == null) {</span>
+<span class="nc" id="L23">            throw new IllegalStateException(&quot;Architecture pipeline executed a null step&quot;);</span>
+        }
+<span class="fc" id="L25">        validateCollections(context, step.id());</span>
+<span class="fc" id="L26">        validateAnchors(context.getAnchors(), step.id());</span>
+<span class="fc" id="L27">        validateElements(context.getElements(), step.id());</span>
+<span class="fc" id="L28">        validateRelationships(context.getRelationships(), step.id());</span>
+<span class="pc bpc" id="L29" title="1 of 4 branches missed.">        if (context.hasRelationRestrictions() &amp;&amp; !context.getRelationships().isEmpty()) {</span>
+<span class="fc" id="L30">            var roots = context.elementRoots();</span>
+<span class="pc bpc" id="L31" title="1 of 2 branches missed.">            for (var relation : context.getRelationships()) {</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">                if (!context.admitsRelation(relation.getSourceCode(), roots.get(relation.getSourceCode()),</span>
+<span class="fc" id="L33">                        relation.getRelationType(), relation.getTargetCode(), roots.get(relation.getTargetCode()))) {</span>
+<span class="fc" id="L34">                    throw new IllegalStateException(&quot;Architecture step '%s' produced a relationship outside the binding profile: %s %s %s&quot;</span>
+<span class="fc" id="L35">                            .formatted(step.id(), relation.getSourceCode(), relation.getRelationType(), relation.getTargetCode()));</span>
+                }
+<span class="fc" id="L37">            }</span>
+        }
+
+<span class="fc bfc" id="L40" title="All 4 branches covered.">        if (step.order() &gt;= 700 &amp;&amp; context.getMaxArchitectureNodes() &gt; 0</span>
+<span class="pc bpc" id="L41" title="1 of 2 branches missed.">                &amp;&amp; context.getElements().size() &gt; context.getMaxArchitectureNodes()) {</span>
+<span class="nc" id="L42">            throw new IllegalStateException(</span>
+                    &quot;Pipeline invariant failed after '%s': %d elements exceed maxArchitectureNodes=%d&quot;
+<span class="nc" id="L44">                            .formatted(step.id(), context.getElements().size(),</span>
+<span class="nc" id="L45">                                    context.getMaxArchitectureNodes()));</span>
+        }
+<span class="fc" id="L47">    }</span>
+
+    public void beforeReturn(ArchitectureViewContext context) {
+<span class="fc" id="L50">        validateCollections(context, &quot;finalization&quot;);</span>
+<span class="fc" id="L51">        validateAnchors(context.getAnchors(), &quot;finalization&quot;);</span>
+<span class="fc" id="L52">        validateElements(context.getElements(), &quot;finalization&quot;);</span>
+<span class="fc" id="L53">        validateRelationships(context.getRelationships(), &quot;finalization&quot;);</span>
+
+<span class="fc" id="L55">        Set&lt;String&gt; elementCodes = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        for (RequirementElementView element : context.getElements()) {</span>
+<span class="fc" id="L57">            elementCodes.add(element.getNodeCode());</span>
+<span class="fc" id="L58">        }</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        for (RequirementRelationshipView relationship : context.getRelationships()) {</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">            if (!elementCodes.contains(relationship.getSourceCode())</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">                    || !elementCodes.contains(relationship.getTargetCode())) {</span>
+<span class="fc" id="L62">                throw new IllegalStateException(</span>
+                        &quot;Pipeline invariant failed during finalization: relation %s -&gt; %s references an element outside the view&quot;
+<span class="fc" id="L64">                                .formatted(relationship.getSourceCode(), relationship.getTargetCode()));</span>
+            }
+<span class="fc" id="L66">        }</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        for (RequirementAnchor anchor : context.getAnchors()) {</span>
+<span class="pc bpc" id="L68" title="1 of 2 branches missed.">            if (!elementCodes.contains(anchor.getNodeCode())) {</span>
+<span class="nc" id="L69">                throw new IllegalStateException(</span>
+                        &quot;Pipeline invariant failed during finalization: anchor %s is absent from included elements&quot;
+<span class="nc" id="L71">                                .formatted(anchor.getNodeCode()));</span>
+            }
+<span class="fc" id="L73">        }</span>
+<span class="fc" id="L74">    }</span>
+
+    private void validateCollections(ArchitectureViewContext context, String phase) {
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">        if (context == null) {</span>
+<span class="nc" id="L78">            throw new IllegalStateException(&quot;Pipeline invariant failed after '&quot; + phase + &quot;': context is null&quot;);</span>
+        }
+<span class="pc bpc" id="L80" title="2 of 4 branches missed.">        if (context.getAnchors() == null || context.getElements() == null</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">                || context.getRelationships() == null) {</span>
+<span class="nc" id="L82">            throw new IllegalStateException(</span>
+                    &quot;Pipeline invariant failed after '%s': anchors, elements and relationships must not be null&quot;
+<span class="nc" id="L84">                            .formatted(phase));</span>
+        }
+<span class="fc" id="L86">    }</span>
+
+    private void validateAnchors(List&lt;RequirementAnchor&gt; anchors, String phase) {
+<span class="fc" id="L89">        Set&lt;String&gt; seen = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        for (RequirementAnchor anchor : anchors) {</span>
+<span class="pc bpc" id="L91" title="2 of 4 branches missed.">            if (anchor == null || isBlank(anchor.getNodeCode())) {</span>
+<span class="nc" id="L92">                throw new IllegalStateException(</span>
+                        &quot;Pipeline invariant failed after '%s': anchor code must not be blank&quot;
+<span class="nc" id="L94">                                .formatted(phase));</span>
+            }
+<span class="pc bpc" id="L96" title="1 of 2 branches missed.">            if (!seen.add(anchor.getNodeCode())) {</span>
+<span class="nc" id="L97">                throw new IllegalStateException(</span>
+                        &quot;Pipeline invariant failed after '%s': duplicate anchor %s&quot;
+<span class="nc" id="L99">                                .formatted(phase, anchor.getNodeCode()));</span>
+            }
+<span class="fc" id="L101">        }</span>
+<span class="fc" id="L102">    }</span>
+
+    private void validateElements(List&lt;RequirementElementView&gt; elements, String phase) {
+<span class="fc" id="L105">        Set&lt;String&gt; seen = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        for (RequirementElementView element : elements) {</span>
+<span class="pc bpc" id="L107" title="2 of 4 branches missed.">            if (element == null || isBlank(element.getNodeCode())) {</span>
+<span class="nc" id="L108">                throw new IllegalStateException(</span>
+                        &quot;Pipeline invariant failed after '%s': element code must not be blank&quot;
+<span class="nc" id="L110">                                .formatted(phase));</span>
+            }
+<span class="fc bfc" id="L112" title="All 2 branches covered.">            if (!seen.add(element.getNodeCode())) {</span>
+<span class="fc" id="L113">                throw new IllegalStateException(</span>
+                        &quot;Pipeline invariant failed after '%s': duplicate element %s&quot;
+<span class="fc" id="L115">                                .formatted(phase, element.getNodeCode()));</span>
+            }
+<span class="pc bpc" id="L117" title="2 of 4 branches missed.">            if (!Double.isFinite(element.getRelevance()) || element.getRelevance() &lt; 0) {</span>
+<span class="nc" id="L118">                throw new IllegalStateException(</span>
+                        &quot;Pipeline invariant failed after '%s': invalid relevance for %s&quot;
+<span class="nc" id="L120">                                .formatted(phase, element.getNodeCode()));</span>
+            }
+<span class="pc bpc" id="L122" title="2 of 4 branches missed.">            if (element.getHopDistance() &lt; 0 || element.getDirectLlmScore() &lt; 0</span>
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">                    || element.getDirectLlmScore() &gt; 100) {</span>
+<span class="nc" id="L124">                throw new IllegalStateException(</span>
+                        &quot;Pipeline invariant failed after '%s': invalid score/hop values for %s&quot;
+<span class="nc" id="L126">                                .formatted(phase, element.getNodeCode()));</span>
+            }
+<span class="fc" id="L128">        }</span>
+<span class="fc" id="L129">    }</span>
+
+    private void validateRelationships(List&lt;RequirementRelationshipView&gt; relationships, String phase) {
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        for (RequirementRelationshipView relationship : relationships) {</span>
+<span class="pc bpc" id="L133" title="2 of 4 branches missed.">            if (relationship == null || isBlank(relationship.getSourceCode())</span>
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">                    || isBlank(relationship.getTargetCode())</span>
+<span class="pc bpc" id="L135" title="1 of 2 branches missed.">                    || isBlank(relationship.getRelationType())) {</span>
+<span class="nc" id="L136">                throw new IllegalStateException(</span>
+                        &quot;Pipeline invariant failed after '%s': relation endpoints and type must not be blank&quot;
+<span class="nc" id="L138">                                .formatted(phase));</span>
+            }
+<span class="pc bpc" id="L140" title="1 of 2 branches missed.">            if (!Double.isFinite(relationship.getPropagatedRelevance())</span>
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">                    || relationship.getPropagatedRelevance() &lt; 0</span>
+<span class="pc bpc" id="L142" title="1 of 2 branches missed.">                    || relationship.getHopDistance() &lt; 0</span>
+<span class="pc bpc" id="L143" title="1 of 2 branches missed.">                    || relationship.getConfidence() &lt; 0</span>
+<span class="pc bpc" id="L144" title="1 of 2 branches missed.">                    || relationship.getConfidence() &gt; 1) {</span>
+<span class="nc" id="L145">                throw new IllegalStateException(</span>
+                        &quot;Pipeline invariant failed after '%s': invalid values for relation %s -&gt; %s&quot;
+<span class="nc" id="L147">                                .formatted(phase, relationship.getSourceCode(), relationship.getTargetCode()));</span>
+            }
+<span class="fc" id="L149">        }</span>
+<span class="fc" id="L150">    }</span>
+
+    private boolean isBlank(String value) {
+<span class="pc bpc" id="L153" title="2 of 4 branches missed.">        return value == null || value.isBlank();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>GraphStructureTraversal.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-architecture</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.architecture.service</a> &gt; <span class="el_source">GraphStructureTraversal.java</span></div><h1>GraphStructureTraversal.java</h1><pre class="source lang-java linenums">package com.taxonomy.architecture.service;
+
+import com.taxonomy.architecture.service.GraphSnapshotReadService.SnapshotNode;
+import com.taxonomy.dto.GraphNodeEvidence;
+import com.taxonomy.dto.GraphQueryEvidence;
+import com.taxonomy.dto.GraphStructureView;
+import com.taxonomy.dto.GraphStructureView.Direction;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiFunction;
+
+/** Unweighted breadth-first traversal. Visit a vertex once but retain every distinct projected edge. */
+final class GraphStructureTraversal {
+    private GraphStructureTraversal() { }
+
+    /** The caller owns the projection. Resolve evidence only for edges reached within the hop limit. */
+    static &lt;E&gt; GraphStructureView traverse(Map&lt;String, SnapshotNode&gt; labels, String origin, Direction direction,
+                                          GraphQueryEvidence proof, Map&lt;String, List&lt;E&gt;&gt; adjacency,
+                                          BiFunction&lt;E, Integer, GraphStructureView.Edge&gt; describe) {
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        boolean outgoing = direction == Direction.DOWNSTREAM;</span>
+<span class="fc" id="L25">        int limit = proof.effectiveMaxHops();</span>
+
+<span class="fc" id="L27">        record Visit(String code, int distance) { }</span>
+<span class="fc" id="L28">        var pending = new ArrayDeque&lt;Visit&gt;();</span>
+<span class="fc" id="L29">        var seen = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L30">        var nodes = new ArrayList&lt;GraphStructureView.Node&gt;();</span>
+<span class="fc" id="L31">        var edges = new ArrayList&lt;GraphStructureView.Edge&gt;();</span>
+<span class="fc" id="L32">        seen.add(origin);</span>
+<span class="fc" id="L33">        pending.add(new Visit(origin, 0));</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        while (!pending.isEmpty()) {</span>
+<span class="fc" id="L35">            var visit = pending.remove();</span>
+<span class="fc" id="L36">            int hop = visit.distance() + 1;</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">            for (var relation : adjacency.getOrDefault(visit.code(), List.of())) {</span>
+                // Even when following incoming edges, preserve the original source and target.
+<span class="fc" id="L39">                var edge = describe.apply(relation, hop);</span>
+<span class="fc" id="L40">                edges.add(edge);</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">                String code = outgoing ? edge.targetCode() : edge.sourceCode();</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">                if (!seen.add(code)) continue;</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">                if (hop &lt; limit) pending.add(new Visit(code, hop));</span>
+<span class="fc" id="L44">                var node = labels.get(code);</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">                var evidence = new GraphNodeEvidence(node == null ? &quot;SELECTED_RELATION_ENDPOINT&quot;</span>
+<span class="pc bpc" id="L46" title="1 of 2 branches missed.">                        : &quot;SELECTED_DSL_ELEMENT&quot;, proof.commitId(), node != null);</span>
+<span class="pc bpc" id="L47" title="3 of 4 branches missed.">                nodes.add(new GraphStructureView.Node(code, node == null || node.title() == null ? code : node.title(),</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">                        node == null ? &quot;&quot; : node.taxonomyRoot(), hop, evidence));</span>
+<span class="fc" id="L49">            }</span>
+<span class="fc" id="L50">        }</span>
+<span class="fc" id="L51">        return new GraphStructureView(proof, origin, direction, limit, nodes, edges);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

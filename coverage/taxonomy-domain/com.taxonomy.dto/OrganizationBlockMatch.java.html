@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>OrganizationBlockMatch.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">OrganizationBlockMatch.java</span></div><h1>OrganizationBlockMatch.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.taxonomy.reformulation.Statement.SourceSpan;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * An advisory, closed graph from a published block in the admitted model.
+ * The quote explains retrieval, never installation, acceptance or satisfaction of a policy.
+ */
+public record OrganizationBlockMatch(String blockId, String version, String title, String digest,
+        String repositoryId, String modelSha256, String targetOrgId, String ruleOrgId, String policy,
+        SourceSpan evidence, List&lt;Element&gt; elements, List&lt;Relation&gt; relations,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        InstancePlan instancePlan) {
+    public static final int MAX_BLOCKS = 3;
+    public static final int MAX_ELEMENTS = 8;
+    public static final int MAX_RELATIONS = 12;
+    public static final int MAX_TITLE = 256;
+    public static final int MAX_EVIDENCE = 512;
+
+    /** Historical suggestions contain catalogue relevance only and cannot be installed as an instance plan. */
+    public OrganizationBlockMatch(String blockId, String version, String title, String digest,
+            String repositoryId, String modelSha256, String targetOrgId, String ruleOrgId, String policy,
+            SourceSpan evidence, List&lt;Element&gt; elements, List&lt;Relation&gt; relations) {
+<span class="fc" id="L29">        this(blockId, version, title, digest, repositoryId, modelSha256, targetOrgId, ruleOrgId, policy,</span>
+                evidence, elements, relations, null);
+<span class="fc" id="L31">    }</span>
+
+    /** Original component identities remain independent of the catalogue entries used to retrieve the block. */
+    public record Member(String id, String code, String catalogueUuid, String type, String title, boolean interfaceElement) {
+<span class="fc" id="L35">        public Member {</span>
+<span class="fc" id="L36">            identifier(id); requireText(code, 256); requireText(type, 128); requireText(title, MAX_TITLE);</span>
+<span class="fc" id="L37">            catalogueUuid = CatalogueSourceUuids.normalize(catalogueUuid);</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">            if (catalogueUuid == null) throw new IllegalArgumentException(&quot;An instance member needs its exact catalogue UUID&quot;);</span>
+<span class="fc" id="L39">        }</span>
+    }
+
+    /** A rejection constrains only these original, directed endpoints, never every instance of a capability. */
+    public record InstanceRelation(String sourceId, String type, String targetId, String status) {
+<span class="fc" id="L44">        public InstanceRelation {</span>
+<span class="fc" id="L45">            identifier(sourceId); identifier(targetId);</span>
+<span class="fc" id="L46">            com.taxonomy.model.RelationType.valueOf(type);</span>
+<span class="pc bpc" id="L47" title="2 of 4 branches missed.">            if (sourceId.equals(targetId) || !Set.of(&quot;proposed&quot;, &quot;rejected&quot;).contains(status))</span>
+<span class="nc" id="L48">                throw new IllegalArgumentException(&quot;Invalid instance relationship&quot;);</span>
+<span class="fc" id="L49">        }</span>
+<span class="fc" id="L50">        public String key() { return sourceId + &quot; &quot; + type + &quot; &quot; + targetId; }</span>
+    }
+
+    /** Frozen source coordinates; adoption must reopen and verify this model, not a current block with the same name. */
+    public record InstancePlan(String workspaceScopeKey, String branch, String commit, Long semanticRevision,
+                               List&lt;Member&gt; members, List&lt;InstanceRelation&gt; relations) {
+<span class="fc" id="L56">        public InstancePlan {</span>
+<span class="fc" id="L57">            requireText(workspaceScopeKey, 255); requireText(branch, 255);</span>
+<span class="pc bpc" id="L58" title="3 of 8 branches missed.">            if (commit == null || !commit.matches(&quot;[0-9a-f]{40}&quot;) || semanticRevision != null &amp;&amp; semanticRevision &lt; 0)</span>
+<span class="nc" id="L59">                throw new IllegalArgumentException(&quot;An instance plan needs an exact source version&quot;);</span>
+<span class="fc" id="L60">            members = List.copyOf(members); relations = List.copyOf(relations);</span>
+<span class="fc" id="L61">            var ids = members.stream().map(Member::id).collect(Collectors.toSet());</span>
+<span class="pc bpc" id="L62" title="3 of 6 branches missed.">            if (members.isEmpty() || members.size() &gt; MAX_ELEMENTS || members.size() != ids.size()</span>
+<span class="pc bpc" id="L63" title="2 of 4 branches missed.">                    || relations.size() &gt; MAX_RELATIONS || relations.stream().map(InstanceRelation::key).distinct().count() != relations.size()</span>
+<span class="pc bpc" id="L64" title="3 of 6 branches missed.">                    || relations.stream().anyMatch(edge -&gt; !ids.contains(edge.sourceId()) || !ids.contains(edge.targetId())))</span>
+<span class="nc" id="L65">                throw new IllegalArgumentException(&quot;An instance plan must be a bounded, closed graph with distinct member identities&quot;);</span>
+<span class="fc" id="L66">        }</span>
+    }
+
+    private static void identifier(String value) {
+<span class="pc bpc" id="L70" title="3 of 6 branches missed.">        if (value == null || value.length() &gt; 128 || !value.matches(&quot;[A-Za-z0-9][A-Za-z0-9_.-]*&quot;))</span>
+<span class="nc" id="L71">            throw new IllegalArgumentException(&quot;Invalid instance member identity&quot;);</span>
+<span class="fc" id="L72">    }</span>
+
+    public record Element(String code, String type, String title, boolean interfaceElement) {
+<span class="fc" id="L75">        public Element {</span>
+<span class="fc" id="L76">            requireText(code, 256);</span>
+<span class="fc" id="L77">            requireText(type, 128);</span>
+<span class="fc" id="L78">            requireText(title, MAX_TITLE);</span>
+<span class="fc" id="L79">        }</span>
+    }
+
+    public record Relation(String sourceCode, String type, String targetCode) {
+<span class="fc" id="L83">        public Relation {</span>
+<span class="fc" id="L84">            requireText(sourceCode, 256);</span>
+<span class="fc" id="L85">            requireText(targetCode, 256);</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">            if (sourceCode.equals(targetCode)) throw new IllegalArgumentException(&quot;Invalid published block relationship&quot;);</span>
+<span class="fc" id="L87">            com.taxonomy.model.RelationType.valueOf(type);</span>
+<span class="fc" id="L88">        }</span>
+        public boolean rejectedBy(Set&lt;CandidateCohort.RejectedRelation&gt; rejected) {
+<span class="fc" id="L90">            return rejected.contains(new CandidateCohort.RejectedRelation(sourceCode, targetCode, type));</span>
+        }
+    }
+
+<span class="fc" id="L94">    public OrganizationBlockMatch {</span>
+<span class="fc" id="L95">        requireText(blockId, 80);</span>
+<span class="fc" id="L96">        requireText(version, 64);</span>
+<span class="fc" id="L97">        requireText(title, MAX_TITLE);</span>
+<span class="fc" id="L98">        requireText(repositoryId, 255);</span>
+<span class="fc" id="L99">        requireText(targetOrgId, 256);</span>
+<span class="fc" id="L100">        requireText(ruleOrgId, 256);</span>
+<span class="pc bpc" id="L101" title="4 of 8 branches missed.">        if (!Set.of(&quot;PREFER&quot;, &quot;REQUIRE&quot;).contains(policy) || digest == null || !digest.matches(&quot;[0-9a-f]{64}&quot;)</span>
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">                || modelSha256 == null || !modelSha256.matches(&quot;[0-9a-f]{64}&quot;))</span>
+<span class="nc" id="L103">            throw new IllegalArgumentException(&quot;Invalid published block identity or policy&quot;);</span>
+<span class="fc" id="L104">        requireText(evidence.exactText(), MAX_EVIDENCE);</span>
+<span class="fc" id="L105">        elements = List.copyOf(elements);</span>
+<span class="fc" id="L106">        relations = List.copyOf(relations);</span>
+<span class="fc" id="L107">        Set&lt;String&gt; codes = elements.stream().map(Element::code).collect(Collectors.toSet());</span>
+<span class="pc bpc" id="L108" title="3 of 6 branches missed.">        if (elements.isEmpty() || elements.size() &gt; MAX_ELEMENTS || elements.size() != codes.size()</span>
+<span class="pc bpc" id="L109" title="2 of 4 branches missed.">                || relations.size() &gt; MAX_RELATIONS || relations.size() != Set.copyOf(relations).size()</span>
+<span class="pc bpc" id="L110" title="3 of 6 branches missed.">                || relations.stream().anyMatch(edge -&gt; !codes.contains(edge.sourceCode()) || !codes.contains(edge.targetCode())))</span>
+<span class="nc" id="L111">            throw new IllegalArgumentException(&quot;A published suggestion must be a bounded, closed graph&quot;);</span>
+<span class="pc bpc" id="L112" title="1 of 4 branches missed.">        if (instancePlan != null &amp;&amp; !codes.equals(instancePlan.members().stream().map(Member::code).collect(Collectors.toSet())))</span>
+<span class="nc" id="L113">            throw new IllegalArgumentException(&quot;Instance members must retain the suggestion's catalogue references&quot;);</span>
+<span class="fc" id="L114">    }</span>
+
+    private static void requireText(String value, int max) {
+<span class="pc bpc" id="L117" title="3 of 6 branches missed.">        if (value == null || value.isBlank() || value.length() &gt; max)</span>
+<span class="nc" id="L118">            throw new IllegalArgumentException(&quot;Invalid organization block metadata&quot;);</span>
+<span class="fc" id="L119">    }</span>
+
+    public void requireModel(AnalysisModelBinding model) {
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        if (!belongsTo(model)) throw new IllegalArgumentException(&quot;Organization block outside the admitted architecture&quot;);</span>
+<span class="fc" id="L123">    }</span>
+
+    boolean belongsTo(AnalysisModelBinding model) {
+<span class="pc bpc" id="L126" title="2 of 6 branches missed.">        return model != null &amp;&amp; model.scope().includesRelations() &amp;&amp; model.scope().architectureFragments()</span>
+<span class="pc bpc" id="L127" title="2 of 4 branches missed.">                &amp;&amp; repositoryId.equals(model.repositoryId()) &amp;&amp; modelSha256.equals(model.modelSha256())</span>
+<span class="pc bpc" id="L128" title="2 of 4 branches missed.">                &amp;&amp; targetOrgId.equals(model.briefFields().get(&quot;targetOrganizationId&quot;))</span>
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">                &amp;&amp; (instancePlan == null || instancePlan.workspaceScopeKey().equals(model.workspaceScopeKey())</span>
+<span class="pc bpc" id="L130" title="2 of 4 branches missed.">                        &amp;&amp; instancePlan.branch().equals(model.branch()) &amp;&amp; instancePlan.commit().equals(model.commit())</span>
+<span class="pc bpc" id="L131" title="1 of 2 branches missed.">                        &amp;&amp; Objects.equals(instancePlan.semanticRevision(), model.semanticRevision())</span>
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">                        &amp;&amp; instancePlan.relations().stream().noneMatch(edge -&gt; model.excludedRelationTypes().contains(edge.type())))</span>
+<span class="pc bpc" id="L133" title="1 of 2 branches missed.">                &amp;&amp; relations.stream().noneMatch(edge -&gt; model.excludedRelationTypes().contains(edge.type()));</span>
+    }
+
+    static List&lt;OrganizationBlockMatch&gt; checked(List&lt;OrganizationBlockMatch&gt; matches) {
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        var result = matches == null ? List.&lt;OrganizationBlockMatch&gt;of() : List.copyOf(matches);</span>
+<span class="pc bpc" id="L138" title="2 of 4 branches missed.">        if (result.size() &gt; MAX_BLOCKS || result.stream().map(OrganizationBlockMatch::digest).distinct().count() != result.size())</span>
+<span class="nc" id="L139">            throw new IllegalArgumentException(&quot;Invalid published block selection&quot;);</span>
+<span class="fc" id="L140">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

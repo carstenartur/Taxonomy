@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>GeneratedDiagnosticText.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">GeneratedDiagnosticText.java</span></div><h1>GeneratedDiagnosticText.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.List;
+import java.util.stream.Collectors;
+import com.taxonomy.dto.RequirementElementView;
+import java.util.regex.Pattern;
+
+/** Display translations for recognized generated diagnostics, never for original reasons or quotes. */
+public final class GeneratedDiagnosticText {
+<span class="fc" id="L12">    private static final Pattern DIRECT_ASSESSMENT_NOTICE = Pattern.compile(&quot;(?m)^&quot; + Pattern.quote(</span>
+            &quot;Directly assessed relevance; this alone does not establish a relationship or required implementation.&quot;) + &quot;$&quot;);
+<span class="fc" id="L14">    private static final Pattern SCOPED_CONTRIBUTION_HEADING = Pattern.compile(&quot;(?m)^&quot; + Pattern.quote(</span>
+            &quot;Requirement-scoped contribution proposals:&quot;));
+
+<span class="fc" id="L17">    private static final Map&lt;String, String&gt; EXACT = Map.ofEntries(</span>
+<span class="fc" id="L18">            Map.entry(&quot;Copilot reports were skipped because the analysis scope excludes taxonomy or relation work.&quot;,</span>
+                    &quot;Der gewählte Analyseumfang umfasst nicht die gesamte Taxonomie- und Beziehungsprüfung. Deshalb wurden keine Copilot-Berichte erstellt.&quot;),
+<span class="fc" id="L20">            Map.entry(&quot;Copilot reports were skipped because the retained analysis is partial or unavailable.&quot;,</span>
+                    &quot;Die gespeicherte Analyse war unvollständig oder nicht verfügbar. Deshalb wurden keine Copilot-Berichte erstellt.&quot;),
+<span class="fc" id="L22">            Map.entry(&quot;Requirement-scoped relation proposals; not accepted into the active architecture. Confidence has not been calibrated.&quot;,</span>
+                    &quot;Beziehungsvorschläge zur Anforderung wurden noch nicht in die aktive Architektur übernommen. Die Konfidenz wurde nicht kalibriert.&quot;),
+<span class="fc" id="L24">            Map.entry(&quot;No verified required relationships available; no score-product or catalogue-seed fallback was used.&quot;,</span>
+                    &quot;Es liegen keine verifizierten erforderlichen Beziehungen vor. Es wurden keine Ersatzbeziehungen aus Bewertungsprodukten oder Katalogvorlagen erzeugt.&quot;),
+<span class="fc" id="L26">            Map.entry(&quot;RELATION_PROFILE: relevance propagation follows the binding architecture rules.&quot;,</span>
+                    &quot;RELATION_PROFILE: Die Relevanz wird entlang der im Architekturauftrag zugelassenen Beziehungsrichtungen weitergegeben.&quot;),
+<span class="fc" id="L28">            Map.entry(&quot;RELATION_SEARCH_PARTIAL: see the analysis report for unassessed work, questions and budget limits.&quot;,</span>
+                    &quot;RELATION_SEARCH_PARTIAL: Unbewertete Arbeit, offene Fragen und Budgetgrenzen sind im Analysebericht dokumentiert.&quot;),
+<span class="fc" id="L30">            Map.entry(&quot;Review the stated conditions before selecting any conditional component proposal.&quot;,</span>
+                    &quot;Bei bedingten Komponentenvorschlägen sind vor der Auswahl die genannten Voraussetzungen zu prüfen.&quot;),
+<span class="fc" id="L32">            Map.entry(&quot;The underlying relational projection was marked stale when the report was generated.&quot;,</span>
+                    &quot;Die zugrunde liegende relationale Projektion war bei der Berichterzeugung als veraltet markiert.&quot;));
+<span class="fc" id="L34">    private static final Map&lt;Pattern, String&gt; FORMATS = formats();</span>
+
+    private GeneratedDiagnosticText() { }
+
+    public static String display(String value, boolean german) {
+<span class="pc bpc" id="L39" title="1 of 4 branches missed.">        if (!german || value == null) return value;</span>
+<span class="fc" id="L40">        String exact = EXACT.get(value);</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (exact != null) return exact;</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        for (var format : FORMATS.entrySet()) {</span>
+<span class="fc" id="L43">            var match = format.getKey().matcher(value);</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">            if (match.matches()) return match.replaceFirst(format.getValue());</span>
+<span class="fc" id="L45">        }</span>
+<span class="fc" id="L46">        return value;</span>
+    }
+
+    /** The three authored fields retained by a contribution. None are parsed or translated. */
+<span class="fc" id="L50">    public record ContributionText(String text, String quote, String condition) {</span>
+        String stored() {
+<span class="pc bpc" id="L52" title="2 of 4 branches missed.">            return (condition == null || condition.isBlank() ? &quot;&quot; : &quot;Condition: &quot; + condition + &quot; | &quot;)</span>
+                    + text + &quot; | Original: &quot; + quote;
+        }
+    }
+
+    private static final String CONTRIBUTION = &quot;Requirement-scoped contribution: &quot;;
+    private static final String SCOPED = &quot;Requirement-scoped contribution proposals: &quot;;
+    private static final String SOURCE_ONLY = &quot;SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. &quot;;
+<span class="fc" id="L60">    private static final Pattern TECHNICAL = Pattern.compile(&quot;^(?:[A-Za-z0-9_-]+: )?TECHNICAL_ASSESSMENT_FAILURE: (.*)$&quot;, Pattern.DOTALL);</span>
+<span class="fc" id="L61">    private static final Pattern BUDGET = Pattern.compile(&quot;PROMPT_BUDGET: prompt/schema input size [0-9]+ exceeds ([0-9]+) &quot;</span>
+<span class="fc" id="L62">            + Pattern.quote(&quot;(characters and UTF-8 bytes checked); catalogue evidence was not truncated&quot;));</span>
+
+    /** Null identifies a business question. Equivalent budget failures form one review note in a brief. */
+    public static String technicalReviewNote(String message, boolean de) {
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">        if (message == null) return null;</span>
+<span class="fc" id="L67">        var technical = TECHNICAL.matcher(message);</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        if (!technical.matches()) return null;</span>
+<span class="fc" id="L69">        var budget = BUDGET.matcher(technical.group(1));</span>
+<span class="pc bpc" id="L70" title="2 of 4 branches missed.">        if (budget.matches()) return (de</span>
+<span class="fc" id="L71">                ? &quot;Die Modellanfrage überschritt die Eingabegrenze von %s (Zeichen und UTF-8-Bytes). Die Katalogbelege blieben vollständig. Die betroffenen Beziehungen sind ungeprüft.&quot;</span>
+<span class="pc" id="L72">                : &quot;The model request exceeded the input limit of %s (characters and UTF-8 bytes). Catalogue evidence was retained. The affected relationships remain unassessed.&quot;).formatted(budget.group(1));</span>
+<span class="nc bnc" id="L73" title="All 2 branches missed.">        return (de ? &quot;Technischer Prüfhinweis: &quot; : &quot;Technical review note: &quot;) + technical.group(1);</span>
+    }
+
+    /** Localize generated notices while preserving original statements and their punctuation. */
+    public static String nodeReason(String value, boolean german) {
+<span class="fc" id="L78">        return nodeReason(value, null, List.of(), german);</span>
+    }
+
+    public static String nodeReason(String value, String source, List&lt;ContributionText&gt; contributions, boolean de) {
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (value == null) return null;</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        if (value.startsWith(CONTRIBUTION)) {</span>
+            // The projection records the same statement as both presence reason and inclusion reason.
+<span class="fc" id="L85">            String statement = value.substring(CONTRIBUTION.length());</span>
+<span class="fc" id="L86">            int separator = statement.indexOf(&quot;\n\n&quot;);</span>
+<span class="pc bpc" id="L87" title="1 of 4 branches missed.">            if (separator &gt; 0 &amp;&amp; statement.substring(0, separator).equals(statement.substring(separator + 2)))</span>
+<span class="fc" id="L88">                statement = statement.substring(0, separator);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">            return (de ? &quot;Beitrag zur Anforderung: &quot; : CONTRIBUTION) + statement;</span>
+        }
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        for (String heading : List.of(RequirementElementView.CONDITIONAL_HEADING, SCOPED, SOURCE_ONLY)) {</span>
+<span class="fc" id="L92">            int boundary = value.indexOf(&quot;\n\n&quot; + heading);</span>
+<span class="fc bfc" id="L93" title="All 4 branches covered.">            if (!value.startsWith(heading) &amp;&amp; boundary &lt; 0) continue;</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            int start = value.startsWith(heading) ? 0 : boundary + 2;</span>
+<span class="fc" id="L95">            String introduction = localizedNotice(value.substring(0, start), de);</span>
+<span class="fc bfc" id="L96" title="All 4 branches covered.">            String title = !de ? heading : heading.equals(RequirementElementView.CONDITIONAL_HEADING)</span>
+<span class="fc" id="L97">                    ? &quot;Bedingter Beitragsvorschlag. Voraussetzungen vor einer Übernahme prüfen. &quot;</span>
+<span class="pc bpc" id="L98" title="1 of 2 branches missed.">                    : heading.equals(SCOPED) ? &quot;Beitragsvorschläge zur Anforderung: &quot;</span>
+<span class="pc" id="L99">                    : &quot;Vorgeschlagener Beitrag aus der Anforderung. Eine erforderliche Verbindung ist noch offen. &quot;;</span>
+            // Match the complete generated projection (including its legacy length limit) before
+            // replacing it. Pipes and field-like text inside original quotes are ordinary text.
+<span class="fc bfc" id="L102" title="All 2 branches covered.">            if (!contributions.isEmpty()) {</span>
+<span class="fc" id="L103">                String stored = heading + contributions.stream().map(ContributionText::stored).collect(Collectors.joining(&quot; | &quot;));</span>
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">                if (RequirementElementView.boundedReason(stored).equals(value.substring(start))) {</span>
+<span class="fc" id="L105">                    return introduction + title + contributions.stream().map(c -&gt; c.text()</span>
+<span class="pc bpc" id="L106" title="2 of 6 branches missed.">                            + (c.condition() == null || c.condition().isBlank() ? &quot;&quot; : (de ? &quot; · Bedingung: &quot; : &quot; · Condition: &quot;) + c.condition())</span>
+<span class="fc" id="L107">                            + sourceReference(source, c.quote(), de)).collect(Collectors.joining(&quot;\n&quot;));</span>
+                }
+            }
+<span class="fc" id="L110">            String body = value.substring(start + heading.length());</span>
+            // Historical reports may lack the typed list. Only a verifiable terminal quotation
+            // can be abbreviated. Unrecognised or ambiguous prose is preserved.
+<span class="fc" id="L113">            String marker = &quot; | Original: &quot;;</span>
+<span class="fc bfc" id="L114" title="All 4 branches covered.">            for (int i = body.indexOf(marker); source != null &amp;&amp; i &gt;= 0; i = body.indexOf(marker, i + marker.length())) {</span>
+<span class="fc" id="L115">                String quote = body.substring(i + marker.length());</span>
+<span class="pc bpc" id="L116" title="1 of 4 branches missed.">                if (!quote.isBlank() &amp;&amp; source.contains(quote)) {</span>
+<span class="fc" id="L117">                    body = body.substring(0, i) + sourceReference(source, quote, de);</span>
+<span class="fc" id="L118">                    break;</span>
+                }
+            }
+<span class="fc bfc" id="L121" title="All 4 branches covered.">            if (de &amp;&amp; body.startsWith(&quot;Condition: &quot;)) body = &quot;Bedingung: &quot; + body.substring(&quot;Condition: &quot;.length());</span>
+<span class="fc" id="L122">            return introduction + title + body;</span>
+        }
+<span class="fc" id="L124">        return localizedNotice(value, de);</span>
+    }
+
+    private static String localizedNotice(String value, boolean de) {
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        if (!de) return value;</span>
+<span class="fc" id="L129">        String localized = DIRECT_ASSESSMENT_NOTICE.matcher(value).replaceAll(</span>
+                &quot;Diese Bewertung betrifft ausschließlich die Relevanz. Beziehungen und Umsetzungsbedarf erfordern eigene Nachweise.&quot;);
+<span class="fc" id="L131">        return SCOPED_CONTRIBUTION_HEADING.matcher(localized).replaceAll(&quot;Beitragsvorschläge zur Anforderung:&quot;);</span>
+    }
+
+    public static String sourceReference(String source, String quote, boolean de) {
+<span class="pc bpc" id="L135" title="2 of 4 branches missed.">        if (quote == null || quote.isBlank()) return &quot;&quot;;</span>
+<span class="pc bpc" id="L136" title="1 of 2 branches missed.">        int start = source == null ? -1 : source.indexOf(quote);</span>
+<span class="pc bpc" id="L137" title="2 of 4 branches missed.">        if (start &gt;= 0 &amp;&amp; source.indexOf(quote, start + 1) &lt; 0)</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">            return (de ? &quot; · Quelltext [%d, %d)&quot; : &quot; · Source text [%d, %d)&quot;).formatted(start, start + quote.length());</span>
+<span class="nc bnc" id="L139" title="All 2 branches missed.">        return (de ? &quot; · Quellzitat: &quot; : &quot; · Source quote: &quot;) + quote;</span>
+    }
+
+    /** Call only when the source explicitly identifies a deterministic fallback reason. */
+    public static String deterministicReason(String value, boolean german) {
+<span class="pc bpc" id="L144" title="1 of 4 branches missed.">        if (!german || value == null) return value;</span>
+<span class="fc bfc" id="L145" title="All 3 branches covered.">        return switch (value) {</span>
+            case &quot;The node was evaluated, scored 0%, and was therefore not pursued in this path.&quot; -&gt;
+<span class="fc" id="L147">                    &quot;Der Knoten wurde bewertet, erhielt 0 % und wurde deshalb in diesem Pfad nicht weiter verfolgt.&quot;;</span>
+            case &quot;No separate AI reason was available for this positive score. Inclusion in the report follows only from the stored value and taxonomy hierarchy.&quot; -&gt;
+<span class="fc" id="L149">                    &quot;Für diesen positiven Bewertungswert lag keine separate KI-Einzelbegründung vor. Die Aufnahme in den Bericht folgt ausschließlich aus dem gespeicherten Wert und der Taxonomiehierarchie.&quot;;</span>
+<span class="fc" id="L150">            default -&gt; value;</span>
+        };
+    }
+
+    private static Map&lt;Pattern, String&gt; formats() {
+<span class="fc" id="L155">        var result = new LinkedHashMap&lt;Pattern, String&gt;();</span>
+<span class="fc" id="L156">        result.put(Pattern.compile(&quot;Incomplete analysis for ([A-Za-z0-9_-]+): Failed to parse LLM response: Requirement quote must occur verbatim in the original analysed text&quot;),</span>
+                &quot;Unvollständige Analyse für $1: Das vom Modell angegebene Zitat wurde im Anforderungstext nicht wörtlich gefunden.&quot;);
+<span class="fc" id="L158">        result.put(Pattern.compile(&quot;RELATION_SEARCH_PARTIAL: (\\d+)/(\\d+) evaluation attempts; (\\d+) unfinished search batches\\. (\\d+) unassessed sources; (\\d+) pending and (\\d+) unresolved source/target searches\\.(.*)&quot;, Pattern.DOTALL),</span>
+                &quot;RELATION_SEARCH_PARTIAL: $1/$2 Bewertungsversuche; $3 nicht abgeschlossene Suchpakete. $4 unbewertete Quellen; $5 ausstehende und $6 ungeklärte Suchen nach Quell-/Zielpaaren.$7&quot;);
+<span class="fc" id="L160">        result.put(Pattern.compile(&quot;RELATION_SEARCH_PARTIAL: (\\d+)/(\\d+) evaluation attempts; (\\d+) unfinished search batches\\.(.*)&quot;, Pattern.DOTALL),</span>
+                &quot;RELATION_SEARCH_PARTIAL: $1/$2 Bewertungsversuche; $3 nicht abgeschlossene Suchpakete.$4&quot;);
+<span class="fc" id="L162">        result.put(Pattern.compile(&quot;ROOT_SOURCE_UNRESOLVED (BP|BR|CP|CI|CO|CR|IP|UA): identify a concrete required contribution below this catalogue container\\.(.*)&quot;, Pattern.DOTALL),</span>
+                &quot;ROOT_SOURCE_UNRESOLVED $1: Einen konkreten erforderlichen Beitrag unterhalb dieses Katalogcontainers bestimmen.$2&quot;);
+<span class="fc" id="L164">        result.put(Pattern.compile(&quot;SOURCE_LIMIT: (\\d+) sources remain unassessed\\.(.*)&quot;, Pattern.DOTALL),</span>
+                &quot;SOURCE_LIMIT: $1 Quellen sind noch unbewertet.$2&quot;);
+<span class="fc" id="L166">        result.put(Pattern.compile(&quot;SOURCE_ONLY: (\\d+) quoted contribution proposals retained without verified required relationships; review their open dependencies\\.(.*)&quot;, Pattern.DOTALL),</span>
+                &quot;SOURCE_ONLY: $1 zitierte Beitragsvorschläge bleiben ohne verifizierte erforderliche Beziehungen erhalten. Ihre offenen Abhängigkeiten sind zu prüfen.$2&quot;);
+<span class="fc" id="L168">        result.put(Pattern.compile(&quot;GENERIC_RELATION_CONTEXT: (\\d+) automatic relationships used a taxonomy container\\. See retained analysis evidence for context\\.(.*)&quot;, Pattern.DOTALL),</span>
+                &quot;GENERIC_RELATION_CONTEXT: $1 automatisch ermittelte Beziehungen verwendeten einen Taxonomiecontainer. Der Kontext ist in der gespeicherten Analyseevidenz dokumentiert.$2&quot;);
+<span class="fc" id="L170">        result.put(Pattern.compile(&quot;DECISIONS_PENDING: (\\d+) optional/alternative contexts remain unaccepted in structured evidence; no optional-only edge is included in the required view\\.(.*)&quot;, Pattern.DOTALL),</span>
+                &quot;DECISIONS_PENDING: $1 optionale oder alternative Kontexte sind in der strukturierten Evidenz noch nicht angenommen. Rein optionale Beziehungen sind nicht in der erforderlichen Sicht enthalten.$2&quot;);
+<span class="fc" id="L172">        result.put(Pattern.compile(&quot;NODE_LIMIT: (\\d+) relations omitted from this view; complete evidence is unchanged in the analysis report\\.(.*)&quot;, Pattern.DOTALL),</span>
+                &quot;NODE_LIMIT: $1 Beziehungen sind in dieser Sicht ausgelassen. Die vollständige Evidenz bleibt im Analysebericht unverändert.$2&quot;);
+<span class="fc" id="L174">        result.put(Pattern.compile(&quot;NODE_LIMIT: (\\d+) source contribution proposals omitted from this view; full source evidence is retained in the report\\.(.*)&quot;, Pattern.DOTALL),</span>
+                &quot;NODE_LIMIT: $1 Beitragsvorschläge von Quellen sind in dieser Sicht ausgelassen. Die vollständige Quellevidenz bleibt im Bericht erhalten.$2&quot;);
+<span class="fc" id="L176">        result.put(Pattern.compile(&quot;PARTIAL ANALYSIS / TEILANALYSE: (\\d+) unassessed question\\(s\\); missing assessments are not negative findings\\.(.*)&quot;, Pattern.DOTALL),</span>
+                &quot;PARTIAL ANALYSIS / TEILANALYSE: Offene Fragen ohne Bewertung: $1. Fehlende Bewertungen sind keine negativen Befunde.$2&quot;);
+<span class="fc" id="L178">        result.put(Pattern.compile(&quot;The analysis status is (PARTIAL|ERROR|SUCCESS|PENDING|RUNNING|CANCELLED|FAILED); the result must not be treated as complete without review\\.(.*)&quot;, Pattern.DOTALL),</span>
+                &quot;Der Analysezustand lautet $1; das Ergebnis darf nicht ohne Prüfung als vollständig behandelt werden.$2&quot;);
+<span class="fc" id="L180">        result.put(Pattern.compile(&quot;((?:[A-Z]{2}-\\d+ · )?)The product family is relevant, but none of its (\\d+) catalogued products reached the suitability threshold of (\\d+(?:\\.\\d+)?)\\.(.*)&quot;, Pattern.DOTALL),</span>
+                &quot;$1Die Produktfamilie ist relevant, aber keines ihrer $2 katalogisierten Produkte erreichte die Eignungsschwelle von $3.$4&quot;);
+<span class="fc" id="L182">        result.put(Pattern.compile(&quot;Product coverage gap for (.+) \\((.+), (\\d+(?:\\.\\d+)?)%\\): None of the (\\d+) fully evaluated catalogue products reached the suitability threshold( \\(\\d+(?:\\.\\d+)? %\\))?\\. Candidates: (.*)&quot;, Pattern.DOTALL),</span>
+                &quot;Produktabdeckungslücke für $1 ($2, $3 %): Keines der $4 vollständig bewerteten Katalogprodukte erreichte den Eignungsschwellenwert$5. Kandidaten: $6&quot;);
+<span class="fc" id="L184">        result.put(Pattern.compile(&quot;RELATION_PROFILE: omitted a relationship outside the binding architecture rules: (.+)\\.&quot;, Pattern.DOTALL),</span>
+                &quot;RELATION_PROFILE: Diese Beziehung ist durch den Architekturauftrag nicht zugelassen und wurde ausgelassen: $1.&quot;);
+<span class="fc" id="L186">        return java.util.Collections.unmodifiableMap(result);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

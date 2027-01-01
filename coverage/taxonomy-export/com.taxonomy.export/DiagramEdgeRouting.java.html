@@ -1,0 +1,321 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DiagramEdgeRouting.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">DiagramEdgeRouting.java</span></div><h1>DiagramEdgeRouting.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.diagram.DiagramScene;
+import com.taxonomy.diagram.DiagramSceneEdge;
+import com.taxonomy.diagram.DiagramSceneNode;
+
+import java.awt.Shape;
+import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.PathIterator;
+import java.awt.geom.Rectangle2D;
+import java.util.*;
+
+/** Render-time detours for the fixed side ports and gutters of a layered scene. */
+public final class DiagramEdgeRouting {
+    private static final double CARD_CLEARANCE = 4;
+    private static final double ENDPOINT_INSET = .25;
+    private static final double CANVAS_CLEARANCE = 4;
+    private static final double TRACK_SPACING = 8;
+
+<span class="fc" id="L21">    public record Point(double x, double y) { }</span>
+    public record Detour(List&lt;Point&gt; points) {
+<span class="fc" id="L23">        public Detour { points = List.copyOf(points); }</span>
+
+        public Point labelAnchor() {
+<span class="fc" id="L26">            Point a = points.get(2), b = points.get(3);</span>
+<span class="fc" id="L27">            return new Point((a.x() + b.x()) / 2, a.y());</span>
+        }
+
+        public Path2D.Double shape() {
+<span class="fc" id="L31">            var path = new Path2D.Double();</span>
+<span class="fc" id="L32">            path.moveTo(points.getFirst().x(), points.getFirst().y());</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">            for (int i = 1; i &lt; points.size(); i++) path.lineTo(points.get(i).x(), points.get(i).y());</span>
+<span class="fc" id="L34">            return path;</span>
+        }
+    }
+
+<span class="fc" id="L38">    private record Track(double from, double to) {</span>
+        boolean overlaps(Track other) {
+<span class="fc bfc" id="L40" title="All 2 branches covered.">            return Math.min(to, other.to) - Math.max(from, other.from) &gt; TRACK_SPACING;</span>
+        }
+    }
+
+<span class="fc" id="L44">    private record VerticalTrack(DiagramSceneEdge edge, Track interval) { }</span>
+
+<span class="fc" id="L46">    private record Card(String id, Rectangle2D box, Rectangle2D interior) {</span>
+        Rectangle2D obstacle(DiagramSceneEdge edge) {
+<span class="fc bfc" id="L48" title="All 4 branches covered.">            return id.equals(edge.sourceId()) || id.equals(edge.targetId()) ? interior : box;</span>
+        }
+    }
+
+<span class="fc" id="L52">    private record Pair(String a, String b) {</span>
+        static Pair of(DiagramSceneEdge edge) {
+<span class="fc" id="L54">            String source = edge.sourceId(), target = edge.targetId();</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">            return source.compareTo(target) &lt;= 0 ? new Pair(source, target) : new Pair(target, source);</span>
+        }
+    }
+
+    private final DiagramScene scene;
+    private final double labelTrackSpacing;
+    private final boolean separateVerticalRoutes;
+    private final boolean reserveCaptionSpace;
+    private final List&lt;int[]&gt; stubChoices;
+<span class="fc" id="L64">    private final Map&lt;String, DiagramSceneNode&gt; byId = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L65">    private final Map&lt;String, Double&gt; lanes = new HashMap&lt;&gt;();</span>
+    private final List&lt;Card&gt; cards;
+    private final List&lt;Double&gt; tracks;
+<span class="fc" id="L68">    private final NavigableMap&lt;Double, List&lt;Track&gt;&gt; occupiedTracks = new TreeMap&lt;&gt;();</span>
+<span class="fc" id="L69">    private final NavigableMap&lt;Double, List&lt;VerticalTrack&gt;&gt; occupiedVerticalTracks = new TreeMap&lt;&gt;();</span>
+<span class="fc" id="L70">    private final Map&lt;DiagramSceneEdge, Optional&lt;Detour&gt;&gt; lineRoutes = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L71">    private final List&lt;List&lt;Point&gt;&gt; occupiedPaths = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L72">    private final List&lt;Rectangle2D&gt; occupiedCaptions = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L73">    private final Set&lt;String&gt; crowdedLineRoutes = new LinkedHashSet&lt;&gt;();</span>
+
+    public DiagramEdgeRouting(DiagramScene scene) {
+<span class="fc" id="L76">        this(scene, TRACK_SPACING, false);</span>
+<span class="fc" id="L77">    }</span>
+
+    /** Native consumers may need full-height labels and independently traceable vertical legs. */
+    public DiagramEdgeRouting(DiagramScene scene, double labelTrackSpacing, boolean separateVerticalRoutes) {
+<span class="fc" id="L81">        this(scene, labelTrackSpacing, separateVerticalRoutes, false);</span>
+<span class="fc" id="L82">    }</span>
+
+    /** Reserve native middle-label envelopes as well as path tracks when explicitly enabled. */
+    public DiagramEdgeRouting(DiagramScene scene, double labelTrackSpacing, boolean separateVerticalRoutes,
+<span class="fc" id="L86">                              boolean reserveCaptionSpace) {</span>
+<span class="pc bpc" id="L87" title="2 of 4 branches missed.">        if (!Double.isFinite(labelTrackSpacing) || labelTrackSpacing &lt; TRACK_SPACING)</span>
+<span class="nc" id="L88">            throw new IllegalArgumentException(&quot;Label track spacing must be finite and at least &quot; + TRACK_SPACING);</span>
+<span class="fc" id="L89">        this.scene = scene;</span>
+<span class="fc" id="L90">        this.labelTrackSpacing = labelTrackSpacing;</span>
+<span class="fc" id="L91">        this.separateVerticalRoutes = separateVerticalRoutes;</span>
+<span class="fc" id="L92">        this.reserveCaptionSpace = reserveCaptionSpace;</span>
+<span class="fc" id="L93">        var choices = new ArrayList&lt;int[]&gt;();</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        int stubLaneCount = separateVerticalRoutes ? 16 : 1;</span>
+        // Prefer short port stubs, with a fixed search budget independent of graph size.
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        for (int distance = 0; distance &lt;= 2 * (stubLaneCount - 1); distance++) {</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">            for (int from = 0; from &lt; stubLaneCount; from++) {</span>
+<span class="fc" id="L98">                int to = distance - from;</span>
+<span class="fc bfc" id="L99" title="All 4 branches covered.">                if (to &gt;= 0 &amp;&amp; to &lt; stubLaneCount) choices.add(new int[]{from, to});</span>
+            }
+        }
+<span class="fc" id="L102">        stubChoices = List.copyOf(choices);</span>
+<span class="fc" id="L103">        var candidates = new TreeSet&lt;Double&gt;();</span>
+<span class="fc" id="L104">        cards = scene.nodes().stream().map(node -&gt; {</span>
+<span class="fc" id="L105">            byId.put(node.id(), node);</span>
+<span class="fc" id="L106">            candidates.add(node.y() - 12);</span>
+<span class="fc" id="L107">            candidates.add(node.y() + node.height() + 16);</span>
+<span class="fc" id="L108">            return new Card(node.id(), cardBounds(node, CARD_CLEARANCE), cardBounds(node, -ENDPOINT_INSET));</span>
+<span class="fc" id="L109">        }).toList();</span>
+<span class="fc" id="L110">        tracks = List.copyOf(candidates);</span>
+<span class="fc" id="L111">        var byPair = new LinkedHashMap&lt;Pair, List&lt;DiagramSceneEdge&gt;&gt;();</span>
+<span class="fc" id="L112">        scene.edges().forEach(edge -&gt; byPair.computeIfAbsent(Pair.of(edge), ignored -&gt; new ArrayList&lt;&gt;()).add(edge));</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        for (var group : byPair.values()) {</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">            for (int i = 0; i &lt; group.size(); i++) lanes.put(group.get(i).id(), i - (group.size() - 1) / 2.0);</span>
+<span class="fc" id="L115">        }</span>
+<span class="fc" id="L116">    }</span>
+
+    /** Try the middle first, then look along a clear straight segment for space beside the edge. */
+    static List&lt;Point&gt; captionAnchors(DiagramSceneEdge edge, Detour detour) {
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        Point start = detour == null ? new Point(edge.sourceX(), edge.sourceY()) : detour.points().get(2);</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        Point end = detour == null ? new Point(edge.targetX(), edge.targetY()) : detour.points().get(3);</span>
+<span class="fc" id="L122">        double dx = end.x() - start.x(), dy = end.y() - start.y();</span>
+<span class="fc" id="L123">        double centerX = start.x() + dx / 2, centerY = start.y() + dy / 2;</span>
+<span class="fc" id="L124">        var anchors = new ArrayList&lt;Point&gt;();</span>
+<span class="fc" id="L125">        anchors.add(new Point(centerX, centerY));</span>
+<span class="fc" id="L126">        int intervals = Math.min(32, (int) Math.ceil(Math.hypot(dx, dy) / 48));</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">        for (int i = 1; i &lt; intervals; i++) {</span>
+<span class="fc" id="L128">            double fraction = .5 * i / intervals;</span>
+<span class="fc" id="L129">            anchors.add(new Point(centerX + dx * fraction, centerY + dy * fraction));</span>
+<span class="fc" id="L130">            anchors.add(new Point(centerX - dx * fraction, centerY - dy * fraction));</span>
+        }
+<span class="fc" id="L132">        return anchors;</span>
+    }
+
+    public Detour detourForLine(DiagramSceneEdge edge) {
+<span class="fc" id="L136">        return lineRoutes.computeIfAbsent(edge, this::allocateLineRoute).orElse(null);</span>
+    }
+
+    /** Connectors whose bounded native search could not meet every clearance constraint. */
+    List&lt;String&gt; crowdedRouteIds() {
+<span class="fc" id="L141">        return List.copyOf(crowdedLineRoutes);</span>
+    }
+
+    private Optional&lt;Detour&gt; allocateLineRoute(DiagramSceneEdge edge) {
+<span class="fc" id="L145">        var original = new Line2D.Double(edge.sourceX(), edge.sourceY(), edge.targetX(), edge.targetY());</span>
+<span class="fc" id="L146">        var route = detour(edge, original);</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        var points = route == null ? flatten(original) : route.points();</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        for (int i = 1; i &lt; points.size(); i++) {</span>
+<span class="fc" id="L149">            var start = points.get(i - 1);</span>
+<span class="fc" id="L150">            var end = points.get(i);</span>
+<span class="fc bfc" id="L151" title="All 4 branches covered.">            if (start.y() == end.y() &amp;&amp; Math.abs(start.x() - end.x()) &gt; TRACK_SPACING)</span>
+<span class="fc" id="L152">                occupiedTracks.computeIfAbsent(start.y(), ignored -&gt; new ArrayList&lt;&gt;()).add(track(start, end));</span>
+<span class="fc bfc" id="L153" title="All 6 branches covered.">            if (separateVerticalRoutes &amp;&amp; start.x() == end.x() &amp;&amp; Math.abs(start.y() - end.y()) &gt; TRACK_SPACING)</span>
+<span class="fc" id="L154">                occupiedVerticalTracks.computeIfAbsent(start.x(), ignored -&gt; new ArrayList&lt;&gt;())</span>
+<span class="fc" id="L155">                        .add(new VerticalTrack(edge, new Track(Math.min(start.y(), end.y()), Math.max(start.y(), end.y()))));</span>
+        }
+<span class="fc bfc" id="L157" title="All 2 branches covered.">        if (reserveCaptionSpace) {</span>
+<span class="fc" id="L158">            occupiedPaths.add(List.copyOf(points));</span>
+<span class="fc" id="L159">            var caption = captionBounds(edge, points);</span>
+<span class="pc bpc" id="L160" title="1 of 2 branches missed.">            if (caption != null) occupiedCaptions.add(caption);</span>
+        }
+<span class="fc" id="L162">        return Optional.ofNullable(route);</span>
+    }
+
+    /** Returns null when the original path is clear or no supported gutter reaches the saved ports. */
+    public Detour detour(DiagramSceneEdge edge, Shape original) {
+<span class="fc" id="L167">        var source = byId.get(edge.sourceId());</span>
+<span class="fc" id="L168">        var target = byId.get(edge.targetId());</span>
+<span class="pc bpc" id="L169" title="2 of 4 branches missed.">        if (source == null || target == null) return null;</span>
+<span class="fc" id="L170">        var originalPoints = flatten(original);</span>
+<span class="pc bpc" id="L171" title="1 of 6 branches missed.">        if (clear(edge, originalPoints) &amp;&amp; separated(originalPoints) &amp;&amp; verticalSeparated(edge, originalPoints)</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">                &amp;&amp; captionsClear(edge, originalPoints)) return null;</span>
+<span class="fc" id="L173">        Point start = new Point(edge.sourceX(), edge.sourceY()), end = new Point(edge.targetX(), edge.targetY());</span>
+<span class="fc" id="L174">        double lane = lanes.getOrDefault(edge.id(), 0d);</span>
+<span class="fc" id="L175">        double stagger = lane / (Math.abs(lane) + 2);</span>
+<span class="fc" id="L176">        double stub = 12 + 5 * stagger;</span>
+<span class="fc" id="L177">        double from = outside(start.x(), source, stub), to = outside(end.x(), target, stub);</span>
+<span class="pc bpc" id="L178" title="3 of 6 branches missed.">        if (from &lt; CANVAS_CLEARANCE || from &gt; scene.width() - CANVAS_CLEARANCE</span>
+<span class="pc bpc" id="L179" title="1 of 2 branches missed.">                || to &lt; CANVAS_CLEARANCE || to &gt; scene.width() - CANVAS_CLEARANCE) return null;</span>
+<span class="fc" id="L180">        double center = (start.y() + end.y()) / 2 + 45 * stagger;</span>
+<span class="fc" id="L181">        var candidates = tracks.stream().map(y -&gt; y + 6 * stagger)</span>
+<span class="pc bpc" id="L182" title="2 of 4 branches missed.">                .filter(y -&gt; y &gt;= CANVAS_CLEARANCE &amp;&amp; y &lt;= scene.height() - CANVAS_CLEARANCE)</span>
+<span class="fc" id="L183">                .sorted(Comparator.&lt;Double&gt;comparingDouble(y -&gt; Math.abs(y - start.y()) + Math.abs(y - end.y())</span>
+<span class="fc" id="L184">                        + Math.abs(y - center)).thenComparing(Comparator.reverseOrder())).toList();</span>
+        // The authored grid has a 24-unit horizontal gutter and a 34-unit row gutter.
+<span class="fc" id="L186">        Detour fallback = null;</span>
+<span class="fc" id="L187">        Detour captionClearFallback = null;</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">        for (double offset : new double[]{0, labelTrackSpacing, -labelTrackSpacing}) {</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">            for (double candidate : candidates) {</span>
+<span class="fc" id="L190">                double y = candidate + offset;</span>
+<span class="fc bfc" id="L191" title="All 4 branches covered.">                if (y &lt; CANVAS_CLEARANCE || y &gt; scene.height() - CANVAS_CLEARANCE) continue;</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">                for (var choice : stubChoices) {</span>
+<span class="fc" id="L193">                    double routeFrom = outside(start.x(), source, stub + choice[0] * TRACK_SPACING);</span>
+<span class="fc" id="L194">                    double routeTo = outside(end.x(), target, stub + choice[1] * TRACK_SPACING);</span>
+<span class="pc bpc" id="L195" title="2 of 6 branches missed.">                    if (routeFrom &lt; CANVAS_CLEARANCE || routeFrom &gt; scene.width() - CANVAS_CLEARANCE</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">                            || routeTo &lt; CANVAS_CLEARANCE || routeTo &gt; scene.width() - CANVAS_CLEARANCE) continue;</span>
+<span class="fc" id="L197">                    var points = List.of(start, new Point(routeFrom, start.y()), new Point(routeFrom, y),</span>
+<span class="fc" id="L198">                            new Point(routeTo, y), new Point(routeTo, end.y()), end);</span>
+<span class="fc bfc" id="L199" title="All 4 branches covered.">                    boolean separate = separated(points.subList(2, 4)) &amp;&amp; verticalSeparated(edge, points);</span>
+<span class="fc" id="L200">                    boolean captionsClear = captionsClear(edge, points);</span>
+<span class="fc bfc" id="L201" title="All 8 branches covered.">                    if (!separate &amp;&amp; fallback != null &amp;&amp; (captionClearFallback != null || !captionsClear)) continue;</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">                    if (!clear(edge, points)) continue;</span>
+<span class="fc bfc" id="L203" title="All 4 branches covered.">                    if (separate &amp;&amp; captionsClear) return new Detour(points);</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">                    if (fallback == null) fallback = new Detour(points);</span>
+<span class="pc bpc" id="L205" title="1 of 4 branches missed.">                    if (captionsClear &amp;&amp; captionClearFallback == null) captionClearFallback = new Detour(points);</span>
+<span class="fc" id="L206">                }</span>
+<span class="fc" id="L207">            }</span>
+        }
+        // Keep the finite candidate budget. When all constraints cannot fit, prefer
+        // readable text, then the original card-clear fallback. Never accept a
+        // candidate through a card just to make a label fit.
+<span class="fc bfc" id="L212" title="All 2 branches covered.">        if (reserveCaptionSpace) crowdedLineRoutes.add(edge.id());</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        return captionClearFallback != null ? captionClearFallback : fallback;</span>
+    }
+
+    private boolean captionsClear(DiagramSceneEdge edge, List&lt;Point&gt; points) {
+<span class="fc bfc" id="L217" title="All 2 branches covered.">        if (!reserveCaptionSpace) return true;</span>
+        // Later paths must not strike through labels already placed.
+<span class="fc bfc" id="L219" title="All 2 branches covered.">        for (var existing : occupiedCaptions) {</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">            if (intersectsPath(existing, points)) return false;</span>
+<span class="fc" id="L221">        }</span>
+<span class="fc" id="L222">        var caption = captionBounds(edge, points);</span>
+<span class="pc bpc" id="L223" title="1 of 2 branches missed.">        if (caption == null) return true;</span>
+<span class="fc bfc" id="L224" title="All 4 branches covered.">        if (caption.getMinX() &lt; CANVAS_CLEARANCE || caption.getMinY() &lt; CANVAS_CLEARANCE</span>
+<span class="fc bfc" id="L225" title="All 2 branches covered.">                || caption.getMaxX() &gt; scene.width() - CANVAS_CLEARANCE</span>
+<span class="pc bpc" id="L226" title="1 of 2 branches missed.">                || caption.getMaxY() &gt; scene.height() - CANVAS_CLEARANCE) return false;</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">        if (cards.stream().anyMatch(card -&gt; card.box().intersects(caption))) return false;</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">        if (occupiedCaptions.stream().anyMatch(existing -&gt; existing.intersects(caption))) return false;</span>
+        // A new label must also avoid paths allocated before it, independent of order.
+<span class="fc" id="L230">        return occupiedPaths.stream().noneMatch(path -&gt; intersectsPath(caption, path));</span>
+    }
+
+    private static Rectangle2D captionBounds(DiagramSceneEdge edge, List&lt;Point&gt; points) {
+<span class="fc" id="L234">        String label = edge.relationType();</span>
+<span class="pc bpc" id="L235" title="2 of 4 branches missed.">        if (label == null || label.isBlank()) return null;</span>
+<span class="fc" id="L236">        var lines = label.lines().toList();</span>
+        // Conservative, font-independent envelope for the exported relationship
+        // name. Native Archi centres its default label on the middle segment.
+<span class="fc" id="L239">        double width = nativeCaptionWidth(label);</span>
+<span class="fc" id="L240">        double height = 20.0 * Math.max(1, lines.size());</span>
+<span class="fc" id="L241">        Point a = points.get((points.size() - 1) / 2), b = points.get(points.size() / 2);</span>
+<span class="fc" id="L242">        return new Rectangle2D.Double((a.x() + b.x()) / 2 - width / 2,</span>
+<span class="fc" id="L243">                (a.y() + b.y()) / 2 - height / 2, width, height);</span>
+    }
+
+    static double nativeCaptionWidth(String label) {
+<span class="pc bpc" id="L247" title="2 of 4 branches missed.">        if (label == null || label.isBlank()) return 0;</span>
+<span class="fc" id="L248">        return 9.0 * label.lines().mapToInt(line -&gt; line.codePointCount(0, line.length())).max().orElse(0) + 8;</span>
+    }
+
+    private static boolean intersectsPath(Rectangle2D rectangle, List&lt;Point&gt; points) {
+<span class="fc bfc" id="L252" title="All 2 branches covered.">        for (int i = 1; i &lt; points.size(); i++) {</span>
+<span class="fc" id="L253">            Point a = points.get(i - 1), b = points.get(i);</span>
+<span class="fc bfc" id="L254" title="All 2 branches covered.">            if (rectangle.intersectsLine(a.x(), a.y(), b.x(), b.y())) return true;</span>
+        }
+<span class="fc" id="L256">        return false;</span>
+    }
+
+    private boolean separated(List&lt;Point&gt; points) {
+<span class="fc bfc" id="L260" title="All 2 branches covered.">        for (int i = 1; i &lt; points.size(); i++) {</span>
+<span class="fc" id="L261">            Point a = points.get(i - 1), b = points.get(i);</span>
+<span class="fc bfc" id="L262" title="All 2 branches covered.">            if (a.y() == b.y() &amp;&amp; occupiedTracks.subMap(a.y() - labelTrackSpacing, false, a.y() + labelTrackSpacing, false)</span>
+<span class="fc bfc" id="L263" title="All 2 branches covered.">                    .values().stream().flatMap(List::stream).anyMatch(track(a, b)::overlaps)) return false;</span>
+        }
+<span class="fc" id="L265">        return true;</span>
+    }
+
+    private boolean verticalSeparated(DiagramSceneEdge edge, List&lt;Point&gt; points) {
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        if (!separateVerticalRoutes) return true;</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">        for (int i = 1; i &lt; points.size(); i++) {</span>
+<span class="fc" id="L271">            Point a = points.get(i - 1), b = points.get(i);</span>
+<span class="fc bfc" id="L272" title="All 2 branches covered.">            if (a.x() != b.x()) continue;</span>
+<span class="fc" id="L273">            var interval = new Track(Math.min(a.y(), b.y()), Math.max(a.y(), b.y()));</span>
+<span class="fc" id="L274">            if (occupiedVerticalTracks.subMap(a.x() - TRACK_SPACING, false, a.x() + TRACK_SPACING, false)</span>
+<span class="fc" id="L275">                    .values().stream().flatMap(List::stream)</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">                    .filter(existing -&gt; !sharesEndpoint(edge, existing.edge()))</span>
+<span class="fc bfc" id="L277" title="All 2 branches covered.">                    .anyMatch(existing -&gt; interval.overlaps(existing.interval()))) return false;</span>
+        }
+<span class="fc" id="L279">        return true;</span>
+    }
+
+    private static boolean sharesEndpoint(DiagramSceneEdge first, DiagramSceneEdge second) {
+<span class="fc bfc" id="L283" title="All 4 branches covered.">        return first.sourceId().equals(second.sourceId()) || first.sourceId().equals(second.targetId())</span>
+<span class="fc bfc" id="L284" title="All 4 branches covered.">                || first.targetId().equals(second.sourceId()) || first.targetId().equals(second.targetId());</span>
+    }
+
+    private static Track track(Point a, Point b) {
+<span class="fc" id="L288">        return new Track(Math.min(a.x(), b.x()), Math.max(a.x(), b.x()));</span>
+    }
+
+    private boolean clear(DiagramSceneEdge edge, List&lt;Point&gt; points) {
+<span class="fc bfc" id="L292" title="All 2 branches covered.">        for (int i = 1; i &lt; points.size(); i++) {</span>
+<span class="fc" id="L293">            Point a = points.get(i - 1), b = points.get(i);</span>
+<span class="fc bfc" id="L294" title="All 2 branches covered.">            for (var card : cards) {</span>
+<span class="fc bfc" id="L295" title="All 2 branches covered.">                if (card.obstacle(edge).intersectsLine(a.x(), a.y(), b.x(), b.y())) return false;</span>
+<span class="fc" id="L296">            }</span>
+        }
+<span class="fc" id="L298">        return true;</span>
+    }
+
+    private static List&lt;Point&gt; flatten(Shape path) {
+<span class="fc" id="L302">        var points = new ArrayList&lt;Point&gt;();</span>
+<span class="fc" id="L303">        double[] coordinates = new double[6];</span>
+<span class="fc bfc" id="L304" title="All 2 branches covered.">        for (var iterator = path.getPathIterator(null, .25); !iterator.isDone(); iterator.next()) {</span>
+<span class="fc" id="L305">            int segment = iterator.currentSegment(coordinates);</span>
+<span class="pc bpc" id="L306" title="1 of 4 branches missed.">            if (segment == PathIterator.SEG_MOVETO || segment == PathIterator.SEG_LINETO)</span>
+<span class="fc" id="L307">                points.add(new Point(coordinates[0], coordinates[1]));</span>
+        }
+<span class="fc" id="L309">        return points;</span>
+    }
+
+    private static double outside(double x, DiagramSceneNode node, double stub) {
+<span class="fc bfc" id="L313" title="All 2 branches covered.">        return x &lt; node.x() + node.width() / 2 ? x - stub : x + stub;</span>
+    }
+
+    private static Rectangle2D cardBounds(DiagramSceneNode node, double padding) {
+<span class="fc" id="L317">        return new Rectangle2D.Double(node.x() - padding, node.y() - padding,</span>
+<span class="fc" id="L318">                node.width() + 2 * padding, node.height() + 2 * padding);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

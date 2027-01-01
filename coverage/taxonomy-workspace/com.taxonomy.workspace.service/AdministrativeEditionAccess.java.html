@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AdministrativeEditionAccess.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.workspace.service</a> &gt; <span class="el_source">AdministrativeEditionAccess.java</span></div><h1>AdministrativeEditionAccess.java</h1><pre class="source lang-java linenums">package com.taxonomy.workspace.service;
+
+import com.taxonomy.dto.AdministrativeEditionArchive;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+
+@Component
+public class AdministrativeEditionAccess implements AdministrativeEditionArchive.Access {
+    private final WorkspaceResolver workspaces;
+    private final WorkspaceAccessService access;
+    private final RepositoryStateGuard guard;
+
+<span class="fc" id="L14">    public AdministrativeEditionAccess(WorkspaceResolver workspaces, WorkspaceAccessService access, RepositoryStateGuard guard) {</span>
+<span class="fc" id="L15">        this.workspaces = workspaces;</span>
+<span class="fc" id="L16">        this.access = access;</span>
+<span class="fc" id="L17">        this.guard = guard;</span>
+<span class="fc" id="L18">    }</span>
+
+    @Override
+    public WorkspaceContext currentReadScope() {
+<span class="fc" id="L22">        return workspaces.resolveUnambiguousContextForRead();</span>
+    }
+
+    @Override
+    public WorkspaceContext acquireImportScope() {
+<span class="fc" id="L27">        var selected = workspaces.resolveUnambiguousRepositoryForRead();</span>
+<span class="fc" id="L28">        var context = WorkspaceResolver.workspaceContext(selected);</span>
+<span class="fc bfc" id="L29" title="All 4 branches covered.">        if (!access.canUsePrivateWorkspace(selected) || !access.lockSelectedBranch(context)</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">                || !access.canUsePrivateWorkspace(selected)) {</span>
+<span class="fc" id="L31">            throw new ResponseStatusException(HttpStatus.FORBIDDEN, &quot;A writable private workspace is required for administrative catalogue import&quot;);</span>
+        }
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        if (!guard.checkWriteOperation(context, &quot;administrative catalogue import&quot;).allowed()) {</span>
+<span class="fc" id="L34">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;This workspace branch is not currently writable&quot;);</span>
+        }
+<span class="fc" id="L36">        return context;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

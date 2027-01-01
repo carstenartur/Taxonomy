@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>GroundedRelationOrder.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">GroundedRelationOrder.java</span></div><h1>GroundedRelationOrder.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dto.CandidateRetrievalPlan;
+import com.taxonomy.dto.RelationSearchModel.*;
+import java.util.*;
+
+/** A bounded first round for pairs of independently supported contributions.
+ * Only reorders legal work. Neither catalogue cues nor source votes can confirm an edge. */
+final class GroundedRelationOrder {
+    private GroundedRelationOrder() { }
+
+<span class="fc" id="L12">    private record Lane(String sourceRoot, String type, String targetRoot) { }</span>
+<span class="fc" id="L13">    private enum Evidence { BOTH_LOCAL, SHARED_PASSAGE, SEPARATE_PASSAGES }</span>
+<span class="fc" id="L14">    private record Lead(Intent intent, Lane lane, Evidence evidence, int partners) { }</span>
+
+    static List&lt;Intent&gt; prioritize(String original, List&lt;Intent&gt; baseline, Set&lt;Intent&gt; prepared,
+                                   List&lt;SourceAssessment&gt; sources, CandidateRetrievalPlan plan) {
+<span class="fc bfc" id="L18" title="All 4 branches covered.">        if (plan == null || !plan.prioritizesGroundedPairs()) return baseline;</span>
+        // A function may be named once and described by a later sentence. Use the complete
+        // admitted wording for retrieval, and the actual quoted passage for co-occurrence.
+<span class="fc" id="L21">        var cues = CandidateDutyReview.targetCues(plan);</span>
+<span class="fc" id="L22">        var grounded = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L23">        var byQuote = new HashMap&lt;String, Integer&gt;();</span>
+<span class="fc" id="L24">        var byPassage = new HashMap&lt;Integer, Set&lt;String&gt;&gt;();</span>
+<span class="fc" id="L25">        var reviewed = new HashMap&lt;Integer, Set&lt;String&gt;&gt;();</span>
+<span class="fc bfc" id="L26" title="All 4 branches covered.">        for (var source : sources) for (var part : source.contributions()) {</span>
+<span class="fc" id="L27">            int index = byQuote.computeIfAbsent(part.quote(), quote -&gt; passage(original, quote, plan));</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">            if (index &lt; 0) continue;</span>
+<span class="pc bpc" id="L29" title="1 of 4 branches missed.">            if (plan.prioritizesSharedPassages() &amp;&amp; plan.queries().get(index).codes().contains(source.node().id()))</span>
+<span class="fc" id="L30">                reviewed.computeIfAbsent(index, unused -&gt; new HashSet&lt;&gt;()).add(source.node().id());</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">            if (cues.contains(source.node().id())) {</span>
+<span class="fc" id="L32">                grounded.add(source.node().id());</span>
+<span class="fc" id="L33">                byPassage.computeIfAbsent(index, unused -&gt; new HashSet&lt;&gt;()).add(source.node().id());</span>
+            }
+<span class="fc" id="L35">        }</span>
+<span class="fc bfc" id="L36" title="All 6 branches covered.">        if (grounded.isEmpty() || grounded.size() &lt; 2 &amp;&amp; !plan.prioritizesSharedPassages()) return baseline;</span>
+<span class="fc" id="L37">        var leads = new ArrayList&lt;Lead&gt;();</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">        for (Intent intent : baseline) {</span>
+<span class="fc" id="L39">            var source = intent.contribution().source();</span>
+<span class="fc" id="L40">            int index = byQuote.getOrDefault(intent.contribution().quote(), -1);</span>
+<span class="fc" id="L41">            var local = byPassage.getOrDefault(index, Set.of());</span>
+<span class="fc" id="L42">            var assessed = reviewed.getOrDefault(index, Set.of());</span>
+            // The reverse exploration remains in the normal queue. Start with the canonical
+            // direction so that several compatible partners can share one navigation packet.
+<span class="fc bfc" id="L45" title="All 4 branches covered.">            if (intent.direction() != Direction.OUTGOING || local.isEmpty()) continue;</span>
+<span class="fc" id="L46">            boolean named = local.contains(source.id());</span>
+<span class="pc bpc" id="L47" title="1 of 4 branches missed.">            if (!named &amp;&amp; !assessed.contains(source.id())) continue;</span>
+<span class="fc" id="L48">            int partners = 0;</span>
+<span class="fc" id="L49">            Evidence evidence = Evidence.SEPARATE_PASSAGES;</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">            for (Node target : intent.roots()) {</span>
+<span class="fc bfc" id="L51" title="All 4 branches covered.">                if (named &amp;&amp; grounded.contains(target.id())) {</span>
+<span class="fc" id="L52">                    partners++;</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">                    if (local.contains(target.id())) evidence = Evidence.BOTH_LOCAL;</span>
+<span class="pc bpc" id="L54" title="1 of 6 branches missed.">                } else if (assessed.contains(source.id()) &amp;&amp; assessed.contains(target.id())</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">                        &amp;&amp; (named || local.contains(target.id()))) {</span>
+                    // Both endpoints supplied a contribution here. One also has a direct cue
+                    // in this very passage. A retrieval hint alone cannot satisfy either test.
+<span class="fc" id="L58">                    var corroborated = plan.queries().get(index).corroboratedCodes();</span>
+<span class="pc bpc" id="L59" title="2 of 4 branches missed.">                    if (!corroborated.contains(source.id()) &amp;&amp; !corroborated.contains(target.id())) continue;</span>
+<span class="fc" id="L60">                    partners++;</span>
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">                    if (evidence != Evidence.BOTH_LOCAL) evidence = Evidence.SHARED_PASSAGE;</span>
+                }
+<span class="fc" id="L63">            }</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">            if (partners &gt; 0) leads.add(new Lead(intent,</span>
+<span class="fc" id="L65">                    new Lane(source.root(), intent.type(), intent.roots().getFirst().root()), evidence, partners));</span>
+<span class="fc" id="L66">        }</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        if (leads.isEmpty()) return baseline;</span>
+        // A shared, unambiguous passage wins. Stable ties keep the original coverage ordering.
+<span class="fc" id="L69">        leads.sort(Comparator.comparing(Lead::evidence).thenComparing(Comparator.comparingInt(Lead::partners).reversed()));</span>
+<span class="fc" id="L70">        var lanes = new HashSet&lt;Lane&gt;();</span>
+<span class="fc" id="L71">        var front = new LinkedHashSet&lt;Intent&gt;();</span>
+        // Allow one prepared route to open the round. A catalogue with many hypotheses
+        // must not use the whole budget before independent cross-root leads get a turn.
+<span class="fc" id="L74">        baseline.stream().filter(prepared::contains).findFirst().ifPresent(front::add);</span>
+<span class="fc" id="L75">        int alternatives = 0;</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        for (var lead : leads) {</span>
+<span class="pc bpc" id="L77" title="1 of 4 branches missed.">            if (lead.evidence() == Evidence.SHARED_PASSAGE &amp;&amp; alternatives &gt;= 2) continue;</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">            if (!lanes.add(lead.lane())) continue;</span>
+<span class="pc bpc" id="L79" title="1 of 4 branches missed.">            if (front.add(lead.intent()) &amp;&amp; lead.evidence() == Evidence.SHARED_PASSAGE) alternatives++;</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">            if (front.size() == FIRST_ROUND) break;</span>
+<span class="fc" id="L81">        }</span>
+<span class="fc" id="L82">        var result = new ArrayList&lt;Intent&gt;(baseline.size());</span>
+<span class="fc" id="L83">        result.addAll(front);</span>
+<span class="fc bfc" id="L84" title="All 4 branches covered.">        for (var intent : baseline) if (!front.contains(intent)) result.add(intent);</span>
+<span class="fc" id="L85">        return List.copyOf(result);</span>
+    }
+
+    static final int FIRST_ROUND = RelationCoverageOrder.FIRST_ROUND;
+
+    private static int passage(String original, String quote, CandidateRetrievalPlan plan) {
+<span class="fc" id="L91">        int start = original.indexOf(quote);</span>
+<span class="pc bpc" id="L92" title="1 of 4 branches missed.">        if (start &lt; 0 || original.indexOf(quote, start + 1) &gt;= 0) return -1;</span>
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">        for (int i = 0; i &lt; plan.queries().size(); i++) {</span>
+<span class="fc" id="L94">            var query = plan.queries().get(i);</span>
+<span class="pc bpc" id="L95" title="1 of 4 branches missed.">            if (start &gt;= query.span().start() &amp;&amp; start + quote.length() &lt;= query.span().end())</span>
+<span class="fc" id="L96">                return i;</span>
+        }
+<span class="nc" id="L98">        return -1;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

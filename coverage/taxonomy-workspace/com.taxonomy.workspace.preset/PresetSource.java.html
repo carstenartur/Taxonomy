@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PresetSource.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.workspace.preset</a> &gt; <span class="el_source">PresetSource.java</span></div><h1>PresetSource.java</h1><pre class="source lang-java linenums">package com.taxonomy.workspace.preset;
+
+import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.FileMode;
+import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.treewalk.TreeWalk;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+
+/** The registry is a local Git repository. Read only the pinned tree, never its working files. */
+<span class="fc" id="L29">record PresetSource(String commit, String sha256, ArchitecturePreset preset) {</span>
+    static final int MAX_BYTES = 256 * 1024;
+<span class="fc" id="L31">    static final JsonMapper JSON = JsonMapper.builder()</span>
+<span class="fc" id="L32">            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)</span>
+<span class="fc" id="L33">            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,</span>
+                    DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,
+                    DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES,
+                    DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+<span class="fc" id="L37">            .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).build();</span>
+
+    static PresetSource read(Repository registry, String id, String commit) throws IOException {
+<span class="fc" id="L40">        ArchitecturePreset.identifier(id);</span>
+<span class="pc bpc" id="L41" title="1 of 4 branches missed.">        if (commit == null || !commit.matches(&quot;[0-9a-f]{40}&quot;))</span>
+<span class="fc" id="L42">            throw new IllegalArgumentException(&quot;Expected a complete lower-case Git commit SHA&quot;);</span>
+<span class="fc" id="L43">        String path = &quot;presets/&quot; + id + &quot;/architecture-preset.yaml&quot;;</span>
+<span class="fc" id="L44">        ObjectId object = ObjectId.fromString(commit);</span>
+        // RevWalk.parseCommit also peels annotated tags. Require the exact commit object instead.
+<span class="fc" id="L46">        registry.open(object, Constants.OBJ_COMMIT);</span>
+<span class="fc" id="L47">        try (var walk = new RevWalk(registry);</span>
+<span class="fc" id="L48">             var tree = TreeWalk.forPath(registry, path, walk.parseCommit(object).getTree())) {</span>
+<span class="pc bpc" id="L49" title="2 of 4 branches missed.">            if (tree == null || !FileMode.REGULAR_FILE.equals(tree.getFileMode(0)))</span>
+<span class="nc" id="L50">                throw new IllegalArgumentException(&quot;Missing regular Git file &quot; + path);</span>
+<span class="fc" id="L51">            byte[] raw = registry.open(tree.getObjectId(0), Constants.OBJ_BLOB).getBytes(MAX_BYTES);</span>
+<span class="fc" id="L52">            var source = yaml(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(raw)).toString(), ArchitecturePreset.class);</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">            if (!id.equals(source.id())) throw new IllegalArgumentException(&quot;Preset identity does not match registry path&quot;);</span>
+<span class="fc" id="L54">            return new PresetSource(commit, digest(raw), source);</span>
+        }
+    }
+
+    static &lt;T&gt; T yaml(String input, Class&lt;T&gt; schema) {
+<span class="fc" id="L59">        var limits = new LoaderOptions();</span>
+<span class="fc" id="L60">        limits.setAllowDuplicateKeys(false);</span>
+<span class="fc" id="L61">        limits.setMaxAliasesForCollections(0);</span>
+<span class="fc" id="L62">        limits.setNestingDepthLimit(12);</span>
+<span class="fc" id="L63">        limits.setCodePointLimit(MAX_BYTES);</span>
+<span class="fc" id="L64">        Object value = new Yaml(new SafeConstructor(limits)).load(input);</span>
+<span class="fc" id="L65">        checkYaml(value, &quot;&quot;);</span>
+<span class="fc" id="L66">        return JSON.convertValue(value, schema);</span>
+    }
+
+    // Exclude non-string keys, dates, native tags, nulls and YAML's implicit numeric conversion.
+    private static void checkYaml(Object value, String path) {
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (path.equals(&quot;/analysis/architectureFragments&quot;)) {</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">            if (!(value instanceof Boolean)) throw new IllegalArgumentException(&quot;Expected a boolean at &quot; + path);</span>
+<span class="fc" id="L73">            return;</span>
+        }
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        if (value instanceof Map&lt;?, ?&gt; map) {</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">            for (var entry : map.entrySet()) {</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">                if (!(entry.getKey() instanceof String)) throw new IllegalArgumentException(&quot;Expected string keys&quot;);</span>
+<span class="fc" id="L78">                checkYaml(entry.getValue(), path + &quot;/&quot; + entry.getKey());</span>
+<span class="fc" id="L79">            }</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        } else if (value instanceof List&lt;?&gt; list) {</span>
+<span class="fc" id="L81">            list.forEach(item -&gt; checkYaml(item, path + &quot;[]&quot;));</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        } else if (!(value instanceof String)) {</span>
+<span class="fc" id="L83">            throw new IllegalArgumentException(&quot;Expected text at &quot; + path + &quot;. Quote versions and numeric IDs&quot;);</span>
+        }
+<span class="fc" id="L85">    }</span>
+
+    /** Project settings can replace named text fields, never manufacture a new identity or redirect a relation. */
+    ArchitecturePreset apply(Map&lt;String, String&gt; overrides) {
+<span class="fc" id="L89">        JsonNode tree = JSON.valueToTree(preset);</span>
+<span class="fc" id="L90">        overrides.forEach((path, value) -&gt; {</span>
+<span class="fc" id="L91">            int delimiter = path.lastIndexOf('/');</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">            if (!path.matches(&quot;/(objective|lexicon/[^/]+|reviewRules/[^/]+|promptRules/[^/]+|analysis/(provider|language)&quot;</span>
+                    + &quot;|blocks/[^/]+/(title|description|elements/[^/]+/(title|description)|relations/[^/]+/rationale))&quot;)
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">                    || !tree.at(path).isString())</span>
+<span class="fc" id="L95">                throw new IllegalArgumentException(&quot;Missing or unsupported override &quot; + path);</span>
+<span class="fc" id="L96">            ((ObjectNode) tree.at(path.substring(0, delimiter))).put(path.substring(delimiter + 1), value);</span>
+<span class="fc" id="L97">        });</span>
+<span class="fc" id="L98">        return JSON.treeToValue(tree, ArchitecturePreset.class);</span>
+    }
+
+    static String digest(byte[] raw) {
+        try {
+<span class="fc" id="L103">            return HexFormat.of().formatHex(MessageDigest.getInstance(&quot;SHA-256&quot;).digest(raw));</span>
+<span class="nc" id="L104">        } catch (NoSuchAlgorithmException impossible) {</span>
+<span class="nc" id="L105">            throw new IllegalStateException(impossible);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

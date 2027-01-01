@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AdmbwQeaExport.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-extension-api</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.extension.api.integration</a> &gt; <span class="el_source">AdmbwQeaExport.java</span></div><h1>AdmbwQeaExport.java</h1><pre class="source lang-java linenums">package com.taxonomy.extension.api.integration;
+
+import com.taxonomy.extension.api.integration.IntegrationContracts.ExchangeFile;
+import com.taxonomy.extension.api.plugin.ExtensionKey;
+import com.taxonomy.shared.extension.ExtensionKind;
+
+import java.util.List;
+import java.util.Map;
+
+/** Optional native delivery from the host's checked FFFmLV checkpoint, using a supplied QEA copy basis. */
+public interface AdmbwQeaExport extends IntegrationConnectorExtension {
+<span class="fc" id="L12">    ExtensionKey KEY = new ExtensionKey(ExtensionKind.INTEGRATION_CONNECTOR, &quot;sparx-qea@2&quot;);</span>
+    String MEDIA_TYPE = &quot;application/vnd.sparx.qea&quot;;
+    int MAX_BASIS_BYTES = 32 * 1024 * 1024;
+
+    ExchangeFile exportAdmbw(Delivery delivery, String rootPackageGuid, byte[] basis);
+
+    /** Preflight checks the same native serialization constraints without publishing or returning a file. */
+<span class="nc" id="L19">    default boolean supportsDeliveryPreflight() { return false; }</span>
+    default void preflightAdmbw(Delivery delivery, String rootPackageGuid, byte[] basis) {
+<span class="nc" id="L21">        throw new UnsupportedOperationException(&quot;Native delivery preflight is unavailable&quot;);</span>
+    }
+
+    /** Older plugins still support export without exposing a native reference inventory. */
+<span class="nc" id="L25">    default boolean supportsBasisInspection() { return false; }</span>
+    default Basis inspectAdmbwBasis(byte[] basis) {
+<span class="nc" id="L27">        throw new UnsupportedOperationException(&quot;Native basis inspection is unavailable&quot;);</span>
+    }
+
+    record Basis(String sha256, String projectGuid, List&lt;Root&gt; roots, List&lt;Reference&gt; references,
+                 List&lt;ServiceSpecification&gt; serviceSpecifications) {
+<span class="fc" id="L32">        public Basis {</span>
+<span class="fc" id="L33">            roots = List.copyOf(roots);</span>
+<span class="fc" id="L34">            references = List.copyOf(references);</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">            serviceSpecifications = serviceSpecifications == null ? List.of() : List.copyOf(serviceSpecifications);</span>
+<span class="fc" id="L36">        }</span>
+        public Basis(String sha256, String projectGuid, List&lt;Root&gt; roots, List&lt;Reference&gt; references) {
+<span class="fc" id="L38">            this(sha256, projectGuid, roots, references, List.of());</span>
+<span class="fc" id="L39">        }</span>
+    }
+
+<span class="fc" id="L42">    record Root(String guid, String name) { }</span>
+
+    record Reference(String guid, String stereotype, String name, String notes, List&lt;String&gt; packagePath,
+                     String rootGuid, String ownerGuid) {
+<span class="fc" id="L46">        public Reference { packagePath = List.copyOf(packagePath); }</span>
+    }
+
+    /** An inspected object can support a type decision without establishing a native identity binding. */
+    record ServiceSpecification(String guid, String name, List&lt;String&gt; packagePath, String rootGuid, String source) {
+<span class="fc" id="L51">        public ServiceSpecification { packagePath = List.copyOf(packagePath); }</span>
+    }
+
+    /** Older plugins must not silently discard a host's delivery-scope disclosure. */
+<span class="nc" id="L55">    default boolean supportsCoverageNotes() { return false; }</span>
+
+    /** Set when the writer preserves reviewed BWRequirement tagged values. */
+<span class="nc" id="L58">    default boolean supportsAssessedRequirementTags() { return false; }</span>
+
+<span class="nc" id="L60">    default boolean supportsCatalogueOrigins() { return false; }</span>
+<span class="nc" id="L61">    default boolean supportsGlossary() { return false; }</span>
+
+    record Delivery(String projectCode, String commit, List&lt;View&gt; views, String coverageNotes) {
+<span class="fc" id="L64">        public Delivery { views = List.copyOf(views); }</span>
+        public Delivery(String projectCode, String commit, List&lt;View&gt; views) {
+<span class="nc" id="L66">            this(projectCode, commit, views, null);</span>
+<span class="nc" id="L67">        }</span>
+    }
+
+    record View(String viewpoint, String name, List&lt;String&gt; packagePath, List&lt;Element&gt; elements, List&lt;Connector&gt; connectors) {
+<span class="fc" id="L71">        public View {</span>
+<span class="fc" id="L72">            packagePath = List.copyOf(packagePath);</span>
+<span class="fc" id="L73">            elements = List.copyOf(elements);</span>
+<span class="fc" id="L74">            connectors = List.copyOf(connectors);</span>
+<span class="fc" id="L75">        }</span>
+
+        /** Printable, element-keyed evidence for native diagram Notes, including reused unmodified EA objects. */
+        public String catalogueNotes() {
+<span class="fc" id="L79">            var notes = new StringBuilder();</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            for (var element : elements) {</span>
+<span class="pc bpc" id="L81" title="1 of 4 branches missed.">                if (element.catalogueOrigin() == null &amp;&amp; element.catalogueBinding() == null) continue;</span>
+<span class="fc" id="L82">                notes.append(&quot;\n&quot;).append(element.ref()).append(&quot; · &quot;).append(element.name());</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">                if (element.catalogueGuid() != null) notes.append(&quot; · &quot;).append(element.catalogueGuid());</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">                if (element.catalogueBinding() != null) notes.append(&quot;\nEA catalogue binding: &quot;).append(element.catalogueBinding());</span>
+<span class="fc" id="L85">                var origin = element.catalogueOrigin();</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">                if (origin == null) continue;</span>
+<span class="nc bnc" id="L87" title="All 2 branches missed.">                if (origin.source() != null) notes.append(&quot;\nOriginal catalogue source: &quot;).append(origin.source());</span>
+<span class="nc bnc" id="L88" title="All 2 branches missed.">                if (origin.reference() != null) notes.append(&quot;\nOriginal catalogue reference: &quot;).append(origin.reference());</span>
+<span class="nc bnc" id="L89" title="All 2 branches missed.">                if (origin.edition() != null) notes.append(&quot;\nCatalogue edition or revision: &quot;).append(origin.edition());</span>
+<span class="nc" id="L90">            }</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">            return notes.isEmpty() ? &quot;&quot; : &quot;\nCatalogue sources · &quot; + name + &quot;\n&quot; + notes;</span>
+        }
+
+        /** Printable glossary for already-bound EA objects that the exporter must preserve. */
+        public String glossaryNotes() {
+<span class="fc" id="L96">            var notes = new StringBuilder();</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">            for (var element : elements) {</span>
+<span class="fc" id="L98">                var term = element.glossaryProperties();</span>
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">                if (term.isEmpty()) continue;</span>
+<span class="nc" id="L100">                notes.append(&quot;\n&quot;).append(element.ref()).append(&quot; · &quot;).append(element.name());</span>
+<span class="nc bnc" id="L101" title="All 2 branches missed.">                for (String lang : List.of(&quot;En&quot;, &quot;De&quot;)) {</span>
+<span class="nc" id="L102">                    String name = term.get(&quot;taxonomy.catalogueName&quot; + lang);</span>
+<span class="nc" id="L103">                    String description = term.get(&quot;taxonomy.catalogueDescription&quot; + lang);</span>
+<span class="nc" id="L104">                    String aliases = term.get(&quot;taxonomy.catalogueAliases&quot; + lang);</span>
+<span class="nc bnc" id="L105" title="All 2 branches missed.">                    if (name != null) notes.append(&quot;\n&quot;).append(lang).append(&quot; · &quot;).append(name);</span>
+<span class="nc bnc" id="L106" title="All 2 branches missed.">                    if (description != null) notes.append(&quot;\n&quot;).append(description);</span>
+<span class="nc bnc" id="L107" title="All 4 branches missed.">                    if (aliases != null) notes.append(&quot;\n&quot;).append(lang.equals(&quot;De&quot;) ? &quot;Suchbegriffe: &quot; : &quot;Search terms: &quot;).append(aliases);</span>
+<span class="nc" id="L108">                }</span>
+<span class="nc" id="L109">            }</span>
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">            return notes.isEmpty() ? &quot;&quot; : &quot;\nGlossary / Glossar · &quot; + name + &quot;\n&quot; + notes;</span>
+        }
+    }
+
+<span class="nc" id="L114">    record CatalogueOrigin(String source, String reference, String edition) { }</span>
+
+    record Element(String ref, String stereotype, String name, String notes, String catalogueGuid,
+                   Integer requirementVersion, String requirementContentHash, Map&lt;String, String&gt; assessedTags,
+                   String catalogueBinding, CatalogueOrigin catalogueOrigin, Map&lt;String, String&gt; glossaryProperties) {
+        public Element(String ref, String stereotype, String name, String notes, String catalogueGuid,
+                       Integer requirementVersion, String requirementContentHash, Map&lt;String, String&gt; assessedTags,
+                       String catalogueBinding, CatalogueOrigin catalogueOrigin) {
+<span class="nc" id="L122">            this(ref, stereotype, name, notes, catalogueGuid, requirementVersion, requirementContentHash, assessedTags,</span>
+<span class="nc" id="L123">                    catalogueBinding, catalogueOrigin, Map.of());</span>
+<span class="nc" id="L124">        }</span>
+        public Element(String ref, String stereotype, String name, String notes, String catalogueGuid,
+                       Integer requirementVersion, String requirementContentHash, Map&lt;String, String&gt; assessedTags) {
+<span class="nc" id="L127">            this(ref, stereotype, name, notes, catalogueGuid, requirementVersion, requirementContentHash, assessedTags, null, null);</span>
+<span class="nc" id="L128">        }</span>
+<span class="fc" id="L129">        public Element {</span>
+<span class="pc bpc" id="L130" title="1 of 2 branches missed.">            assessedTags = assessedTags == null ? Map.of() : Map.copyOf(assessedTags);</span>
+<span class="pc bpc" id="L131" title="1 of 2 branches missed.">            glossaryProperties = glossaryProperties == null ? Map.of() : Map.copyOf(glossaryProperties);</span>
+<span class="fc" id="L132">            if (!java.util.Set.of(&quot;taxonomy.catalogueNameEn&quot;, &quot;taxonomy.catalogueNameDe&quot;,</span>
+                    &quot;taxonomy.catalogueDescriptionEn&quot;, &quot;taxonomy.catalogueDescriptionDe&quot;,
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">                    &quot;taxonomy.catalogueAliasesEn&quot;, &quot;taxonomy.catalogueAliasesDe&quot;).containsAll(glossaryProperties.keySet()))</span>
+<span class="nc" id="L135">                throw new IllegalArgumentException(&quot;Unknown glossary field&quot;);</span>
+<span class="fc" id="L136">        }</span>
+        public Element(String ref, String stereotype, String name, String notes, String catalogueGuid,
+                       Integer requirementVersion, String requirementContentHash) {
+<span class="nc" id="L139">            this(ref, stereotype, name, notes, catalogueGuid, requirementVersion, requirementContentHash, Map.of());</span>
+<span class="nc" id="L140">        }</span>
+    }
+
+<span class="fc" id="L143">    record Connector(String stereotype, String client, String supplier) { }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

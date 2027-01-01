@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FragmentWorkflows.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.usecase</a> &gt; <span class="el_source">FragmentWorkflows.java</span></div><h1>FragmentWorkflows.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.usecase;
+
+import com.taxonomy.dto.ArchitectureFragmentMatch;
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import tools.jackson.databind.ObjectMapper;
+
+/** Packaged mappings between admitted catalogue roles and reusable, source-bound behaviours. */
+final class FragmentWorkflows {
+<span class="fc" id="L15">    enum Template { SESSION, ACCESS_DENIAL, EXCHANGE, EDIT_DOCUMENT, RECOVERY, REVIEW_AND_APPROVE }</span>
+
+<span class="fc" id="L17">    record Rule(Template template, String role, String contextRole, List&lt;Pattern&gt; clauses) {}</span>
+<span class="fc" id="L18">    private record Terms(List&lt;String&gt; de, List&lt;String&gt; en) {</span>
+        private static String alternatives(List&lt;String&gt; phrases) {
+<span class="pc bpc" id="L20" title="3 of 6 branches missed.">            if (phrases == null || phrases.isEmpty() || phrases.stream().anyMatch(String::isBlank))</span>
+<span class="nc" id="L21">                throw new IllegalArgumentException(&quot;Expected literal German and English workflow terms&quot;);</span>
+<span class="fc" id="L22">            return phrases.stream().map(Pattern::quote).collect(Collectors.joining(&quot;|&quot;, &quot;(?:&quot;, &quot;)&quot;));</span>
+        }
+    }
+
+<span class="fc" id="L26">    private record Source(Template template, String role, String contextRole, Terms objects) {</span>
+        Rule compile(Terms actors) {
+<span class="pc bpc" id="L28" title="4 of 14 branches missed.">            if (template == null || role == null || role.isBlank()</span>
+<span class="pc bpc" id="L29" title="2 of 8 branches missed.">                    || (template == Template.SESSION) != (contextRole != null) || contextRole != null &amp;&amp; contextRole.isBlank()</span>
+                    || (template == Template.REVIEW_AND_APPROVE) != (objects != null))
+<span class="nc" id="L31">                throw new IllegalArgumentException(&quot;Invalid fragment workflow rule for role &quot; + role);</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">            return new Rule(template, role, contextRole, template == Template.REVIEW_AND_APPROVE</span>
+<span class="fc" id="L33">                    ? approvalClauses(actors, objects) : List.of());</span>
+        }
+    }
+
+<span class="fc" id="L37">    private record Edition(String catalogue, Terms actors, Map&lt;String, List&lt;Source&gt;&gt; bindings) {}</span>
+<span class="fc" id="L38">    private static final Map&lt;String, List&lt;Rule&gt;&gt; RULES = load();</span>
+
+    private FragmentWorkflows() {}
+
+    static List&lt;Rule&gt; rules(ArchitectureFragmentMatch match) {
+<span class="fc" id="L43">        return RULES.getOrDefault(match.id(), List.of()).stream()</span>
+<span class="fc bfc" id="L44" title="All 4 branches covered.">                .filter(rule -&gt; rule.template() != Template.REVIEW_AND_APPROVE || ArchitectureFragmentMatch.VERSION.equals(match.version()))</span>
+<span class="fc" id="L45">                .filter(rule -&gt; match.candidates().stream().anyMatch(binding -&gt; binding.role().equals(rule.role())))</span>
+<span class="fc" id="L46">                .toList();</span>
+    }
+
+    private static Map&lt;String, List&lt;Rule&gt;&gt; load() {
+<span class="fc" id="L50">        String path = &quot;/catalogue/fragments/workflows-v1.json&quot;;</span>
+<span class="fc" id="L51">        try (var input = Objects.requireNonNull(FragmentWorkflows.class.getResourceAsStream(path), path)) {</span>
+<span class="fc" id="L52">            var edition = new ObjectMapper().readValue(input, Edition.class);</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">            if (!ArchitectureFragmentMatch.VERSION.equals(edition.catalogue())</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">                    || !ArchitectureFragmentMatch.CURRENT_IDS.containsAll(edition.bindings().keySet()))</span>
+<span class="nc" id="L55">                throw new IllegalArgumentException(&quot;Unsupported workflow catalogue&quot;);</span>
+<span class="fc" id="L56">            return edition.bindings().entrySet().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, entry -&gt; {</span>
+<span class="fc" id="L57">                var roles = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L58">                var rules = entry.getValue().stream().map(item -&gt; item.compile(edition.actors())).toList();</span>
+<span class="pc bpc" id="L59" title="3 of 6 branches missed.">                if (rules.isEmpty() || rules.stream().anyMatch(rule -&gt; !roles.add(rule.role())))</span>
+<span class="nc" id="L60">                    throw new IllegalArgumentException(&quot;Missing or repeated workflow role in &quot; + entry.getKey());</span>
+<span class="fc" id="L61">                return rules;</span>
+            }));
+<span class="nc" id="L63">        } catch (IOException failure) {</span>
+<span class="nc" id="L64">            throw new ExceptionInInitializerError(failure);</span>
+        }
+    }
+
+    // Only the explicit sequence on the same document authorizes a proposed transfer. Catalogue
+    // values are literals, not regexes. Capture the original actors, including a repeated subject.
+    private static List&lt;Pattern&gt; approvalClauses(Terms actors, Terms objects) {
+<span class="fc" id="L71">        String germanActor = Terms.alternatives(actors.de());</span>
+<span class="fc" id="L72">        String englishActor = Terms.alternatives(actors.en());</span>
+<span class="fc" id="L73">        return List.of(</span>
+<span class="fc" id="L74">                Pattern.compile(&quot;(?iuU)(?&lt;reviewer&gt;&quot; + germanActor + &quot;) muss (?:den|einen) (?&lt;object&gt;&quot; + Terms.alternatives(objects.de())</span>
+                        + &quot;) prüfen und (?:(?&lt;approver&gt;&quot; + germanActor + &quot;) muss ihn )?(?:danach|anschließend|dann) (?:freigeben|genehmigen)[.!]?&quot;),
+<span class="fc" id="L76">                Pattern.compile(&quot;(?iuU)(?&lt;reviewer&gt;&quot; + englishActor + &quot;) (?:must|shall) review the (?&lt;object&gt;&quot; + Terms.alternatives(objects.en())</span>
+                        + &quot;) and (?:(?&lt;approver&gt;&quot; + englishActor + &quot;) (?:must|shall) )?then approve it[.!]?&quot;));
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ReconciliationBudgetFailure.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reformulation</a> &gt; <span class="el_source">ReconciliationBudgetFailure.java</span></div><h1>ReconciliationBudgetFailure.java</h1><pre class="source lang-java linenums">package com.taxonomy.reformulation;
+
+import java.util.Objects;
+
+/** Persistable, content-free reason for a bounded round failing before dispatch. Item ordinals start at one. */
+public record ReconciliationBudgetFailure(Reason reason, Scope scope, ItemKind itemKind, int itemOrdinal,
+        Envelope envelope, int admittedViews, int maxViews) {
+<span class="fc" id="L8">    public enum Reason { MINIMUM_ENVELOPE, DEPENDENCY_CLOSURE, ARCHIVE_ENTRY, VIEW_LIMIT }</span>
+<span class="fc" id="L9">    public enum Scope { DETAIL, ARCHIVE }</span>
+<span class="fc" id="L10">    public enum ItemKind { NONE, SECTION, STATEMENT, QUESTION, EDGE, ANSWER, ARCHIVE_ENTRY }</span>
+
+    public record Envelope(int codePoints, int maxCodePoints, int utf8Bytes, int maxUtf8Bytes,
+            int estimatedTokens, int maxEstimatedTokens) {
+<span class="fc" id="L14">        public Envelope {</span>
+<span class="pc bpc" id="L15" title="9 of 18 branches missed.">            if (codePoints &lt; 0 || maxCodePoints &lt; 0 || utf8Bytes &lt; 0 || maxUtf8Bytes &lt; 0</span>
+                    || estimatedTokens &lt; 0 || maxEstimatedTokens &lt; 0
+                    || codePoints &lt;= maxCodePoints &amp;&amp; utf8Bytes &lt;= maxUtf8Bytes &amp;&amp; estimatedTokens &lt;= maxEstimatedTokens)
+<span class="nc" id="L18">                throw new IllegalArgumentException(&quot;Expected a rejected prompt budget&quot;);</span>
+<span class="fc" id="L19">        }</span>
+    }
+
+<span class="fc" id="L22">    public ReconciliationBudgetFailure {</span>
+<span class="fc" id="L23">        Objects.requireNonNull(reason);</span>
+<span class="fc" id="L24">        Objects.requireNonNull(scope);</span>
+<span class="fc" id="L25">        Objects.requireNonNull(itemKind);</span>
+<span class="pc bpc" id="L26" title="2 of 8 branches missed.">        if (itemOrdinal &lt; 0 || (itemKind == ItemKind.NONE) != (itemOrdinal == 0))</span>
+<span class="nc" id="L27">            throw new IllegalArgumentException(&quot;Invalid bounded item ordinal&quot;);</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        if (reason == Reason.VIEW_LIMIT) {</span>
+<span class="pc bpc" id="L29" title="3 of 6 branches missed.">            if (envelope != null || maxViews &lt; 1 || admittedViews &lt;= maxViews)</span>
+<span class="nc" id="L30">                throw new IllegalArgumentException(&quot;Invalid bounded view count&quot;);</span>
+<span class="pc bpc" id="L31" title="3 of 6 branches missed.">        } else if (envelope == null || admittedViews != 0 || maxViews != 0)</span>
+<span class="nc" id="L32">            throw new IllegalArgumentException(&quot;Missing rejected envelope&quot;);</span>
+<span class="fc" id="L33">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

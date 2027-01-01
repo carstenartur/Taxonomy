@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CapabilityMigration.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-architecture</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.architecture.service</a> &gt; <span class="el_source">CapabilityMigration.java</span></div><h1>CapabilityMigration.java</h1><pre class="source lang-java linenums">package com.taxonomy.architecture.service;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/** Read-only comparison. Service IDs and reference IDs must be stable across both variants. */
+public final class CapabilityMigration {
+    private CapabilityMigration() {}
+
+    public record Assignment(String organisation, String capability, String service,
+                             String owner, String reference, Set&lt;String&gt; prerequisites) {
+<span class="fc" id="L17">        public Assignment {</span>
+<span class="pc bpc" id="L18" title="3 of 6 branches missed.">            if (organisation.isBlank() || capability.isBlank() || service.isBlank()) {</span>
+<span class="nc" id="L19">                throw new IllegalArgumentException(&quot;Missing identity&quot;);</span>
+            }
+<span class="fc" id="L21">            prerequisites = Set.copyOf(prerequisites);</span>
+<span class="fc" id="L22">        }</span>
+    }
+
+<span class="fc" id="L25">    public record Comparison(Map&lt;String, List&lt;Assignment&gt;&gt; current, Map&lt;String, List&lt;Assignment&gt;&gt; target,</span>
+                             List&lt;String&gt; migrationOrder, List&lt;String&gt; findings) {}
+
+    public static Comparison compare(Collection&lt;Assignment&gt; current, Collection&lt;Assignment&gt; target) {
+<span class="fc" id="L29">        var findings = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L30">        var before = group(current, &quot;Current&quot;, findings);</span>
+<span class="fc" id="L31">        var after = group(target, &quot;Target&quot;, findings);</span>
+<span class="fc" id="L32">        var pending = new TreeMap&lt;String, Set&lt;String&gt;&gt;();</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        for (Assignment row : target) {</span>
+<span class="fc" id="L34">            pending.computeIfAbsent(row.service(), ignored -&gt; new TreeSet&lt;&gt;()).addAll(row.prerequisites());</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">            if (!current.contains(row)) findings.add(&quot;Configure &quot; + row);</span>
+<span class="fc" id="L36">        }</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        for (Assignment row : current) {</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            if (!target.contains(row)) findings.add(&quot;Review withdrawal after cutover: &quot; + row);</span>
+<span class="fc bfc" id="L39" title="All 4 branches covered.">            if (target.stream().noneMatch(next -&gt; next.organisation().equals(row.organisation())</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">                    &amp;&amp; next.capability().equals(row.capability()))) {</span>
+<span class="fc" id="L41">                findings.add(&quot;Lost coverage: &quot; + row.organisation() + &quot; / &quot; + row.capability());</span>
+            }
+<span class="fc" id="L43">        }</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        for (var entry : pending.entrySet()) {</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">            if (!pending.keySet().containsAll(entry.getValue())) {</span>
+<span class="fc" id="L46">                throw new IllegalArgumentException(&quot;Unknown prerequisite for &quot; + entry.getKey());</span>
+            }
+<span class="fc" id="L48">        }</span>
+<span class="fc" id="L49">        var order = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        while (!pending.isEmpty()) {</span>
+<span class="fc" id="L51">            String ready = pending.entrySet().stream().filter(e -&gt; e.getValue().isEmpty())</span>
+<span class="fc" id="L52">                    .map(Map.Entry::getKey).findFirst()</span>
+<span class="fc" id="L53">                    .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Dependency cycle: &quot; + pending.keySet()));</span>
+<span class="fc" id="L54">            order.add(ready);</span>
+<span class="fc" id="L55">            pending.remove(ready);</span>
+<span class="fc" id="L56">            pending.values().forEach(deps -&gt; deps.remove(ready));</span>
+<span class="fc" id="L57">        }</span>
+<span class="fc" id="L58">        return new Comparison(before, after, List.copyOf(order), List.copyOf(findings));</span>
+    }
+
+    private static Map&lt;String, List&lt;Assignment&gt;&gt; group(Collection&lt;Assignment&gt; rows, String variant,
+                                                       List&lt;String&gt; findings) {
+<span class="fc" id="L63">        var groups = new TreeMap&lt;String, List&lt;Assignment&gt;&gt;();</span>
+<span class="fc" id="L64">        var owners = new TreeMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        for (Assignment row : rows) {</span>
+<span class="fc" id="L66">            var group = groups.computeIfAbsent(row.capability(), ignored -&gt; new ArrayList&lt;&gt;());</span>
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">            if (group.contains(row)) throw new IllegalArgumentException(&quot;Duplicate assignment&quot;);</span>
+<span class="fc" id="L68">            group.add(row);</span>
+<span class="fc" id="L69">            String label = variant + &quot; &quot; + row.service();</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">            if (row.reference().isBlank()) findings.add(label + &quot; lacks Deutschland-Architektur reference&quot;);</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            if (row.owner().isBlank()) findings.add(label + &quot; has no owner&quot;);</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            else if (!owners.computeIfAbsent(row.service(), ignored -&gt; row.owner()).equals(row.owner())) {</span>
+<span class="fc" id="L73">                findings.add(label + &quot; has conflicting owners&quot;);</span>
+            }
+<span class="fc" id="L75">        }</span>
+<span class="fc" id="L76">        groups.forEach((capability, group) -&gt; {</span>
+<span class="fc" id="L77">            var services = new TreeSet&lt;String&gt;();</span>
+<span class="fc" id="L78">            group.forEach(row -&gt; services.add(row.service()));</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">            if (services.size() &gt; 1) findings.add(variant + &quot; review parallel services for &quot; + capability + &quot;: &quot; + services);</span>
+<span class="fc" id="L80">        });</span>
+<span class="fc" id="L81">        groups.replaceAll((key, value) -&gt; List.copyOf(value));</span>
+<span class="fc" id="L82">        return Map.copyOf(groups);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

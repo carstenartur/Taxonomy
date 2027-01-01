@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureGuidanceService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-architecture</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.architecture.service</a> &gt; <span class="el_source">ArchitectureGuidanceService.java</span></div><h1>ArchitectureGuidanceService.java</h1><pre class="source lang-java linenums">package com.taxonomy.architecture.service;
+
+import com.taxonomy.catalog.snapshot.ArchitectureGuidanceProfiles;
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementArchitectureView;
+import org.springframework.stereotype.Service;
+
+/** Binds the advisory profile to the same edition as the graph. Retained work never consults live inputs. */
+@Service
+public class ArchitectureGuidanceService {
+    private final ArchitectureGuidanceProfiles profiles;
+<span class="fc" id="L14">    private final GuidanceProfile profile = GuidanceProfile.load(ArchitectureGuidanceProfiles.DEFAULT_RESOURCE);</span>
+
+<span class="fc" id="L16">    public ArchitectureGuidanceService(ArchitectureGuidanceProfiles profiles) {</span>
+<span class="fc" id="L17">        this.profiles = profiles;</span>
+<span class="fc" id="L18">    }</span>
+
+    /** Rebind after partial projection, scope checks and business design retention, before persistence. */
+    public void captureGuidance(AnalysisResult result, RootCatalogueSnapshot retained) {
+<span class="fc" id="L22">        var view = result.getArchitectureView();</span>
+<span class="pc bpc" id="L23" title="1 of 2 branches missed.">        if (view == null) return;</span>
+<span class="fc" id="L24">        String detail = result.getErrorMessage();</span>
+<span class="pc bpc" id="L25" title="2 of 6 branches missed.">        if (result.hasCandidateReview() || &quot;CANCELLED&quot;.equals(result.getStatus())</span>
+<span class="pc bpc" id="L26" title="1 of 4 branches missed.">                || detail != null &amp;&amp; (detail.startsWith(&quot;MEMORY_PRESSURE:&quot;) || detail.startsWith(&quot;CANCELLED:&quot;))) {</span>
+<span class="fc" id="L27">            view.setGuidance(null);</span>
+<span class="fc" id="L28">            return;</span>
+        }
+<span class="fc" id="L30">        capture(view, result.getFunctionalDesign(), retained);</span>
+<span class="fc" id="L31">    }</span>
+
+    public void finishGuidance(AnalysisResult result, FunctionalDesign previous) {
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">        if (!result.hasCandidateReview()) {</span>
+<span class="fc" id="L35">            finishDesign(result.getArchitectureView(), previous, result.getFunctionalDesign());</span>
+        }
+<span class="fc" id="L37">    }</span>
+
+    /** Project enrichment may finish a proposal after the frozen catalogue scope was closed. */
+    void finishDesign(RequirementArchitectureView view, FunctionalDesign previous, FunctionalDesign current) {
+<span class="pc bpc" id="L41" title="2 of 6 branches missed.">        if (view == null || view.getGuidance() == null || java.util.Objects.equals(previous, current)) return;</span>
+<span class="fc" id="L42">        var saved = com.taxonomy.dto.ArchitectureGuidance.validated(view, previous);</span>
+<span class="pc bpc" id="L43" title="2 of 4 branches missed.">        if (saved == null || !profile.digest().equals(saved.profileSha256())</span>
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">                || !GuidanceProjection.VERSION.equals(saved.evaluatorVersion())) {</span>
+<span class="nc" id="L45">            view.setGuidance(null);</span>
+<span class="nc" id="L46">            return;</span>
+        }
+<span class="fc" id="L48">        view.setGuidance(GuidanceProjection.evaluate(profile, saved.catalogueFingerprint(), view, current));</span>
+<span class="fc" id="L49">    }</span>
+
+    public void capture(RequirementArchitectureView view, FunctionalDesign design, RootCatalogueSnapshot retained) {
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">        if (view == null) return;</span>
+<span class="fc" id="L53">        view.setGuidance(null);</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (!GuidanceProjection.eligible(view)) return;</span>
+<span class="fc" id="L55">        view.setGuidance(profiles.evaluate(profile.workbook(), profile.definition(), retained,</span>
+<span class="fc" id="L56">                fingerprint -&gt; GuidanceProjection.evaluate(profile, fingerprint, view, design)));</span>
+<span class="fc" id="L57">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

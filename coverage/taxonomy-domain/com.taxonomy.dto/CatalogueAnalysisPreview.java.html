@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueAnalysisPreview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">CatalogueAnalysisPreview.java</span></div><h1>CatalogueAnalysisPreview.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.TreeMap;
+import java.util.Set;
+
+/** Read-only interactive catalogue suggestions with their admitted architecture revision. */
+public record CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
+                                      List&lt;Node&gt; nodes, List&lt;Association&gt; associations, List&lt;Relationship&gt; relationships, PreparedRelationGraph.Focus preparedFocus,
+                                      boolean publishedCheckpoint,
+                                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                                      List&lt;ArchitectureFragmentMatch&gt; architectureFragments,
+                                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                                      String publicAdministrationRevision,
+                                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                                      List&lt;AdministrativeSourceMatch&gt; administrativeSources,
+                                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                                      List&lt;OrganizationBlockMatch&gt; organizationBlocks,
+                                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                                      FunctionalDesign functionalPreview) {
+    public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
+                                    List&lt;Node&gt; nodes, List&lt;Association&gt; associations, List&lt;Relationship&gt; relationships,
+                                    PreparedRelationGraph.Focus preparedFocus, boolean publishedCheckpoint,
+                                    List&lt;ArchitectureFragmentMatch&gt; architectureFragments, String publicAdministrationRevision,
+                                    List&lt;AdministrativeSourceMatch&gt; administrativeSources) {
+<span class="fc" id="L30">        this(method, catalogueRevision, commit, semanticRevision, nodes, associations, relationships, preparedFocus,</span>
+<span class="fc" id="L31">                publishedCheckpoint, architectureFragments, publicAdministrationRevision, administrativeSources, List.of(), null);</span>
+<span class="fc" id="L32">    }</span>
+
+    public CatalogueAnalysisPreview withOrganizationBlocks(List&lt;OrganizationBlockMatch&gt; matches) {
+<span class="fc" id="L35">        return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,</span>
+                relationships, preparedFocus, publishedCheckpoint, architectureFragments, publicAdministrationRevision,
+                administrativeSources, matches, functionalPreview);
+    }
+
+    public CatalogueAnalysisPreview withFunctionalPreview(FunctionalDesign preview) {
+<span class="fc" id="L41">        return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,</span>
+                relationships, preparedFocus, publishedCheckpoint, architectureFragments, publicAdministrationRevision,
+                administrativeSources, organizationBlocks, preview);
+    }
+
+    public CatalogueAnalysisPreview withCatalogueOrigins(java.util.function.Function&lt;Node, CatalogueElementOrigin&gt; lookup) {
+<span class="nc" id="L47">        return withCatalogueTerms(lookup, Node::catalogueTerm);</span>
+    }
+
+    /** Responsibility belongs to the same admitted model as the preview, including inherited assignments. */
+    public CatalogueAnalysisPreview withResponsibilities(java.util.Map&lt;String, TaxonomyResponsibilityLookup.Assignment&gt; assignments) {
+<span class="fc" id="L52">        var enriched = nodes.stream().map(node -&gt; node.withResponsibility(assignments.get(node.code()))).toList();</span>
+<span class="fc" id="L53">        return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, enriched, associations,</span>
+                relationships, preparedFocus, publishedCheckpoint, architectureFragments, publicAdministrationRevision, administrativeSources,
+                organizationBlocks, functionalPreview);
+    }
+
+    public CatalogueAnalysisPreview withCatalogueTerms(java.util.function.Function&lt;Node, CatalogueElementOrigin&gt; lookup,
+            java.util.function.Function&lt;Node, CatalogueTerm&gt; terms) {
+<span class="fc" id="L60">        var enriched = nodes.stream().map(node -&gt; node.withCatalogueMetadata(lookup.apply(node), terms.apply(node))).toList();</span>
+<span class="fc" id="L61">        return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, enriched, associations,</span>
+                relationships, preparedFocus, publishedCheckpoint, architectureFragments, publicAdministrationRevision, administrativeSources,
+                organizationBlocks, functionalPreview);
+    }
+
+    public CatalogueAnalysisPreview withAdministrativeSources(String revision, List&lt;AdministrativeSourceMatch&gt; matches) {
+<span class="fc" id="L67">        return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,</span>
+                relationships, preparedFocus, publishedCheckpoint, architectureFragments, revision, matches, organizationBlocks, functionalPreview);
+    }
+    public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
+                                    List&lt;Node&gt; nodes, List&lt;Association&gt; associations, List&lt;Relationship&gt; relationships,
+                                    PreparedRelationGraph.Focus preparedFocus, boolean publishedCheckpoint) {
+<span class="fc" id="L73">        this(method, catalogueRevision, commit, semanticRevision, nodes, associations, relationships,</span>
+<span class="fc" id="L74">                preparedFocus, publishedCheckpoint, List.of(), null, List.of());</span>
+<span class="fc" id="L75">    }</span>
+
+    public CatalogueAnalysisPreview withArchitectureFragments(List&lt;ArchitectureFragmentMatch&gt; matches) {
+<span class="fc" id="L78">        return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,</span>
+                relationships, preparedFocus, publishedCheckpoint, matches, publicAdministrationRevision, administrativeSources,
+                organizationBlocks, functionalPreview);
+    }
+
+    public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
+                                    List&lt;Node&gt; nodes, List&lt;Association&gt; associations, List&lt;Relationship&gt; relationships,
+                                    PreparedRelationGraph.Focus preparedFocus) {
+<span class="nc" id="L86">        this(method, catalogueRevision, commit, semanticRevision, nodes, associations, relationships, preparedFocus, false);</span>
+<span class="nc" id="L87">    }</span>
+
+    public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
+                                    List&lt;Node&gt; nodes, List&lt;Association&gt; associations) {
+<span class="nc" id="L91">        this(method, catalogueRevision, commit, semanticRevision, nodes, associations, List.of());</span>
+<span class="nc" id="L92">    }</span>
+
+    public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
+                                    List&lt;Node&gt; nodes, List&lt;Association&gt; associations, List&lt;Relationship&gt; relationships) {
+<span class="nc" id="L96">        this(method, catalogueRevision, commit, semanticRevision, nodes, associations, relationships, null);</span>
+<span class="nc" id="L97">    }</span>
+
+<span class="fc" id="L99">    public CatalogueAnalysisPreview {</span>
+<span class="fc" id="L100">        organizationBlocks = OrganizationBlockMatch.checked(organizationBlocks);</span>
+<span class="fc" id="L101">        AdministrativeSourceMatch.checkRevision(publicAdministrationRevision);</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        administrativeSources = administrativeSources == null ? List.of() : List.copyOf(administrativeSources);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        architectureFragments = architectureFragments == null ? List.of() : List.copyOf(architectureFragments);</span>
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">        relationships = relationships == null ? List.of() : List.copyOf(relationships);</span>
+<span class="fc" id="L105">    }</span>
+
+    public record Request(String businessText, Set&lt;String&gt; taxonomyRoots, String expectedCommit,
+                          Long expectedSemanticRevision,
+                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+                          Boolean architectureFragments,
+                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                          String publicAdministrationRevision) {
+<span class="fc" id="L113">        public Request {</span>
+<span class="fc" id="L114">            architectureFragments = Boolean.TRUE.equals(architectureFragments);</span>
+<span class="fc" id="L115">            AdministrativeSourceMatch.checkRevision(publicAdministrationRevision);</span>
+<span class="fc" id="L116">        }</span>
+        public Request(String businessText, Set&lt;String&gt; taxonomyRoots, String expectedCommit, Long expectedSemanticRevision,
+                       boolean architectureFragments) {
+<span class="fc" id="L119">            this(businessText, taxonomyRoots, expectedCommit, expectedSemanticRevision, architectureFragments, null);</span>
+<span class="fc" id="L120">        }</span>
+        public Request(String businessText, Set&lt;String&gt; taxonomyRoots, String expectedCommit, Long expectedSemanticRevision) {
+<span class="fc" id="L122">            this(businessText, taxonomyRoots, expectedCommit, expectedSemanticRevision, false);</span>
+<span class="fc" id="L123">        }</span>
+    }
+
+    /** Only direct retrieval has a local score. Prepared neighbors can be substantive candidates. */
+    public record Node(String code, String parentCode, String taxonomyRoot, String nameEn, String nameDe,
+                       Double score, String analysisRole, boolean architectureCandidate, Integer sourceOrder,
+                       String retrievalProvenance,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       CatalogueElementOrigin catalogueOrigin,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       CatalogueTerm catalogueTerm,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       TaxonomyResponsibilityLookup.Assignment responsibility) {
+        public Node(String code, String parentCode, String taxonomyRoot, String nameEn, String nameDe, Double score,
+                    String analysisRole, boolean architectureCandidate, Integer sourceOrder, String retrievalProvenance,
+                    CatalogueElementOrigin origin, CatalogueTerm term) {
+<span class="fc" id="L139">            this(code, parentCode, taxonomyRoot, nameEn, nameDe, score, analysisRole, architectureCandidate, sourceOrder,</span>
+                    retrievalProvenance, origin, term, null);
+<span class="fc" id="L141">        }</span>
+        public Node(String code, String parentCode, String taxonomyRoot, String nameEn, String nameDe, Double score,
+                    String analysisRole, boolean architectureCandidate, Integer sourceOrder, String retrievalProvenance,
+                    CatalogueElementOrigin origin) {
+<span class="fc" id="L145">            this(code, parentCode, taxonomyRoot, nameEn, nameDe, score, analysisRole, architectureCandidate, sourceOrder,</span>
+                    retrievalProvenance, origin, null);
+<span class="fc" id="L147">        }</span>
+        public Node(String code, String parentCode, String taxonomyRoot, String nameEn, String nameDe, Double score,
+                    String analysisRole, boolean architectureCandidate, Integer sourceOrder, String retrievalProvenance) {
+<span class="fc" id="L150">            this(code, parentCode, taxonomyRoot, nameEn, nameDe, score, analysisRole, architectureCandidate,</span>
+                    sourceOrder, retrievalProvenance, null);
+<span class="fc" id="L152">        }</span>
+        Node withCatalogueMetadata(CatalogueElementOrigin origin, CatalogueTerm term) {
+<span class="fc bfc" id="L154" title="All 4 branches covered.">            return origin == catalogueOrigin &amp;&amp; term == catalogueTerm ? this :</span>
+<span class="fc" id="L155">                    new Node(code, parentCode, taxonomyRoot, nameEn, nameDe, score, analysisRole,</span>
+                            architectureCandidate, sourceOrder, retrievalProvenance, origin, term, responsibility);
+        }
+        Node withResponsibility(TaxonomyResponsibilityLookup.Assignment value) {
+<span class="fc bfc" id="L159" title="All 2 branches covered.">            return java.util.Objects.equals(responsibility, value) ? this :</span>
+<span class="fc" id="L160">                    new Node(code, parentCode, taxonomyRoot, nameEn, nameDe, score, analysisRole,</span>
+                            architectureCandidate, sourceOrder, retrievalProvenance, catalogueOrigin, catalogueTerm, value);
+        }
+<span class="fc" id="L163">        public Node {</span>
+<span class="pc bpc" id="L164" title="3 of 4 branches missed.">            if (retrievalProvenance == null) retrievalProvenance = score == null ? &quot;ANCESTOR&quot; : &quot;DIRECT&quot;;</span>
+<span class="fc" id="L165">        }</span>
+        public Node(String code, String parentCode, String taxonomyRoot, String nameEn, String nameDe, Double score,
+                    String analysisRole, boolean architectureCandidate, Integer sourceOrder) {
+<span class="fc" id="L168">            this(code, parentCode, taxonomyRoot, nameEn, nameDe, score, analysisRole, architectureCandidate, sourceOrder,</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">                    score == null ? &quot;ANCESTOR&quot; : &quot;DIRECT&quot;);</span>
+<span class="fc" id="L170">        }</span>
+    }
+
+<span class="fc" id="L173">    public record Association(String sourceCode, String targetCode, List&lt;String&gt; sharedTerms) { }</span>
+
+    /** One directed assertion from a retained catalogue or selected architecture model. */
+<span class="fc" id="L176">    public record Relationship(String sourceCode, String targetCode, String relationType, String provenance,</span>
+                               String status, boolean bidirectional, String rationale) {
+        public Relationship(String sourceCode, String targetCode, String relationType, String provenance,
+                            String status, boolean bidirectional) {
+<span class="fc" id="L180">            this(sourceCode, targetCode, relationType, provenance, status, bidirectional, null);</span>
+<span class="fc" id="L181">        }</span>
+    }
+
+    public record Neighborhood(String repositoryId, String workspaceId, String branch, long semanticRevision,
+                               String commitId, String modelSha256, String catalogueRevision,
+                               List&lt;Relationship&gt; relations, boolean truncated) {
+<span class="fc" id="L187">        public Neighborhood { relations = List.copyOf(relations); }</span>
+    }
+
+<span class="fc" id="L190">    public record Ranking(String method, List&lt;Node&gt; nodes, List&lt;Association&gt; associations,</span>
+                          List&lt;Relationship&gt; relationships, PreparedRelationGraph.Focus preparedFocus) {
+        public Ranking(String method, List&lt;Node&gt; nodes, List&lt;Association&gt; associations) {
+<span class="fc" id="L193">            this(method, nodes, associations, List.of(), null);</span>
+<span class="fc" id="L194">        }</span>
+
+        public Ranking(String method, List&lt;Node&gt; nodes, List&lt;Association&gt; associations, List&lt;Relationship&gt; relationships) {
+<span class="nc" id="L197">            this(method, nodes, associations, relationships, null);</span>
+<span class="nc" id="L198">        }</span>
+
+        /** Keep each root's priority order while sharing early source batches and the global cap. */
+        public static List&lt;Node&gt; fairCandidates(List&lt;Node&gt; nodes) {
+<span class="fc" id="L202">            return fairCandidates(nodes, Comparator.naturalOrder());</span>
+        }
+
+        /** Rank root turns by their best whole-requirement match, retaining passage order inside each root. */
+        public static List&lt;Node&gt; fairCandidates(List&lt;Node&gt; nodes, Ranking wholeRequirement) {
+<span class="fc" id="L207">            var best = new HashMap&lt;String, Double&gt;();</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">            for (Node node : wholeRequirement.nodes()) {</span>
+<span class="pc bpc" id="L209" title="1 of 4 branches missed.">                if (node.architectureCandidate() &amp;&amp; node.score() != null)</span>
+<span class="fc" id="L210">                    best.merge(node.taxonomyRoot(), node.score(), Math::max);</span>
+<span class="fc" id="L211">            }</span>
+<span class="fc" id="L212">            Comparator&lt;String&gt; priority = Comparator.&lt;String&gt;comparingDouble(</span>
+<span class="fc" id="L213">                    root -&gt; best.getOrDefault(root, Double.NEGATIVE_INFINITY)).reversed();</span>
+<span class="fc" id="L214">            return fairCandidates(nodes, priority.thenComparing(Comparator.naturalOrder()));</span>
+        }
+
+        private static List&lt;Node&gt; fairCandidates(List&lt;Node&gt; nodes, Comparator&lt;String&gt; rootOrder) {
+<span class="fc" id="L218">            var roots = new TreeMap&lt;String, List&lt;Node&gt;&gt;(rootOrder);</span>
+<span class="fc bfc" id="L219" title="All 4 branches covered.">            for (Node node : nodes) if (node.architectureCandidate())</span>
+<span class="fc" id="L220">                roots.computeIfAbsent(node.taxonomyRoot(), unused -&gt; new ArrayList&lt;&gt;()).add(node);</span>
+<span class="fc" id="L221">            var ordered = new LinkedHashMap&lt;String, Node&gt;();</span>
+<span class="fc" id="L222">            int rounds = roots.values().stream().mapToInt(List::size).max().orElse(0);</span>
+<span class="fc bfc" id="L223" title="All 4 branches covered.">            for (int round = 0; round &lt; rounds; round++) for (var candidates : roots.values()) {</span>
+<span class="fc bfc" id="L224" title="All 2 branches covered.">                if (round &lt; candidates.size()) {</span>
+<span class="fc" id="L225">                    Node node = candidates.get(round);</span>
+<span class="fc" id="L226">                    ordered.putIfAbsent(node.code(), node);</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">                    if (ordered.size() == CandidateCohort.MAX_CANDIDATES) return List.copyOf(ordered.values());</span>
+                }
+<span class="fc" id="L229">            }</span>
+<span class="fc" id="L230">            return List.copyOf(ordered.values());</span>
+        }
+
+        public Ranking withRelationships(List&lt;Relationship&gt; value) {
+<span class="fc" id="L234">            return new Ranking(method, nodes, associations, List.copyOf(value), preparedFocus);</span>
+        }
+
+        public CatalogueAnalysisPreview at(String catalogueRevision, String commit, Long semanticRevision) {
+<span class="nc" id="L238">            return at(catalogueRevision, commit, semanticRevision, false);</span>
+        }
+
+        public CatalogueAnalysisPreview at(String catalogueRevision, String commit, Long semanticRevision, boolean publishedCheckpoint) {
+<span class="fc" id="L242">            return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,</span>
+                    relationships, preparedFocus, publishedCheckpoint);
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

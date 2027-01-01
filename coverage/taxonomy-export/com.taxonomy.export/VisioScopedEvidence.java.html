@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>VisioScopedEvidence.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">VisioScopedEvidence.java</span></div><h1>VisioScopedEvidence.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.diagram.DiagramEdge;
+import com.taxonomy.dto.RelationSearchModel.Edge;
+import com.taxonomy.visio.VisioConnect;
+import com.taxonomy.visio.VisioDocument;
+import com.taxonomy.visio.VisioLoss;
+import com.taxonomy.visio.VisioProperty;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Native Shape Data layouts for the Visio handoff profile's scoped evidence fields. */
+final class VisioScopedEvidence {
+    private VisioScopedEvidence() { }
+
+    static void add(Map&lt;String, VisioProperty&gt; properties, List&lt;Edge&gt; scopes) {
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        for (int i = 0; i &lt; scopes.size(); i++) {</span>
+<span class="fc" id="L23">            String prefix = prefix(i);</span>
+<span class="fc" id="L24">            fields(scopes.get(i)).forEach((name, value) -&gt; {</span>
+<span class="fc" id="L25">                String key = prefix + name;</span>
+                // Validate the literal itself, before JSON escaping can turn a control into printable text.
+<span class="fc" id="L27">                VisioPackageValidator.validateXmlText(value, key);</span>
+<span class="fc" id="L28">                putNew(properties, key, VisioProperty.text(value));</span>
+<span class="fc" id="L29">            });</span>
+        }
+<span class="fc" id="L31">    }</span>
+
+    /** Evidence pages and excerpts consume the original field rows before this final native layout step. */
+    static void compactOverflow(VisioDocument document, List&lt;DiagramEdge&gt; edges) {
+<span class="fc" id="L35">        var overflow = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        for (var page : document.getPages()) {</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">            for (var connector : page.getConnects()) {</span>
+<span class="fc" id="L38">                var properties = connector.getProperties();</span>
+<span class="fc" id="L39">                var id = properties.get(&quot;taxonomy.id&quot;);</span>
+<span class="pc bpc" id="L40" title="1 of 4 branches missed.">                if (properties.size() &gt; VisioPackageValidator.MAX_PROPERTIES &amp;&amp; id != null) overflow.add(id.value());</span>
+<span class="fc" id="L41">            }</span>
+<span class="fc" id="L42">        }</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (overflow.isEmpty()) return;</span>
+<span class="fc" id="L44">        var layouts = new HashMap&lt;String, List&lt;PackedScope&gt;&gt;();</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        for (var edge : edges) {</span>
+<span class="pc bpc" id="L46" title="3 of 6 branches missed.">            if (!overflow.contains(edge.id()) || edge.metadata() == null || edge.metadata().requirementEvidence().isEmpty()) continue;</span>
+<span class="fc" id="L47">            var scopes = edge.metadata().requirementEvidence();</span>
+<span class="fc" id="L48">            var records = new ArrayList&lt;PackedScope&gt;();</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">            for (int i = 0; i &lt; scopes.size(); i++) {</span>
+<span class="fc" id="L50">                var fields = fields(scopes.get(i));</span>
+<span class="fc" id="L51">                var json = VisioHandoffProfile.json(fields);</span>
+                // A legal long scalar can still fit flat when packing other scopes frees enough rows.
+<span class="fc bfc" id="L53" title="All 2 branches covered.">                if (json.length() &lt;= VisioPackageValidator.MAX_TEXT_LENGTH) {</span>
+<span class="fc" id="L54">                    var prefix = prefix(i);</span>
+<span class="fc" id="L55">                    records.add(new PackedScope(prefix + &quot;Record&quot;, VisioProperty.text(json),</span>
+<span class="fc" id="L56">                            fields.keySet().stream().map(name -&gt; prefix + name).toList()));</span>
+                }
+            }
+<span class="fc" id="L59">            layouts.put(edge.id(), records);</span>
+<span class="fc" id="L60">            document.getLosses().add(new VisioLoss(&quot;relationship&quot;, edge.id(), &quot;scopedEvidence&quot;, &quot;MAPPED&quot;,</span>
+                    &quot;Dense native Shape Data retains scoped fields as literal JSON objects in indexed taxonomy.evidenceNRecord rows. &quot;
+                            + &quot;Individually oversized records retain their scalar rows.&quot;));
+<span class="fc" id="L63">        }</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        for (var page : document.getPages()) {</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            for (VisioConnect connector : page.getConnects()) {</span>
+<span class="fc" id="L66">                var properties = connector.getProperties();</span>
+<span class="fc" id="L67">                var id = properties.get(&quot;taxonomy.id&quot;);</span>
+<span class="pc bpc" id="L68" title="1 of 2 branches missed.">                if (id == null) continue;</span>
+<span class="fc" id="L69">                var records = layouts.get(id.value());</span>
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">                if (records == null) continue;</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">                for (var record : records) {</span>
+<span class="fc" id="L72">                    putNew(properties, record.key(), record.value());</span>
+<span class="fc" id="L73">                    record.flatKeys().forEach(properties::remove);</span>
+<span class="fc" id="L74">                }</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">                if (properties.size() &gt; VisioPackageValidator.MAX_PROPERTIES) {</span>
+<span class="fc" id="L76">                    throw new IllegalArgumentException(&quot;Complete scoped Visio evidence exceeds the &quot;</span>
+<span class="fc" id="L77">                            + VisioPackageValidator.MAX_PROPERTIES + &quot;-property capacity for relationship &quot; + id.value());</span>
+                }
+<span class="fc" id="L79">            }</span>
+<span class="fc" id="L80">        }</span>
+<span class="fc" id="L81">    }</span>
+
+<span class="fc" id="L83">    private record PackedScope(String key, VisioProperty value, List&lt;String&gt; flatKeys) { }</span>
+
+    private static void putNew(Map&lt;String, VisioProperty&gt; properties, String key, VisioProperty value) {
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        if (properties.putIfAbsent(key, value) != null)</span>
+<span class="fc" id="L87">            throw new IllegalArgumentException(&quot;Visio scoped evidence property collision: &quot; + key);</span>
+<span class="fc" id="L88">    }</span>
+
+<span class="fc" id="L90">    private static String prefix(int index) { return &quot;taxonomy.evidence&quot; + (index + 1); }</span>
+
+    private static Map&lt;String, String&gt; fields(Edge scope) {
+<span class="fc" id="L93">        var values = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L94">        values.put(&quot;sourceId&quot;, scope.sourceId());</span>
+<span class="fc" id="L95">        values.put(&quot;targetId&quot;, scope.targetId());</span>
+<span class="fc" id="L96">        values.put(&quot;type&quot;, scope.type());</span>
+<span class="fc" id="L97">        values.put(&quot;direction&quot;, scope.direction().name());</span>
+<span class="fc" id="L98">        values.put(&quot;contribution&quot;, scope.contribution().text());</span>
+<span class="fc" id="L99">        values.put(&quot;quote&quot;, scope.contribution().quote());</span>
+<span class="fc" id="L100">        values.put(&quot;condition&quot;, scope.contribution().condition());</span>
+<span class="fc" id="L101">        putOptional(values, &quot;gapPredecessorKey&quot;, scope.contribution().gapPredecessorKey());</span>
+<span class="fc" id="L102">        var h = scope.contribution().handoff();</span>
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">        if (h != null) {</span>
+<span class="nc" id="L104">            values.put(&quot;goal&quot;, h.goalQuote());</span>
+<span class="nc" id="L105">            values.put(&quot;actor&quot;, h.actorQuote());</span>
+<span class="nc" id="L106">            values.put(&quot;object&quot;, h.objectQuote());</span>
+<span class="nc" id="L107">            values.put(&quot;inputState&quot;, h.inputState());</span>
+<span class="nc" id="L108">            values.put(&quot;outputState&quot;, h.outputState());</span>
+<span class="nc" id="L109">            values.put(&quot;position&quot;, h.position().name());</span>
+<span class="nc bnc" id="L110" title="All 2 branches missed.">            if (h.transfer() != null) {</span>
+<span class="nc bnc" id="L111" title="All 2 branches missed.">                boolean outgoing = h.transfer() == com.taxonomy.dto.RelationSearchModel.Direction.OUTGOING;</span>
+<span class="nc bnc" id="L112" title="All 2 branches missed.">                values.put(&quot;operationalFrom&quot;, outgoing ? scope.contribution().source().id() : h.peerId());</span>
+<span class="nc bnc" id="L113" title="All 2 branches missed.">                values.put(&quot;operationalTo&quot;, outgoing ? h.peerId() : scope.contribution().source().id());</span>
+<span class="nc" id="L114">                values.put(&quot;handoffPeer&quot;, h.peerId());</span>
+<span class="nc" id="L115">                values.put(&quot;handoffType&quot;, h.type());</span>
+<span class="nc" id="L116">                values.put(&quot;handoffDirection&quot;, h.direction().name());</span>
+<span class="nc" id="L117">                values.put(&quot;transfer&quot;, h.transfer().name());</span>
+            }
+<span class="nc bnc" id="L119" title="All 2 branches missed.">            if (h.branch() != null) {</span>
+<span class="nc" id="L120">                values.put(&quot;proposition&quot;, h.branch().propositionQuote());</span>
+<span class="nc" id="L121">                values.put(&quot;holds&quot;, h.branch().holds().toString());</span>
+<span class="nc" id="L122">                values.put(&quot;branchCondition&quot;, h.branch().conditionQuote());</span>
+            }
+        }
+<span class="fc" id="L125">        var decision = scope.evidence();</span>
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">        if (decision != null) {</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">            if (!decision.preparedEvidence().isEmpty()) values.put(&quot;preparedEvidence&quot;, VisioHandoffProfile.json(decision.preparedEvidence()));</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">            if (decision.handoffConfirmed() != null) values.put(&quot;handoffConfirmed&quot;, decision.handoffConfirmed().toString());</span>
+<span class="fc" id="L129">            values.put(&quot;outcome&quot;, String.valueOf(decision.outcome()));</span>
+<span class="fc" id="L130">            values.put(&quot;necessity&quot;, String.valueOf(decision.necessity()));</span>
+<span class="fc" id="L131">            putOptional(values, &quot;decisionContribution&quot;, decision.contribution());</span>
+<span class="fc" id="L132">            putOptional(values, &quot;decisionQuote&quot;, decision.quote());</span>
+<span class="fc" id="L133">            putOptional(values, &quot;decisionCondition&quot;, decision.condition());</span>
+<span class="fc" id="L134">            putOptional(values, &quot;alternativeGroup&quot;, decision.alternativeGroup());</span>
+<span class="fc" id="L135">            putOptional(values, &quot;rationale&quot;, decision.rationale());</span>
+<span class="fc" id="L136">            putOptional(values, &quot;question&quot;, decision.question());</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">            if (decision.questionOwner() != null) values.put(&quot;questionOwner&quot;, decision.questionOwner().name());</span>
+        }
+<span class="fc" id="L139">        return values;</span>
+    }
+
+    private static void putOptional(Map&lt;String, String&gt; values, String name, String value) {
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (value != null) values.put(name, value);</span>
+<span class="fc" id="L144">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SiblingAssessmentReviews.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.service</a> &gt; <span class="el_source">SiblingAssessmentReviews.java</span></div><h1>SiblingAssessmentReviews.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.service;
+
+import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.SiblingAssessmentReview;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** Inspect only the concrete candidates returned together in one accepted completion. */
+public final class SiblingAssessmentReviews {
+    private SiblingAssessmentReviews() { }
+
+<span class="fc" id="L15">    private record Evidence(String parent, String language, String reason, List&lt;RequirementNodeAssessment&gt; claims) {}</span>
+<span class="fc" id="L16">    public record Candidate(String code, String parentCode, String descriptionEn, String descriptionDe) {}</span>
+<span class="fc" id="L17">    private record DefinedSibling(String code, String definition) {}</span>
+
+    public static List&lt;SiblingAssessmentReview&gt; fromCompletion(List&lt;Candidate&gt; candidates, Map&lt;String, Double&gt; scores,
+            Map&lt;String, String&gt; reasons, Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; assessments) {
+<span class="pc bpc" id="L21" title="2 of 4 branches missed.">        if (candidates.size() &lt; 2 || assessments.isEmpty()) return List.of();</span>
+<span class="fc" id="L22">        var groups = new LinkedHashMap&lt;Evidence, List&lt;DefinedSibling&gt;&gt;();</span>
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        for (var node : candidates) {</span>
+<span class="fc" id="L24">            String code = node.code();</span>
+<span class="fc" id="L25">            String parent = node.parentCode();</span>
+<span class="fc" id="L26">            String reason = reasons.get(code);</span>
+<span class="fc" id="L27">            var claims = assessments.getOrDefault(code, List.of());</span>
+<span class="pc bpc" id="L28" title="3 of 8 branches missed.">            if (parent == null || parent.isBlank() || scores.getOrDefault(code, 0d) &lt;= 0 || reason == null</span>
+<span class="pc bpc" id="L29" title="3 of 6 branches missed.">                    || reason.isBlank() || claims.stream().noneMatch(c -&gt; c.evidenceStatus() == RequirementNodeAssessment.EvidenceStatus.SUPPORTED))</span>
+<span class="nc" id="L30">                continue;</span>
+<span class="fc bfc" id="L31" title="All 4 branches covered.">            boolean english = node.descriptionEn() != null &amp;&amp; !node.descriptionEn().isBlank();</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">            String definition = english ? node.descriptionEn() : node.descriptionDe();</span>
+<span class="pc bpc" id="L33" title="1 of 4 branches missed.">            if (definition == null || definition.isBlank()) continue;</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">            var key = new Evidence(parent, english ? &quot;en&quot; : &quot;de&quot;, reason, claims);</span>
+<span class="fc" id="L35">            groups.computeIfAbsent(key, unused -&gt; new ArrayList&lt;&gt;()).add(</span>
+<span class="fc" id="L36">                    new DefinedSibling(code, definition.strip().replaceAll(&quot;\\s+&quot;, &quot; &quot;).toLowerCase(Locale.ROOT)));</span>
+<span class="fc" id="L37">        }</span>
+<span class="fc" id="L38">        var reviews = new ArrayList&lt;SiblingAssessmentReview&gt;();</span>
+<span class="fc" id="L39">        groups.forEach((key, siblings) -&gt; {</span>
+<span class="fc bfc" id="L40" title="All 4 branches covered.">            if (siblings.size() &gt; 1 &amp;&amp; siblings.stream().map(DefinedSibling::definition).distinct().count() == siblings.size())</span>
+<span class="fc" id="L41">                reviews.add(new SiblingAssessmentReview(key.parent(), siblings.stream().map(DefinedSibling::code).sorted().toList()));</span>
+<span class="fc" id="L42">        });</span>
+<span class="fc" id="L43">        return List.copyOf(reviews);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

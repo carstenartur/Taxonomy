@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>GuidanceEvaluator.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-architecture</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.architecture.service</a> &gt; <span class="el_source">GuidanceEvaluator.java</span></div><h1>GuidanceEvaluator.java</h1><pre class="source lang-java linenums">package com.taxonomy.architecture.service;
+
+import com.taxonomy.dto.ArchitectureGuidance.Finding;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Structural checks over a graph whose adapter has already filtered out proposals. */
+public final class GuidanceEvaluator {
+    private GuidanceEvaluator() {}
+
+    public record Rule(String id, String title, int page, String section, List&lt;String&gt; required,
+                       List&lt;String&gt; relations, List&lt;String&gt; optional, boolean manual,
+                       List&lt;Constraint&gt; every, List&lt;String&gt; acyclic) {
+<span class="fc" id="L22">        public Rule {</span>
+<span class="fc" id="L23">            required = List.copyOf(required);</span>
+<span class="fc" id="L24">            relations = List.copyOf(relations);</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">            optional = optional == null ? List.of() : List.copyOf(optional);</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">            every = every == null ? List.of() : List.copyOf(every);</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">            acyclic = acyclic == null ? List.of() : List.copyOf(acyclic);</span>
+<span class="fc" id="L28">        }</span>
+    }
+
+    /** The instance under test may be the first, last (default), or either endpoint. */
+    public record Constraint(String type, List&lt;String&gt; paths, String position) {
+<span class="fc" id="L33">        public Constraint {</span>
+<span class="fc" id="L34">            paths = List.copyOf(paths);</span>
+<span class="pc bpc" id="L35" title="2 of 6 branches missed.">            if (paths.isEmpty() || position != null &amp;&amp; !Set.of(&quot;first&quot;, &quot;last&quot;, &quot;either&quot;).contains(position)) {</span>
+<span class="nc" id="L36">                throw new IllegalArgumentException(&quot;Invalid path constraint for &quot; + type);</span>
+            }
+<span class="fc" id="L38">        }</span>
+    }
+
+<span class="fc" id="L41">    public record Edge(String source, String type, String target) {}</span>
+
+    /** A null vocabulary means unrestricted. An empty verb declares a standalone supported type. */
+    public record Graph(String scope, Map&lt;String, String&gt; types, List&lt;Edge&gt; edges,
+                        List&lt;Edge&gt; vocabulary, boolean complete) {
+<span class="fc" id="L46">        public Graph {</span>
+<span class="fc" id="L47">            types = Collections.unmodifiableMap(new LinkedHashMap&lt;&gt;(types));</span>
+<span class="fc" id="L48">            edges = List.copyOf(edges);</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">            vocabulary = vocabulary == null ? null : List.copyOf(vocabulary);</span>
+<span class="fc" id="L50">            types.forEach((id, type) -&gt; {</span>
+<span class="pc bpc" id="L51" title="4 of 8 branches missed.">                if (id == null || id.isBlank() || type == null || type.isBlank()) {</span>
+<span class="nc" id="L52">                    throw new IllegalArgumentException(&quot;Missing node id or type&quot;);</span>
+                }
+<span class="fc" id="L54">            });</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">            for (Edge edge : edges) {</span>
+<span class="pc bpc" id="L56" title="1 of 4 branches missed.">                if (!types.containsKey(edge.source()) || !types.containsKey(edge.target())</span>
+<span class="pc bpc" id="L57" title="2 of 4 branches missed.">                        || edge.type() == null || edge.type().isBlank()) {</span>
+<span class="fc" id="L58">                    throw new IllegalArgumentException(&quot;Invalid edge &quot; + edge);</span>
+                }
+<span class="fc" id="L60">            }</span>
+<span class="fc" id="L61">        }</span>
+    }
+
+    public static List&lt;Finding&gt; evaluate(List&lt;Rule&gt; rules, Graph graph) {
+<span class="fc" id="L65">        var instances = new Network(graph.types(), graph.edges(), false);</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        var vocabulary = graph.vocabulary() == null ? null : Network.vocabulary(graph.vocabulary());</span>
+<span class="fc" id="L67">        var findings = new ArrayList&lt;Finding&gt;();</span>
+<span class="fc" id="L68">        var seen = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        for (Rule rule : rules) {</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">            if (seen.add(rule.id())) {</span>
+<span class="fc" id="L71">                findings.add(inspect(rule, graph, instances, vocabulary));</span>
+            }
+<span class="fc" id="L73">        }</span>
+<span class="fc" id="L74">        return List.copyOf(findings);</span>
+    }
+
+    private static Finding inspect(Rule rule, Graph graph, Network instances, Network vocabulary) {
+<span class="fc" id="L78">        var missing = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L79">        var unmapped = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L80">        var witnesses = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        for (String required : rule.required()) {</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            if (!instances.supports(required)) missing.add(required);</span>
+<span class="fc bfc" id="L83" title="All 4 branches covered.">            if (vocabulary != null &amp;&amp; !vocabulary.supports(required)) unmapped.add(required);</span>
+<span class="fc" id="L84">        }</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        for (String pattern : rule.relations()) {</span>
+<span class="fc" id="L86">            var paths = instances.walk(pattern, false);</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            if (paths.isEmpty()) {</span>
+<span class="fc" id="L88">                missing.add(pattern);</span>
+            } else {
+<span class="fc" id="L90">                witnesses.add(pattern + &quot; · &quot; + paths.firstEntry().getValue().describe());</span>
+            }
+<span class="fc bfc" id="L92" title="All 4 branches covered.">            if (vocabulary != null &amp;&amp; !vocabulary.supports(pattern)) unmapped.add(pattern);</span>
+<span class="fc" id="L93">        }</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        for (Constraint constraint : rule.every()) {</span>
+<span class="fc" id="L95">            String options = String.join(&quot; | &quot;, constraint.paths());</span>
+<span class="fc bfc" id="L96" title="All 4 branches covered.">            if (vocabulary != null &amp;&amp; constraint.paths().stream().noneMatch(vocabulary::supports)) {</span>
+<span class="fc" id="L97">                unmapped.add(options);</span>
+            }
+<span class="fc" id="L99">            Set&lt;String&gt; covered = instances.covered(constraint);</span>
+<span class="fc" id="L100">            graph.types().forEach((id, type) -&gt; {</span>
+<span class="fc bfc" id="L101" title="All 4 branches covered.">                if (type.equals(constraint.type()) &amp;&amp; !covered.contains(id)) {</span>
+<span class="fc" id="L102">                    missing.add(id + &quot; · &quot; + options);</span>
+                }
+<span class="fc" id="L104">            });</span>
+<span class="fc" id="L105">        }</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        for (String verb : rule.acyclic()) {</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">            if (cyclic(graph.edges(), verb)) missing.add(&quot;cycle · &quot; + verb);</span>
+<span class="fc" id="L108">        }</span>
+<span class="fc bfc" id="L109" title="All 6 branches covered.">        boolean uncertain = !unmapped.isEmpty() || !graph.complete() &amp;&amp; !missing.isEmpty();</span>
+<span class="fc bfc" id="L110" title="All 4 branches covered.">        String status = rule.manual() ? &quot;MANUAL&quot; : uncertain ? &quot;INCONCLUSIVE&quot;</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">                : missing.isEmpty() ? &quot;OBSERVED&quot; : &quot;GAPS&quot;;</span>
+        // In an inconclusive finding retain the unresolved checks without repeating adapter limits.
+        // Consumers must check status before interpreting missing entries as confirmed gaps.
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (uncertain) missing.removeIf(unmapped::contains);</span>
+<span class="fc" id="L115">        return new Finding(rule.id(), rule.title(), rule.section(), rule.page(), graph.scope(), status,</span>
+<span class="fc" id="L116">                List.copyOf(missing), List.copyOf(unmapped), List.copyOf(witnesses));</span>
+    }
+
+<span class="fc" id="L119">    private record Step(String id, Step previous) {</span>
+        String describe() {
+<span class="fc" id="L121">            var ids = new ArrayDeque&lt;String&gt;();</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">            for (Step step = this; step != null; step = step.previous()) ids.addFirst(step.id());</span>
+<span class="fc" id="L123">            return String.join(&quot; → &quot;, ids);</span>
+        }
+    }
+
+    /** Use the same typed path semantics on concrete instances and on adapter capabilities. */
+<span class="fc" id="L128">    private record Network(Map&lt;String, String&gt; types, List&lt;Edge&gt; edges, boolean abstractTypes) {</span>
+        static Network vocabulary(List&lt;Edge&gt; declarations) {
+<span class="fc" id="L130">            var types = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L131">            var edges = new ArrayList&lt;Edge&gt;();</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">            for (Edge edge : declarations) {</span>
+<span class="fc" id="L133">                types.put(edge.source(), edge.source());</span>
+<span class="fc" id="L134">                types.put(edge.target(), edge.target());</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">                if (!edge.type().isEmpty()) edges.add(edge);</span>
+<span class="fc" id="L136">            }</span>
+<span class="fc" id="L137">            return new Network(types, edges, true);</span>
+        }
+
+        boolean supports(String pattern) {
+<span class="fc bfc" id="L141" title="All 2 branches covered.">            if (pattern.indexOf(' ') &lt; 0) {</span>
+<span class="fc" id="L142">                var alternatives = choices(pattern);</span>
+<span class="fc" id="L143">                return types.values().stream().anyMatch(alternatives::contains);</span>
+            }
+<span class="fc bfc" id="L145" title="All 2 branches covered.">            return !walk(pattern, false).isEmpty();</span>
+        }
+
+        Set&lt;String&gt; covered(Constraint constraint) {
+<span class="fc" id="L149">            var found = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L150" title="All 2 branches covered.">            for (String path : constraint.paths()) {</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">                if (!&quot;first&quot;.equals(constraint.position())) found.addAll(walk(path, false).keySet());</span>
+<span class="fc bfc" id="L152" title="All 4 branches covered.">                if (&quot;first&quot;.equals(constraint.position()) || &quot;either&quot;.equals(constraint.position())) {</span>
+<span class="fc" id="L153">                    found.addAll(walk(path, true).keySet());</span>
+                }
+<span class="fc" id="L155">            }</span>
+<span class="fc" id="L156">            return found;</span>
+        }
+
+        // Retain one path per reachable endpoint per step, in edge order. A reverse pass
+        // recovers every eligible start even when many paths converge on a single node.
+        LinkedHashMap&lt;String, Step&gt; walk(String pattern, boolean reverse) {
+<span class="fc" id="L162">            String[] parts = pattern.split(&quot; &quot;, -1);</span>
+<span class="pc bpc" id="L163" title="1 of 2 branches missed.">            if (parts.length % 2 == 0) throw new IllegalArgumentException(&quot;Invalid path &quot; + pattern);</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">            int start = reverse ? parts.length - 1 : 0;</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">            int delta = reverse ? -1 : 1;</span>
+<span class="fc" id="L166">            var initial = choices(parts[start]);</span>
+<span class="fc" id="L167">            var frontier = new LinkedHashMap&lt;String, Step&gt;();</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">            for (var entry : types.entrySet()) {</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">                if (initial.contains(entry.getValue())) {</span>
+<span class="fc" id="L170">                    frontier.put(entry.getKey(), new Step(entry.getKey(), null));</span>
+                }
+<span class="fc" id="L172">            }</span>
+<span class="fc bfc" id="L173" title="All 4 branches covered.">            for (int i = start + delta; i &gt;= 0 &amp;&amp; i &lt; parts.length; i += 2 * delta) {</span>
+<span class="fc" id="L174">                var verbs = choices(parts[i]);</span>
+<span class="fc" id="L175">                var destinations = choices(parts[i + delta]);</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">                if (frontier.isEmpty()) break;</span>
+<span class="fc" id="L177">                var next = new LinkedHashMap&lt;String, Step&gt;();</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">                for (Edge edge : edges) {</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">                    if (!verbs.contains(edge.type())) continue;</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">                    String from = reverse ? edge.target() : edge.source();</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">                    String to = reverse ? edge.source() : edge.target();</span>
+<span class="fc bfc" id="L182" title="All 4 branches covered.">                    if (!abstractTypes &amp;&amp; from.equals(to)) continue;</span>
+<span class="fc" id="L183">                    Step prior = frontier.get(from);</span>
+<span class="pc bpc" id="L184" title="1 of 6 branches missed.">                    if (prior != null &amp;&amp; destinations.contains(types.get(to)) &amp;&amp; !next.containsKey(to)) {</span>
+<span class="fc" id="L185">                        next.put(to, new Step(to, prior));</span>
+                    }
+<span class="fc" id="L187">                }</span>
+<span class="fc" id="L188">                frontier = next;</span>
+            }
+<span class="fc" id="L190">            return frontier;</span>
+        }
+
+        private static List&lt;String&gt; choices(String token) {
+<span class="fc" id="L194">            var alternatives = List.of(token.split(&quot;/&quot;, -1));</span>
+<span class="pc bpc" id="L195" title="1 of 2 branches missed.">            if (alternatives.contains(&quot;&quot;)) throw new IllegalArgumentException(&quot;Invalid token &quot; + token);</span>
+<span class="fc" id="L196">            return alternatives;</span>
+        }
+    }
+
+    // Topological elimination avoids recursion on deep hierarchies. Self-edges are cycles.
+    private static boolean cyclic(List&lt;Edge&gt; edges, String verb) {
+<span class="fc" id="L202">        var incoming = new HashMap&lt;String, Integer&gt;();</span>
+<span class="fc" id="L203">        var targets = new HashMap&lt;String, List&lt;String&gt;&gt;();</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">        for (Edge edge : edges) {</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">            if (!verb.equals(edge.type())) continue;</span>
+<span class="fc" id="L206">            targets.computeIfAbsent(edge.source(), key -&gt; new ArrayList&lt;&gt;()).add(edge.target());</span>
+<span class="fc" id="L207">            incoming.putIfAbsent(edge.source(), 0);</span>
+<span class="fc" id="L208">            incoming.merge(edge.target(), 1, Integer::sum);</span>
+<span class="fc" id="L209">        }</span>
+<span class="fc" id="L210">        var open = new ArrayDeque&lt;String&gt;();</span>
+<span class="fc" id="L211">        incoming.forEach((id, count) -&gt; {</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">            if (count == 0) open.add(id);</span>
+<span class="fc" id="L213">        });</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">        while (!open.isEmpty()) {</span>
+<span class="fc" id="L215">            String source = open.removeFirst();</span>
+<span class="fc" id="L216">            incoming.remove(source);</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">            for (String target : targets.getOrDefault(source, List.of())) {</span>
+<span class="pc bpc" id="L218" title="1 of 2 branches missed.">                if (incoming.merge(target, -1, Integer::sum) == 0) open.add(target);</span>
+<span class="fc" id="L219">            }</span>
+<span class="fc" id="L220">        }</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">        return !incoming.isEmpty();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

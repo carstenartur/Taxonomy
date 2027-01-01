@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PortfolioJsonCodec.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.service</a> &gt; <span class="el_source">PortfolioJsonCodec.java</span></div><h1>PortfolioJsonCodec.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.service;
+
+import com.taxonomy.dto.CandidateCohort;
+import com.fasterxml.jackson.annotation.JsonIncludeProperties;
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.TaxonomyNodeDto;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.core.StreamReadFeature;
+import org.springframework.stereotype.Service;
+
+import java.io.FilterReader;
+import java.io.IOException;
+import java.io.PushbackReader;
+import java.io.Reader;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Central JSON codec for immutable snapshot payloads and extension attributes. */
+@Service
+public class PortfolioJsonCodec {
+
+    private final ObjectMapper objectMapper;
+    private final ObjectMapper strictEvidenceMapper;
+    private final ObjectMapper selectionMapper;
+
+<span class="fc" id="L29">    public PortfolioJsonCodec(ObjectMapper objectMapper) {</span>
+<span class="fc" id="L30">        this.objectMapper = objectMapper;</span>
+<span class="fc" id="L31">        this.strictEvidenceMapper = objectMapper.rebuild()</span>
+<span class="fc" id="L32">                .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)</span>
+<span class="fc" id="L33">                .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)</span>
+<span class="fc" id="L34">                .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();</span>
+<span class="fc" id="L35">        this.selectionMapper = objectMapper.rebuild()</span>
+<span class="fc" id="L36">                .addMixIn(AnalysisResult.class, SelectionAnalysisFields.class)</span>
+<span class="fc" id="L37">                .addMixIn(TaxonomyNodeDto.class, SelectionNodeFields.class).build();</span>
+<span class="fc" id="L38">    }</span>
+
+    public String write(Object value) {
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (value == null) return null;</span>
+        try {
+<span class="fc" id="L43">            return objectMapper.writeValueAsString(value);</span>
+<span class="fc" id="L44">        } catch (Exception exception) {</span>
+<span class="fc" id="L45">            throw PortfolioException.analysisFailed(&quot;Could not serialize portfolio payload&quot;, exception);</span>
+        }
+    }
+
+    public &lt;T&gt; T read(String json, Class&lt;T&gt; type) {
+<span class="fc bfc" id="L50" title="All 4 branches covered.">        if (json == null || json.isBlank()) return null;</span>
+        try {
+<span class="fc" id="L52">            return objectMapper.readValue(json, type);</span>
+<span class="fc" id="L53">        } catch (Exception exception) {</span>
+<span class="fc" id="L54">            throw PortfolioException.analysisFailed(</span>
+<span class="fc" id="L55">                    &quot;Could not deserialize portfolio payload as &quot; + type.getSimpleName(), exception);</span>
+        }
+    }
+
+    CandidateCohort readCandidateCohort(String payload) {
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (payload == null) return null;</span>
+        try {
+<span class="fc" id="L62">            return java.util.Objects.requireNonNull(strictEvidenceMapper.readValue(payload, CandidateCohort.class));</span>
+<span class="fc" id="L63">        } catch (RuntimeException invalid) {</span>
+<span class="fc" id="L64">            throw PortfolioException.analysisFailed(&quot;The recorded candidate cohort is invalid&quot;, invalid);</span>
+        }
+    }
+
+    /** Full payload deserialization without materializing the CLOB; the caller owns the reader. */
+    public &lt;T&gt; T read(Reader json, Class&lt;T&gt; type) {
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        if (json == null) return null;</span>
+<span class="fc" id="L71">        try (var input = new PushbackReader(new FilterReader(json) {</span>
+<span class="fc" id="L72">            @Override public void close() { }</span>
+        }, 1)) {
+<span class="fc" id="L74">            boolean nonJsonWhitespace = false;</span>
+            int next;
+<span class="fc bfc" id="L76" title="All 4 branches covered.">            while ((next = input.read()) != -1 &amp;&amp; Character.isWhitespace(next))</span>
+<span class="fc bfc" id="L77" title="All 8 branches covered.">                nonJsonWhitespace |= next != ' ' &amp;&amp; next != '\t' &amp;&amp; next != '\r' &amp;&amp; next != '\n';</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            if (next == -1) return null;</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">            if (nonJsonWhitespace) throw new IOException(&quot;Non-JSON whitespace before portfolio payload&quot;);</span>
+<span class="fc" id="L80">            input.unread(next);</span>
+            // Jackson may close its source; keep the pushback reader open for the final JDBC read.
+<span class="fc" id="L82">            T result = objectMapper.readValue(new FilterReader(input) {</span>
+<span class="fc" id="L83">                @Override public void close() { }</span>
+            }, type);
+            // The String path had read the whole CLOB, so late read failures must remain observable.
+<span class="fc" id="L86">            char[] tail = new char[8192];</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            while (input.read(tail) != -1) { }</span>
+<span class="fc" id="L88">            return result;</span>
+<span class="fc" id="L89">        } catch (Exception exception) {</span>
+<span class="fc" id="L90">            throw PortfolioException.analysisFailed(</span>
+<span class="fc" id="L91">                    &quot;Could not deserialize portfolio payload as &quot; + type.getSimpleName(), exception);</span>
+        }
+    }
+
+    /**
+     * Skip report graphs and text during streaming deserialization. Reuse the normal score setters
+     * and semantics, including legacy envelopes and product/family context, instead of trusting
+     * the serialized scores alias or rebuilding the entire JSON tree.
+     */
+    AnalysisResult readSelectionAnalysis(String json) {
+<span class="fc bfc" id="L101" title="All 4 branches covered.">        if (json == null || json.isBlank()) return null;</span>
+        try {
+<span class="fc" id="L103">            return selectionMapper.readValue(json, AnalysisResult.class);</span>
+<span class="fc" id="L104">        } catch (Exception exception) {</span>
+<span class="fc" id="L105">            throw PortfolioException.analysisFailed(&quot;Could not deserialize portfolio selection evidence&quot;, exception);</span>
+        }
+    }
+
+    /** Read the whole selection envelope without materializing its CLOB; the caller owns the reader. */
+    AnalysisResult readSelectionAnalysis(Reader json) {
+<span class="fc bfc" id="L111" title="All 2 branches covered.">        if (json == null) return null;</span>
+        // Jackson may close its source. Keep the JDBC reader owned by the transaction boundary,
+        // where a read failure must retain any suppressed reader-close / Clob.free failures.
+<span class="fc" id="L114">        try (var input = new PushbackReader(new FilterReader(json) {</span>
+<span class="fc" id="L115">            @Override public void close() { }</span>
+        }, 1)) {
+<span class="fc" id="L117">            boolean nonJsonWhitespace = false;</span>
+            int next;
+<span class="fc bfc" id="L119" title="All 4 branches covered.">            while ((next = input.read()) != -1 &amp;&amp; Character.isWhitespace(next)) {</span>
+<span class="fc bfc" id="L120" title="All 8 branches covered.">                nonJsonWhitespace |= next != ' ' &amp;&amp; next != '\t' &amp;&amp; next != '\r' &amp;&amp; next != '\n';</span>
+            }
+            // String.isBlank accepts Unicode whitespace; JSON itself only accepts four characters.
+<span class="fc bfc" id="L123" title="All 2 branches covered.">            if (next == -1) return null;</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">            if (nonJsonWhitespace) throw new IOException(&quot;Non-JSON whitespace before selection payload&quot;);</span>
+<span class="fc" id="L125">            input.unread(next);</span>
+<span class="fc" id="L126">            return selectionMapper.readValue(input, AnalysisResult.class);</span>
+<span class="fc" id="L127">        } catch (Exception exception) {</span>
+<span class="fc" id="L128">            throw PortfolioException.analysisFailed(&quot;Could not deserialize portfolio selection evidence&quot;, exception);</span>
+        }
+    }
+
+    @JsonIncludeProperties({&quot;scores&quot;, &quot;rawScores&quot;, &quot;tree&quot;, &quot;warnings&quot;, &quot;scoreSemanticsContext&quot;,
+            &quot;scoreSemanticsVersion&quot;, &quot;scoreSemanticsFingerprintSha256&quot;, &quot;scoreDetails&quot;, &quot;effectiveScores&quot;,
+            &quot;productSuitabilityScores&quot;, &quot;scoreSemanticsWarnings&quot;})
+    private abstract static class SelectionAnalysisFields { }
+
+    @JsonIncludeProperties({&quot;code&quot;, &quot;parentCode&quot;, &quot;analysisRole&quot;, &quot;children&quot;})
+    private abstract static class SelectionNodeFields { }
+
+    /** Read recorded evidence without a DTO constructor inventing a default for an absent/null field. */
+    public &lt;T&gt; T readField(String json, String field, Class&lt;T&gt; type) {
+<span class="pc bpc" id="L142" title="2 of 4 branches missed.">        if (json == null || json.isBlank()) return null;</span>
+        try {
+<span class="fc" id="L144">            var root = objectMapper.readTree(json);</span>
+<span class="fc" id="L145">            var value = root.get(field);</span>
+<span class="fc bfc" id="L146" title="All 4 branches covered.">            return value == null || value.isNull() ? null : objectMapper.treeToValue(value, type);</span>
+<span class="nc" id="L147">        } catch (Exception exception) {</span>
+<span class="nc" id="L148">            throw PortfolioException.analysisFailed(&quot;Could not deserialize recorded field &quot; + field, exception);</span>
+        }
+    }
+
+    /** Evidence trust boundary: neither duplicate keys nor trailing values are recoverable. */
+    public &lt;T&gt; T readStrictEvidence(String value, Class&lt;T&gt; type) {
+<span class="pc bpc" id="L154" title="2 of 4 branches missed.">        if (value == null || value.isBlank()) return null;</span>
+        try {
+<span class="fc" id="L156">            return strictEvidenceMapper.readValue(value, type);</span>
+<span class="fc" id="L157">        } catch (Exception exception) {</span>
+<span class="fc" id="L158">            throw PortfolioException.validation(&quot;Reformulation evidence integrity payload is invalid&quot;);</span>
+        }
+    }
+
+    public List&lt;Long&gt; readLongList(String json) {
+<span class="fc bfc" id="L163" title="All 4 branches covered.">        if (json == null || json.isBlank()) return List.of();</span>
+        try {
+<span class="fc" id="L165">            return List.copyOf(objectMapper.readValue(json, new TypeReference&lt;List&lt;Long&gt;&gt;() {}));</span>
+<span class="fc" id="L166">        } catch (Exception exception) {</span>
+<span class="fc" id="L167">            throw PortfolioException.analysisFailed(&quot;Could not deserialize source fragment IDs&quot;, exception);</span>
+        }
+    }
+
+    public Map&lt;String, String&gt; readStringMap(String json) {
+<span class="fc bfc" id="L172" title="All 4 branches covered.">        if (json == null || json.isBlank()) return Map.of();</span>
+        try {
+<span class="fc" id="L174">            Map&lt;String, String&gt; values = objectMapper.readValue(</span>
+<span class="fc" id="L175">                    json, new TypeReference&lt;Map&lt;String, String&gt;&gt;() {});</span>
+<span class="fc" id="L176">            return Map.copyOf(new LinkedHashMap&lt;&gt;(values));</span>
+<span class="fc" id="L177">        } catch (Exception exception) {</span>
+<span class="fc" id="L178">            throw PortfolioException.analysisFailed(&quot;Could not deserialize extension attributes&quot;, exception);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

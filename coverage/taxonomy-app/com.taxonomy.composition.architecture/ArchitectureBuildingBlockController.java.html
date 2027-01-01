@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureBuildingBlockController.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-app</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.composition.architecture</a> &gt; <span class="el_source">ArchitectureBuildingBlockController.java</span></div><h1>ArchitectureBuildingBlockController.java</h1><pre class="source lang-java linenums">package com.taxonomy.composition.architecture;
+
+import com.taxonomy.composition.architecture.ArchitectureBuildingBlockService.*;
+import com.taxonomy.dsl.command.ArchitectureDslCommands.CommandProblem;
+import com.taxonomy.editor.ArchitectureCommandPort.Context;
+import com.taxonomy.editor.persistence.EditorJournal.RevisionConflict;
+import com.taxonomy.workspace.service.RepositoryContext;
+import com.taxonomy.workspace.service.WorkspaceResolver;
+import io.swagger.v3.oas.annotations.Operation;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+import java.io.IOException;
+import java.util.*;
+
+/** Source graph bytes are always reconstructed by the service; writes remain ordinary editor intents. */
+@RestController
+@RequestMapping(&quot;/api/architecture/editor/building-blocks&quot;)
+public class ArchitectureBuildingBlockController {
+    private final ArchitectureBuildingBlockService service;
+    private final WorkspaceResolver resolver;
+<span class="fc" id="L21">    public ArchitectureBuildingBlockController(ArchitectureBuildingBlockService service, WorkspaceResolver resolver) {</span>
+<span class="fc" id="L22">        this.service = service; this.resolver = resolver;</span>
+<span class="fc" id="L23">    }</span>
+
+    @GetMapping(&quot;/sources&quot;)
+    @Operation(summary = &quot;List readable building block source repositories&quot;,
+            description = &quot;Lists active repositories readable by the current actor. Optional target context pins must match the selected repository, workspace and branch.&quot;)
+    public ResponseEntity&lt;List&lt;SourceRepository&gt;&gt; sources(@RequestParam Map&lt;String,String&gt; pins) {
+<span class="fc" id="L29">        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.sources(readContext(pins)));</span>
+    }
+
+    @GetMapping(&quot;/catalogue&quot;)
+    @Operation(summary = &quot;Read frozen building block publications&quot;,
+            description = &quot;Reads an authorized central repository branch at the supplied reachable commit. Omitting sourceCommit resolves the current central HEAD once and returns its exact SHA. Private workspace definitions are not published catalogue entries.&quot;)
+    public ResponseEntity&lt;Catalogue&gt; catalogue(@RequestParam String sourceRepositoryId, @RequestParam String sourceBranch,
+            @RequestParam(required = false) String sourceCommit, @RequestParam Map&lt;String,String&gt; pins) throws IOException {
+<span class="fc" id="L37">        return ResponseEntity.ok().cacheControl(CacheControl.noStore())</span>
+<span class="fc" id="L38">                .body(service.catalogue(readContext(pins), sourceRepositoryId, sourceBranch, sourceCommit));</span>
+    }
+
+    @GetMapping(&quot;/installations&quot;)
+    @Operation(summary = &quot;Read installed graph pins and organization obligations&quot;,
+            description = &quot;Returns exact installed source versions, interface bindings and effective policies for the selected target. Optional commit or revision selects one retained historical state; neither read modifies the workspace.&quot;)
+    public ResponseEntity&lt;Inventory&gt; inventory(@RequestParam(required = false) String commit,
+            @RequestParam(required = false) Long revision, @RequestParam Map&lt;String,String&gt; pins) throws IOException {
+<span class="fc" id="L46">        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.inventory(readContext(pins), commit, revision));</span>
+    }
+
+    @PostMapping(&quot;/publications/preview&quot;)
+    @Operation(summary = &quot;Preview a frozen graph definition&quot;,
+            description = &quot;Reviews explicitly selected elements, relationships and interfaces at the exact workspace revision. Requires Context, Metadata and matching If-Match; the preview performs no write.&quot;)
+    public ResponseEntity&lt;PreviewResult&gt; previewPublication(@RequestBody PublicationRequest request,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) throws IOException {
+<span class="fc" id="L55">        requireRevision(request.context(), ifMatch, ifNoneMatch);</span>
+<span class="fc" id="L56">        return response(request.context()).body(service.previewPublication(resolver.resolveCurrentRepositoryContext(), request));</span>
+    }
+
+    @PostMapping(&quot;/publications&quot;)
+    @Operation(summary = &quot;Save a reviewed building block definition in the workspace&quot;,
+            description = &quot;Validates the exact preview fingerprint and records one undoable semantic edit. A Git checkpoint and the existing central repository publication workflow are separate explicit actions.&quot;)
+    public ResponseEntity&lt;Applied&gt; publish(@RequestBody PublicationRequest request,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) throws IOException {
+<span class="fc" id="L65">        requireRevision(request.context(), ifMatch, ifNoneMatch);</span>
+<span class="fc" id="L66">        var result = service.publish(resolver.resolveCurrentRepositoryContext(), request);</span>
+<span class="fc" id="L67">        return response(result.accepted().context()).body(result);</span>
+    }
+
+    @PostMapping(&quot;/installations/preview&quot;)
+    @Operation(summary = &quot;Preview adoption or update of a published graph&quot;,
+            description = &quot;Reauthorizes and reads the exact central source pin. Requires an instance identity, all interface bindings, target Context/Metadata and exact revision If-Match. Local member conflicts and organization exclusions remain explicit.&quot;)
+    public ResponseEntity&lt;PreviewResult&gt; previewInstallation(@RequestBody InstallationRequest request,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) throws IOException {
+<span class="fc" id="L76">        requireRevision(request.context(), ifMatch, ifNoneMatch);</span>
+<span class="fc" id="L77">        return response(request.context()).body(service.previewInstallation(resolver.resolveCurrentRepositoryContext(), request));</span>
+    }
+
+    @PostMapping(&quot;/installations&quot;)
+    @Operation(summary = &quot;Apply a reviewed published graph version&quot;,
+            description = &quot;Rebuilds from the still-authorized exact source commit and validates the preview fingerprint. Creates or updates one instance through the semantic editor journal; exact command retries are idempotent and local changes are protected.&quot;)
+    public ResponseEntity&lt;Applied&gt; install(@RequestBody InstallationRequest request,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) throws IOException {
+<span class="fc" id="L86">        requireRevision(request.context(), ifMatch, ifNoneMatch);</span>
+<span class="fc" id="L87">        var result = service.install(resolver.resolveCurrentRepositoryContext(), request);</span>
+<span class="fc" id="L88">        return response(result.accepted().context()).body(result);</span>
+    }
+
+    @PostMapping(&quot;/policies/preview&quot;)
+    @Operation(summary = &quot;Preview a reusable graph organization policy&quot;,
+            description = &quot;Reviews PREFER, REQUIRE or EXCLUDE for an existing organization and a repository-scoped block identity. A null mode removes the direct rule. Requires the exact target revision and changes no state.&quot;)
+    public ResponseEntity&lt;PreviewResult&gt; previewPolicy(@RequestBody PolicyRequest request,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) throws IOException {
+<span class="nc" id="L97">        requireRevision(request.context(), ifMatch, ifNoneMatch);</span>
+<span class="nc" id="L98">        return response(request.context()).body(service.previewPolicy(resolver.resolveCurrentRepositoryContext(), request));</span>
+    }
+
+    @PostMapping(&quot;/policies&quot;)
+    @Operation(summary = &quot;Save a reviewed organization policy&quot;,
+            description = &quot;Applies the exact previewed policy as one undoable semantic edit. Effective inheritance follows the selected organization's ancestry. Outstanding required or excluded graph obligations remain visible.&quot;)
+    public ResponseEntity&lt;Applied&gt; policy(@RequestBody PolicyRequest request,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) throws IOException {
+<span class="nc" id="L107">        requireRevision(request.context(), ifMatch, ifNoneMatch);</span>
+<span class="nc" id="L108">        var result = service.setPolicy(resolver.resolveCurrentRepositoryContext(), request);</span>
+<span class="nc" id="L109">        return response(result.accepted().context()).body(result);</span>
+    }
+
+    private RepositoryContext readContext(Map&lt;String,String&gt; pins) {
+<span class="fc" id="L113">        var target = resolver.resolveCurrentRepositoryContext();</span>
+<span class="fc" id="L114">        var context = Context.of(target, null);</span>
+<span class="pc bpc" id="L115" title="1 of 4 branches missed.">        if (mismatch(pins, &quot;repositoryId&quot;, context.repositoryId()) || mismatch(pins, &quot;workspaceScopeKey&quot;, context.workspaceScopeKey())</span>
+<span class="pc bpc" id="L116" title="1 of 4 branches missed.">                || mismatch(pins, &quot;branch&quot;, context.branch()) || mismatch(pins, &quot;workspaceId&quot;, Objects.toString(target.workspaceId(), &quot;&quot;)))</span>
+<span class="fc" id="L117">            throw new CommandProblem(&quot;CONTEXT_CHANGED&quot;, &quot;context&quot;, &quot;The exact selected context changed&quot;, List.of());</span>
+<span class="fc" id="L118">        return target;</span>
+    }
+
+    private static boolean mismatch(Map&lt;String,String&gt; pins, String key, String value) {
+<span class="fc bfc" id="L122" title="All 4 branches covered.">        return pins.containsKey(key) &amp;&amp; !Objects.equals(pins.get(key), value);</span>
+    }
+    private static void requireRevision(Context context, String ifMatch, String ifNoneMatch) {
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        if (ifMatch == null) throw new MissingRevision();</span>
+<span class="fc bfc" id="L126" title="All 4 branches covered.">        if (ifNoneMatch != null || !(&quot;\&quot;workspace-revision-&quot; + context.revision() + &quot;\&quot;&quot;).equals(ifMatch))</span>
+<span class="fc" id="L127">            throw new IllegalArgumentException(&quot;HTTP precondition must match the exact workspace revision&quot;);</span>
+<span class="fc" id="L128">    }</span>
+    private static ResponseEntity.BodyBuilder response(Context context) {
+<span class="fc" id="L130">        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(&quot;\&quot;workspace-revision-&quot; + context.revision() + &quot;\&quot;&quot;)</span>
+<span class="fc" id="L131">                .header(&quot;X-Taxonomy-Semantic-Revision&quot;, Long.toString(context.revision()));</span>
+    }
+    private static final class MissingRevision extends IllegalArgumentException {}
+
+    @ExceptionHandler(MissingRevision.class)
+    public ResponseEntity&lt;Map&lt;String,String&gt;&gt; missing() {
+<span class="fc" id="L137">        return ResponseEntity.status(428).cacheControl(CacheControl.noStore()).body(Map.of(&quot;code&quot;, &quot;PRECONDITION_REQUIRED&quot;,</span>
+                &quot;detail&quot;, &quot;An exact semantic revision If-Match is required&quot;));
+    }
+    @ExceptionHandler(RevisionConflict.class)
+    public ResponseEntity&lt;Map&lt;String,Object&gt;&gt; stale(RevisionConflict error) {
+<span class="fc" id="L142">        return ResponseEntity.status(412).cacheControl(CacheControl.noStore()).body(Map.of(&quot;code&quot;, &quot;REVISION_MOVED&quot;,</span>
+<span class="fc" id="L143">                &quot;detail&quot;, &quot;Refresh the target and preview again&quot;, &quot;expectedRevision&quot;, error.expected(), &quot;currentRevision&quot;, error.actual()));</span>
+    }
+    @ExceptionHandler(CommandProblem.class)
+    public ResponseEntity&lt;Map&lt;String,Object&gt;&gt; problem(CommandProblem error) {
+<span class="fc bfc" id="L147" title="All 4 branches covered.">        int status = switch (error.code()) {</span>
+<span class="fc" id="L148">            case &quot;NOT_FOUND&quot;, &quot;BUILDING_BLOCK_NOT_FOUND&quot; -&gt; 404;</span>
+<span class="fc" id="L149">            case &quot;READ_ONLY&quot; -&gt; 403;</span>
+            case &quot;CONTEXT_CHANGED&quot;, &quot;COMMAND_ID_REUSED&quot;, &quot;PREVIEW_CHANGED&quot;, &quot;SOURCE_CHANGED&quot;, &quot;VERSION_CHANGED&quot;,
+<span class="fc" id="L151">                    &quot;CHECKPOINT_PENDING&quot;, &quot;BLOCK_LOCAL_CONFLICT&quot;, &quot;BLOCK_IDENTITY_CONFLICT&quot;, &quot;BLOCK_PREVIOUS_VERSION&quot;, &quot;IMMUTABLE_BLOCK_VERSION&quot; -&gt; 409;</span>
+<span class="fc" id="L152">            default -&gt; 422;</span>
+        };
+<span class="fc" id="L154">        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(Map.of(&quot;code&quot;, error.code(), &quot;field&quot;, error.field(),</span>
+<span class="fc" id="L155">                &quot;detail&quot;, error.getMessage(), &quot;dependencies&quot;, error.dependencies()));</span>
+    }
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity&lt;Map&lt;String,String&gt;&gt; invalid(IllegalArgumentException error) {
+<span class="fc" id="L159">        return ResponseEntity.badRequest().cacheControl(CacheControl.noStore())</span>
+<span class="fc" id="L160">                .body(Map.of(&quot;code&quot;, &quot;INVALID_COMMAND&quot;, &quot;detail&quot;, Objects.toString(error.getMessage(), &quot;Invalid building block intent&quot;)));</span>
+    }
+    @ExceptionHandler(IOException.class)
+    public ResponseEntity&lt;Map&lt;String,String&gt;&gt; unavailable() {
+<span class="fc" id="L164">        return ResponseEntity.status(503).cacheControl(CacheControl.noStore())</span>
+<span class="fc" id="L165">                .body(Map.of(&quot;code&quot;, &quot;GIT_UNAVAILABLE&quot;, &quot;detail&quot;, &quot;Storage is unavailable; retry the same command identity&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

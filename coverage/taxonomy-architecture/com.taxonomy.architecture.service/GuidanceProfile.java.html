@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>GuidanceProfile.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-architecture</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.architecture.service</a> &gt; <span class="el_source">GuidanceProfile.java</span></div><h1>GuidanceProfile.java</h1><pre class="source lang-java linenums">package com.taxonomy.architecture.service;
+
+import com.taxonomy.architecture.service.GuidanceEvaluator.Constraint;
+import com.taxonomy.architecture.service.GuidanceEvaluator.Rule;
+import com.taxonomy.dto.ArchitectureGuidance.Publication;
+import com.taxonomy.dto.ArchitectureGuidance.Reference;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Only the trusted, prepared classpath resource supplies rules. No client rule loading or PDF access. */
+<span class="fc" id="L21">record GuidanceProfile(String id, String edition, String digest, String workbook, String definition,</span>
+        List&lt;Publication&gt; publications, List&lt;Rule&gt; rules, List&lt;Reference&gt; references,
+        Map&lt;String,String&gt; types, Map&lt;String,String&gt; sheets, Map&lt;String,String&gt; relations,
+        Map&lt;String,String&gt; sequence, List&lt;Fragment&gt; fragments, Map&lt;String,ProcessIdentity&gt; processes) {
+
+<span class="fc" id="L26">    record ProcessIdentity(String uuid, String source, String reference) {</span>
+        boolean matches(com.taxonomy.dto.RequirementElementView node) {
+<span class="fc" id="L28">            var origin = node.getCatalogueOrigin();</span>
+<span class="fc bfc" id="L29" title="All 6 branches covered.">            return (node.getCatalogueUuid() == null || uuid.equals(node.getCatalogueUuid()))</span>
+<span class="pc bpc" id="L30" title="1 of 4 branches missed.">                    &amp;&amp; (origin == null || (origin.source() == null || source.equals(origin.source()))</span>
+<span class="pc bpc" id="L31" title="2 of 4 branches missed.">                    &amp;&amp; (origin.reference() == null || reference.equals(origin.reference())));</span>
+        }
+    }
+
+<span class="fc" id="L35">    record Fragment(String id, String view, List&lt;String&gt; slots) {}</span>
+
+    static GuidanceProfile load(String resource) {
+<span class="fc" id="L38">        try (var input = Objects.requireNonNull(GuidanceProfile.class.getResourceAsStream(resource), resource)) {</span>
+<span class="fc" id="L39">            byte[] data = input.readAllBytes();</span>
+<span class="fc" id="L40">            var root = JsonMapper.builder().build().readTree(data);</span>
+<span class="fc" id="L41">            var publications = new ArrayList&lt;Publication&gt;();</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">            for (var entry : root.path(&quot;publications&quot;)) {</span>
+<span class="fc" id="L43">                publications.add(new Publication(value(entry, &quot;id&quot;), value(entry, &quot;title&quot;), value(entry, &quot;edition&quot;),</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">                        value(entry, &quot;url&quot;), entry.hasNonNull(&quot;sha256&quot;) ? value(entry, &quot;sha256&quot;) : null));</span>
+<span class="fc" id="L45">            }</span>
+            // Keep the source of the viewpoint page numbers first.
+<span class="fc" id="L47">            String framework = value(root, &quot;framework&quot;);</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">            publications.sort(java.util.Comparator.comparing(p -&gt; !p.id().equals(framework)));</span>
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">            if (!publications.getFirst().id().equals(framework)) throw new IllegalArgumentException(&quot;Unknown framework&quot;);</span>
+<span class="fc" id="L50">            var rules = new ArrayList&lt;Rule&gt;();</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">            for (var item : root.path(&quot;views&quot;)) {</span>
+<span class="fc" id="L52">                var constraints = new ArrayList&lt;Constraint&gt;();</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">                for (var test : item.path(&quot;every&quot;)) {</span>
+<span class="fc" id="L54">                    constraints.add(new Constraint(value(test, &quot;type&quot;), strings(test.path(&quot;paths&quot;)),</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">                            test.hasNonNull(&quot;position&quot;) ? value(test, &quot;position&quot;) : null));</span>
+<span class="fc" id="L56">                }</span>
+<span class="fc" id="L57">                rules.add(new Rule(value(item, &quot;id&quot;), value(item, &quot;title&quot;), item.path(&quot;page&quot;).asInt(),</span>
+<span class="fc" id="L58">                        value(item, &quot;section&quot;), strings(item.path(&quot;required&quot;)), strings(item.path(&quot;relations&quot;)),</span>
+<span class="pc bpc" id="L59" title="1 of 4 branches missed.">                        strings(item.path(&quot;optional&quot;)), item.has(&quot;manual&quot;) &amp;&amp; item.path(&quot;manual&quot;).asBoolean(),</span>
+<span class="fc" id="L60">                        constraints, strings(item.path(&quot;acyclic&quot;))));</span>
+<span class="fc" id="L61">            }</span>
+<span class="fc" id="L62">            var references = new ArrayList&lt;Reference&gt;();</span>
+<span class="fc" id="L63">            var processes = new LinkedHashMap&lt;String,ProcessIdentity&gt;();</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">            for (var process : root.path(&quot;processes&quot;)) {</span>
+<span class="fc" id="L65">                var original = process.path(&quot;original&quot;);</span>
+<span class="fc" id="L66">                processes.put(value(process, &quot;code&quot;), new ProcessIdentity(value(process, &quot;uuid&quot;),</span>
+<span class="fc" id="L67">                        value(original, &quot;source&quot;), value(original, &quot;reference&quot;)));</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">                for (var ref : process.path(&quot;citations&quot;)) {</span>
+<span class="fc" id="L69">                    references.add(new Reference(value(process, &quot;code&quot;), value(ref, &quot;publication&quot;),</span>
+<span class="fc" id="L70">                            value(ref, &quot;chapter&quot;) + &quot;/&quot; + value(ref, &quot;section&quot;), value(ref, &quot;pages&quot;),</span>
+<span class="fc" id="L71">                            value(process, &quot;status&quot;), &quot;&quot;));</span>
+<span class="fc" id="L72">                }</span>
+<span class="fc" id="L73">            }</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            for (var ref : root.path(&quot;mappings&quot;)) {</span>
+<span class="fc" id="L75">                references.add(new Reference(value(ref, &quot;view&quot;), value(ref, &quot;publication&quot;), value(ref, &quot;section&quot;),</span>
+<span class="fc" id="L76">                        value(ref, &quot;pages&quot;), value(ref, &quot;level&quot;), value(ref, &quot;hint&quot;)));</span>
+<span class="fc" id="L77">            }</span>
+<span class="fc" id="L78">            var fragments = new ArrayList&lt;Fragment&gt;();</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">            for (var item : root.path(&quot;fragments&quot;)) {</span>
+<span class="fc" id="L80">                fragments.add(new Fragment(value(item, &quot;id&quot;), value(item, &quot;view&quot;), List.copyOf(fields(item.path(&quot;slots&quot;)).values())));</span>
+<span class="fc" id="L81">            }</span>
+<span class="fc" id="L82">            var catalogue = root.path(&quot;catalogue&quot;);</span>
+<span class="fc" id="L83">            return new GuidanceProfile(value(root, &quot;id&quot;), value(root, &quot;edition&quot;), sha256(data),</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">                    root.hasNonNull(&quot;workbookSha256&quot;) ? value(root, &quot;workbookSha256&quot;) : null,</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">                    root.hasNonNull(&quot;definitionFingerprint&quot;) ? value(root, &quot;definitionFingerprint&quot;) : null,</span>
+<span class="fc" id="L86">                    List.copyOf(publications), List.copyOf(rules), List.copyOf(references),</span>
+<span class="fc" id="L87">                    fields(catalogue.path(&quot;types&quot;)), fields(catalogue.path(&quot;sheets&quot;)),</span>
+<span class="fc" id="L88">                    fields(catalogue.path(&quot;relations&quot;)), fields(root.path(&quot;sequence&quot;)), List.copyOf(fragments), Map.copyOf(processes));</span>
+<span class="nc" id="L89">        } catch (IOException failure) {</span>
+<span class="nc" id="L90">            throw new UncheckedIOException(failure);</span>
+        }
+    }
+
+    static String sha256(byte[] data) {
+        try {
+<span class="fc" id="L96">            return HexFormat.of().formatHex(MessageDigest.getInstance(&quot;SHA-256&quot;).digest(data));</span>
+<span class="nc" id="L97">        } catch (NoSuchAlgorithmException impossible) {</span>
+<span class="nc" id="L98">            throw new IllegalStateException(impossible);</span>
+        }
+    }
+
+    private static String value(JsonNode node, String key) {
+<span class="fc" id="L103">        String result = node.path(key).asString();</span>
+<span class="pc bpc" id="L104" title="2 of 4 branches missed.">        if (result == null || result.isBlank()) throw new IllegalArgumentException(&quot;Missing &quot; + key);</span>
+<span class="fc" id="L105">        return result;</span>
+    }
+
+    private static Map&lt;String,String&gt; fields(JsonNode node) {
+<span class="fc" id="L109">        var result = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="pc bpc" id="L110" title="1 of 4 branches missed.">        if (node.isObject()) for (var key : node.propertyNames()) result.put(key, value(node, key));</span>
+<span class="fc" id="L111">        return java.util.Collections.unmodifiableMap(result);</span>
+    }
+
+    private static List&lt;String&gt; strings(JsonNode array) {
+<span class="fc" id="L115">        var result = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        for (var item : array) result.add(item.asString());</span>
+<span class="fc" id="L117">        return List.copyOf(result);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

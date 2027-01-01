@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueCoverageSummary.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting-api</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.api.document</a> &gt; <span class="el_source">CatalogueCoverageSummary.java</span></div><h1>CatalogueCoverageSummary.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.api.document;
+
+import com.taxonomy.dto.AnalysisCoverage;
+
+/** Format-independent catalogue coverage statements for reports and their delivery summaries. */
+public final class CatalogueCoverageSummary {
+    private CatalogueCoverageSummary() {}
+
+    public static String compact(AnalysisCoverage coverage, boolean german) {
+<span class="pc bpc" id="L10" title="1 of 2 branches missed.">        String pattern = german</span>
+<span class="fc" id="L11">                ? &quot;Katalogumfang · %d von %d bewertet · %d ohne eigene Bewertung · davon %d offen oder blockiert.&quot;</span>
+<span class="pc" id="L12">                : &quot;Catalogue scope · %d of %d assessed · %d without an individual assessment · of those, %d open or blocked.&quot;;</span>
+<span class="fc" id="L13">        return pattern.formatted(coverage.assessedNodes(), coverage.nodes().size(), coverage.unknownNodes(),</span>
+<span class="fc" id="L14">                coverage.failedOrBlockedNodes());</span>
+    }
+
+    public static String recordedScoresWithoutCatalogueScope(int scored, boolean german) {
+<span class="fc bfc" id="L18" title="All 2 branches covered.">        return (german ? &quot;Katalogelemente mit gespeicherter Bewertung: %d. Der damalige Gesamtumfang ist nicht dokumentiert.&quot;</span>
+<span class="fc" id="L19">                : &quot;Catalogue elements with a recorded score: %d. The original catalogue size was not recorded.&quot;).formatted(scored);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>VisioGlossaryPages.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">VisioGlossaryPages.java</span></div><h1>VisioGlossaryPages.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.dto.CatalogueTerm;
+import com.taxonomy.visio.VisioDocument;
+import com.taxonomy.visio.VisioPage;
+import com.taxonomy.visio.VisioProperty;
+import com.taxonomy.visio.VisioShape;
+import com.taxonomy.visio.VisioTextBox;
+
+import java.awt.Font;
+import java.text.Collator;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+
+/** Editable, printable text shapes, addressed by the native page and sheet ID in both directions. */
+final class VisioGlossaryPages {
+<span class="fc" id="L20">    private static final Font FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 10);</span>
+    private static final int PAGE_LINES = 50;
+    private static final double LEADING = .19;
+    private static final double WIDTH = 7.5;
+<span class="fc" id="L24">    private record Entry(String code, String label, CatalogueTerm term, VisioShape shape) { }</span>
+    private VisioGlossaryPages() { }
+
+    static void append(VisioDocument document, VisioPage overview) {
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        var language = document.isGerman() ? DiagramLanguage.GERMAN : DiagramLanguage.ENGLISH;</span>
+<span class="fc" id="L29">        var entries = new ArrayList&lt;Entry&gt;();</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        for (var shape : overview.getShapes()) {</span>
+<span class="fc" id="L31">            var properties = shape.getProperties();</span>
+<span class="fc" id="L32">            var id = properties.get(&quot;taxonomy.id&quot;);</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">            if (id == null) continue;</span>
+<span class="fc" id="L34">            CatalogueTerm term = CatalogueGlossaryProperties.read(key -&gt; {</span>
+<span class="fc" id="L35">                var field = properties.get(key);</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">                return field == null ? null : field.value();</span>
+            });
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            if (term == null) continue;</span>
+<span class="fc" id="L39">            var label = term.name(language.german());</span>
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">            entries.add(new Entry(id.value(), label == null ? properties.get(&quot;taxonomy.label&quot;).value() : label, term, shape));</span>
+<span class="fc" id="L41">        }</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (entries.isEmpty()) return;</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        var collator = Collator.getInstance(document.isGerman() ? Locale.GERMAN : Locale.ENGLISH);</span>
+<span class="fc" id="L44">        entries.sort(Comparator.comparing(Entry::label, collator).thenComparing(Entry::code));</span>
+<span class="fc" id="L45">        var destinations = new HashMap&lt;String, VisioProperty&gt;();</span>
+<span class="fc" id="L46">        VisioPage page = null;</span>
+<span class="fc" id="L47">        int used = 0, pageCount = 0;</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        for (var entry : entries) {</span>
+<span class="fc" id="L49">            var fields = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L50">            fields.add(entry.label() + &quot; · &quot; + entry.code());</span>
+<span class="fc" id="L51">            fields.addAll(CatalogueGlossaryProperties.lines(entry.term(), language));</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            for (String key : List.of(&quot;taxonomy.catalogueSource&quot;, &quot;taxonomy.catalogueReference&quot;, &quot;taxonomy.catalogueEdition&quot;)) {</span>
+<span class="fc" id="L53">                var value = entry.shape().getProperties().get(key);</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">                if (value != null) fields.add(com.taxonomy.visio.converter.VisioPropertyLabels.label(key, document.isGerman()) + &quot;: &quot; + value.value());</span>
+<span class="fc" id="L55">            }</span>
+<span class="fc" id="L56">            var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">            for (String field : fields) lines.addAll(DiagramTextWrapper.wrapMeasured(field, FONT,</span>
+                    (WIDTH * 72 - 20) / 1.15, Integer.MAX_VALUE, &quot;&quot;));
+<span class="fc" id="L59">            int offset = 0;</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">            while (offset &lt; lines.size()) {</span>
+<span class="fc bfc" id="L61" title="All 4 branches covered.">                if (page == null || PAGE_LINES - used &lt; Math.min(3, lines.size() - offset)) {</span>
+<span class="fc" id="L62">                    String name = language.text(&quot;Glossary &quot;, &quot;Glossar &quot;) + (++pageCount);</span>
+<span class="fc" id="L63">                    page = new VisioPage(Integer.toString(document.getPages().size()), name);</span>
+<span class="fc" id="L64">                    page.setEvidencePage(true);</span>
+<span class="fc" id="L65">                    page.setLegend(new VisioTextBox(name, 4.15, 11.05, WIDTH, .4));</span>
+<span class="fc" id="L66">                    document.getPages().add(page);</span>
+<span class="fc" id="L67">                    used = 0;</span>
+                }
+<span class="fc" id="L69">                int take = Math.min(lines.size() - offset, PAGE_LINES - used);</span>
+<span class="fc" id="L70">                double height = take * LEADING + .16;</span>
+<span class="fc" id="L71">                String sheet = Integer.toString(page.getShapes().size() + 1);</span>
+<span class="fc" id="L72">                var text = new VisioShape(sheet, String.join(&quot;\n&quot;, lines.subList(offset, offset + take)),</span>
+                        4.15, 10.65 - used * LEADING - height / 2, WIDTH, height, &quot;Evidence&quot;, false);
+<span class="fc" id="L74">                text.getProperties().put(&quot;taxonomy.presentationOnly&quot;, VisioProperty.bool(true));</span>
+<span class="fc" id="L75">                text.getProperties().put(&quot;taxonomy.glossaryReturn&quot;, VisioProperty.text(sheetTarget(overview, entry.shape().getId())));</span>
+<span class="fc" id="L76">                page.getShapes().add(text);</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">                if (offset == 0) destinations.put(entry.code(), VisioProperty.text(sheetTarget(page, sheet)));</span>
+<span class="fc" id="L78">                used += take + 1;</span>
+<span class="fc" id="L79">                offset += take;</span>
+<span class="fc" id="L80">            }</span>
+<span class="fc" id="L81">        }</span>
+<span class="fc bfc" id="L82" title="All 4 branches covered.">        for (var diagram : document.getPages()) if (!diagram.isEvidencePage()) {</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            for (var shape : diagram.getShapes()) {</span>
+<span class="fc" id="L84">                VisioProperty id = shape.getProperties().get(&quot;taxonomy.id&quot;);</span>
+<span class="fc bfc" id="L85" title="All 4 branches covered.">                if (id != null &amp;&amp; destinations.containsKey(id.value()))</span>
+<span class="fc" id="L86">                    shape.getProperties().put(&quot;taxonomy.glossaryTarget&quot;, destinations.get(id.value()));</span>
+<span class="fc" id="L87">            }</span>
+        }
+<span class="fc" id="L89">        var metadata = document.getProperties();</span>
+<span class="fc" id="L90">        int previous = Integer.parseInt(metadata.getOrDefault(&quot;taxonomy.evidencePages&quot;, VisioProperty.number(0)).value());</span>
+<span class="fc" id="L91">        metadata.put(&quot;taxonomy.evidencePages&quot;, VisioProperty.number(previous + pageCount));</span>
+<span class="fc" id="L92">    }</span>
+
+    private static String sheetTarget(VisioPage page, String shapeId) {
+<span class="fc" id="L95">        return &quot;TaxonomyPage.&quot; + page.getId() + &quot;/Sheet.&quot; + shapeId;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

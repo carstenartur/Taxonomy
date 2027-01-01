@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ReviewList.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.usecase</a> &gt; <span class="el_source">ReviewList.java</span></div><h1>ReviewList.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.usecase;
+
+import com.taxonomy.dto.RequirementDuty.Kind;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Pattern;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * A complete duty governs a list of objects. Unknown objects or a change of polarity
+ * invalidate the whole list. The source language and the review language are independent.
+ */
+<span class="fc" id="L19">enum ReviewList {</span>
+<span class="fc" id="L20">    PHASES(Kind.CONSTRAINT,</span>
+            &quot;(?:Das Modell|Der Plan|Der Entwurf|Das Prozessmodell) muss &lt;items&gt;&quot;
+            + &quot;(?: (?&lt;scope&gt;mit Rollen(?: und (?:erforderlichen )?Freigaben)?))?&quot;
+            + &quot; als (?:eigene|separate|getrennte) Schritte (?:zeigen|darstellen|abbilden)&quot;,
+            &quot;The (?:model|plan|design|process model) (?:must|shall) (?:show|represent|depict) &lt;items&gt;&quot;
+            + &quot; as (?:separate|distinct) steps(?: (?&lt;scope&gt;with roles(?: and (?:required )?approvals)?))?&quot;),
+<span class="fc" id="L26">    DEPENDENCIES(Kind.CONSTRAINT,</span>
+            &quot;(?:Der Vorschlag|Der Entwurf|Das Modell|Die Architektur) muss&quot;
+            + &quot;(?: (?&lt;scope&gt;für (?:jede (?:gewählte )?(?:Nutzerfunktion|Funktion|Anwendung)|jeden Dienst)))?&quot;
+            + &quot; &lt;items&gt; als (?:prüfbare )?Abhängigkeiten (?:ausweisen|auflisten|dokumentieren)&quot;,
+            &quot;The (?:proposal|design|model|architecture) (?:must|shall) (?:list|document|show) &lt;items&gt;&quot;
+            + &quot; as (?:verifiable )?dependencies(?: (?&lt;scope&gt;for each (?:function|service|application)))?&quot;),
+<span class="fc" id="L32">    BASELINE(Kind.CONSTRAINT,</span>
+            &quot;(?&lt;scope&gt;Vor (?:dem |einem )?(?:Start|Test|Betriebslauf|Testlauf|Einsatz)|Vor der (?:Abnahme|Installation))&quot;
+            + &quot; müssen &lt;items&gt; (?:eindeutig )?(?:identifiziert|dokumentiert|festgehalten) werden&quot;,
+            &quot;(?&lt;scope&gt;Before (?:the )?(?:test|run|deployment|installation|acceptance|startup)),? &lt;items&gt;&quot;
+            + &quot; (?:must|shall) be (?:uniquely )?(?:identified|documented|recorded)&quot;),
+<span class="fc" id="L37">    PERSISTENCE(Kind.QUALITY,</span>
+            &quot;&lt;items&gt; müssen (?&lt;scope&gt;nach (?:einem |dem )?(?:geplanten )?Neustart&quot;
+            + &quot;(?: der (?:zugehörigen )?Dienste| des Systems)?(?: im (?:gewählten )?(?:Laborstand|Testsystem))?) erhalten bleiben&quot;,
+            &quot;&lt;items&gt; (?:must|shall) (?:persist|be retained|remain available)&quot;
+            + &quot; (?&lt;scope&gt;after (?:a |the )?(?:planned )?(?:system |service )?restart)&quot;),
+<span class="fc" id="L42">    RESTORE(Kind.FUNCTION,</span>
+            &quot;(?:Das System|Die (?:Plattform|Anwendung)|(?:Eine|Die) (?:wiederhergestellte )?(?:Testumgebung|Umgebung))&quot;
+            + &quot; muss &lt;items&gt;(?: (?&lt;scope&gt;nachvollziehbar|aus der Sicherung))? wiederherstellen&quot;,
+            &quot;The (?:system|platform|application|(?:restored )?(?:test )?environment) (?:must|shall) restore &lt;items&gt;&quot;
+            + &quot;(?: (?&lt;scope&gt;from the backup))?&quot;),
+<span class="fc" id="L47">    MIGRATION(Kind.CONSTRAINT,</span>
+            &quot;Für (?:die Migration|(?:den|einen) Wechsel (?:in eine|auf eine) (?:zweite |neue )?(?:Testumgebung|Umgebung|Plattform))&quot;
+            + &quot; müssen &lt;items&gt; (?&lt;scope&gt;getrennt vom (?:Notfall-)?Wiederanlauf) (?:beschrieben|dokumentiert) werden&quot;,
+            &quot;For (?:the )?migration,? &lt;items&gt; (?:must|shall) be (?:described|documented)&quot;
+            + &quot; (?&lt;scope&gt;separately from (?:disaster )?recovery)&quot;);
+
+<span class="fc" id="L53">    private static final Pattern ADDITIVE_DE = pattern(&quot;, sondern auch &quot;);</span>
+<span class="fc" id="L54">    private static final Pattern ADDITIVE_EN = pattern(&quot; but also &quot;);</span>
+<span class="fc" id="L55">    private static final Pattern SEPARATOR_DE = pattern(&quot;, +|(?&lt;!-) (?:und|sowie) &quot;);</span>
+<span class="fc" id="L56">    private static final Pattern SEPARATOR_EN = pattern(&quot;, (?:and )?| and &quot;);</span>
+<span class="fc" id="L57">    private static final Pattern MODIFIER_DE = pattern(&quot;(?:(?:eine?|die|das|der) )?&quot;</span>
+            + &quot;(?:(?:erfolgreich )?bestätigte|spätere|verwendete|beobachtete|notwendige|erforderliche&quot;
+            + &quot;|für den (?:(?:gewählten|ausgewählten) )?(?:Zugriff|Betrieb|Einsatz) (?:notwendigen|erforderlichen)) &quot;);
+<span class="fc" id="L60">    private static final Pattern MODIFIER_EN = pattern(&quot;(?:a |the )?(?:confirmed|subsequent|observed|necessary|required) &quot;);</span>
+<span class="fc" id="L61">    private static final Map&lt;ReviewList, Vocabulary&gt; WORDS = load();</span>
+    private final Kind kind;
+    private final Pattern german;
+    private final Pattern english;
+
+<span class="fc" id="L66">    ReviewList(Kind kind, String german, String english) {</span>
+<span class="fc" id="L67">        this.kind = kind;</span>
+<span class="fc" id="L68">        this.german = frame(german);</span>
+<span class="fc" id="L69">        this.english = frame(english);</span>
+<span class="fc" id="L70">    }</span>
+
+    private static Pattern pattern(String expression) {
+<span class="fc" id="L73">        return Pattern.compile(expression, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);</span>
+    }
+
+    private static Pattern frame(String expression) {
+<span class="fc" id="L77">        return pattern(expression.replace(&quot;&lt;items&gt;&quot;, &quot;(?&lt;items&gt;[^.;:!?]{3,600}?)&quot;) + &quot;\\.?&quot;);</span>
+    }
+
+    private record Labels(List&lt;String&gt; terms, String role, String action, String question) {
+<span class="fc" id="L81">        Labels {</span>
+<span class="pc bpc" id="L82" title="3 of 6 branches missed.">            if (terms == null || terms.isEmpty() || terms.stream().anyMatch(String::isBlank)</span>
+<span class="pc bpc" id="L83" title="3 of 6 branches missed.">                    || role.isBlank() || action.isBlank() || !question.endsWith(&quot;?&quot;))</span>
+<span class="nc" id="L84">                throw new IllegalArgumentException(&quot;Invalid review list&quot;);</span>
+<span class="fc" id="L85">            terms = terms.stream().map(term -&gt; term.toLowerCase(Locale.ROOT)).toList();</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">            if (new HashSet&lt;&gt;(terms).size() != terms.size())</span>
+<span class="nc" id="L87">                throw new IllegalArgumentException(&quot;Repeated review term&quot;);</span>
+<span class="fc" id="L88">        }</span>
+    }
+
+    private record Vocabulary(Labels de, Labels en) {
+<span class="fc" id="L92">        Vocabulary {</span>
+<span class="fc" id="L93">            Objects.requireNonNull(de);</span>
+<span class="fc" id="L94">            Objects.requireNonNull(en);</span>
+<span class="fc" id="L95">        }</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        Labels select(boolean german) { return german ? de : en; }</span>
+    }
+
+    private static Map&lt;ReviewList, Vocabulary&gt; load() {
+<span class="fc" id="L100">        String path = &quot;/catalogue/fragments/review-lists-v1.json&quot;;</span>
+<span class="fc" id="L101">        try (var input = Objects.requireNonNull(ReviewList.class.getResourceAsStream(path), path)) {</span>
+<span class="fc" id="L102">            Map&lt;ReviewList, Vocabulary&gt; words = JsonMapper.builder()</span>
+<span class="fc" id="L103">                    .enable(tools.jackson.core.StreamReadFeature.STRICT_DUPLICATE_DETECTION).build()</span>
+<span class="fc" id="L104">                    .readValue(input, new TypeReference&lt;&gt;() {});</span>
+<span class="pc bpc" id="L105" title="1 of 2 branches missed.">            if (words.size() != values().length) throw new IllegalArgumentException(&quot;Missing review vocabulary&quot;);</span>
+<span class="fc" id="L106">            return Map.copyOf(words);</span>
+<span class="nc" id="L107">        } catch (IOException failure) {</span>
+<span class="nc" id="L108">            throw new ExceptionInInitializerError(failure);</span>
+        }
+    }
+
+    static boolean documentationOnly(String text) {
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        if (!FragmentWorkflow.eligible(text)) return false;</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        for (var rule : values()) {</span>
+<span class="fc bfc" id="L115" title="All 4 branches covered.">            if (rule.kind == Kind.CONSTRAINT &amp;&amp; rule.match(text, false) != null) return true;</span>
+        }
+<span class="fc" id="L117">        return false;</span>
+    }
+
+    static SourceWorkflow propose(String text, boolean germanOutput) {
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        for (var rule : values()) {</span>
+<span class="fc" id="L122">            var result = rule.match(text, germanOutput);</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">            if (result != null) return result;</span>
+        }
+<span class="fc" id="L125">        return null;</span>
+    }
+
+    SourceWorkflow match(String text, boolean germanOutput) {
+<span class="fc" id="L129">        var match = german.matcher(text);</span>
+<span class="fc" id="L130">        boolean de = match.matches();</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        if (!de) {</span>
+<span class="fc" id="L132">            match = english.matcher(text);</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            if (!match.matches()) return null;</span>
+        }
+<span class="fc" id="L135">        String items = match.group(&quot;items&quot;);</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        if (this == RESTORE) items = additive(items, de);</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        var parts = (de ? SEPARATOR_DE : SEPARATOR_EN).split(items, -1);</span>
+<span class="pc bpc" id="L138" title="1 of 4 branches missed.">        if (parts.length &lt; 2 || parts.length &gt; 12) return null;</span>
+<span class="fc" id="L139">        var terms = WORDS.get(this).select(de).terms();</span>
+<span class="fc" id="L140">        var labels = WORDS.get(this).select(germanOutput);</span>
+<span class="fc" id="L141">        var seen = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L142">        var actions = new ArrayList&lt;SourceWorkflow.Action&gt;();</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        for (String part : parts) {</span>
+<span class="fc" id="L144">            String object = part.strip();</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">            var prefix = (de ? MODIFIER_DE : MODIFIER_EN).matcher(object);</span>
+<span class="pc bpc" id="L146" title="1 of 2 branches missed.">            String key = (prefix.lookingAt() ? object.substring(prefix.end()) : object).toLowerCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L147" title="All 4 branches covered.">            if (!terms.contains(key) || !seen.add(key)) return null;</span>
+<span class="fc" id="L148">            actions.add(new SourceWorkflow.Action(&quot;&quot;, labels.role(), labels.action(), object,</span>
+<span class="fc" id="L149">                    Objects.toString(match.group(&quot;scope&quot;), &quot;&quot;), kind));</span>
+        }
+<span class="fc" id="L151">        return new SourceWorkflow(List.copyOf(actions), labels.question());</span>
+    }
+
+    // Only the paired additive construction is affirmative. Normal negation remains unsupported.
+    private static String additive(String items, boolean de) {
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        String start = de ? &quot;nicht nur &quot; : &quot;not only &quot;;</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">        if (!items.regionMatches(true, 0, start, 0, start.length())) return items;</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        var link = (de ? ADDITIVE_DE : ADDITIVE_EN).matcher(items);</span>
+<span class="pc bpc" id="L159" title="1 of 4 branches missed.">        if (!link.find() || link.start() &lt;= start.length()) return items;</span>
+<span class="fc" id="L160">        return items.substring(start.length(), link.start()) + &quot;, &quot; + items.substring(link.end());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

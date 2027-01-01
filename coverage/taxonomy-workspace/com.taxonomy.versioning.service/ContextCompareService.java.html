@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ContextCompareService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.versioning.service</a> &gt; <span class="el_source">ContextCompareService.java</span></div><h1>ContextCompareService.java</h1><pre class="source lang-java linenums">package com.taxonomy.versioning.service;
+
+import com.taxonomy.dsl.ast.BlockAst;
+import com.taxonomy.dsl.command.ArchitectureCommand.RelationKey;
+import com.taxonomy.dsl.command.ArchitectureDslCommands.CommandProblem;
+import com.taxonomy.dsl.command.ArchitectureSemanticPatch;
+import com.taxonomy.dsl.diff.ModelDiff;
+import com.taxonomy.dsl.model.ArchitectureElement;
+import com.taxonomy.dsl.model.ArchitectureRelation;
+import com.taxonomy.dsl.requirements.RequirementRealization;
+import com.taxonomy.workspace.storage.DslGitRepository;
+import com.taxonomy.workspace.storage.DslGitRepositoryFactory;
+import com.taxonomy.dto.ContextComparison;
+import com.taxonomy.dto.ContextComparison.DiffSummary;
+import com.taxonomy.dto.ContextComparison.RelationIdentity;
+import com.taxonomy.dto.ContextComparison.ReviewedRequirementVersion;
+import com.taxonomy.dto.ContextComparison.SemanticFinding;
+import com.taxonomy.dto.ContextRef;
+import com.taxonomy.dto.SemanticChange;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * Compares two architecture contexts and produces a semantic diff.
+ *
+ * &lt;p&gt;Builds on the existing {@link DslGitRepository#diffBetween(String, String)}
+ * infrastructure and enriches the result with human-readable change descriptions.
+ */
+@Service
+public class ContextCompareService {
+
+<span class="fc" id="L42">    private static final Logger log = LoggerFactory.getLogger(ContextCompareService.class);</span>
+    private static final String REQUIREMENT_PREFIX = &quot;requirement:&quot;;
+    private static final String RELATION_PREFIX = &quot;relation:&quot;;
+
+    private final DslGitRepositoryFactory repositoryFactory;
+
+<span class="fc" id="L48">    public ContextCompareService(DslGitRepositoryFactory repositoryFactory) {</span>
+<span class="fc" id="L49">        this.repositoryFactory = repositoryFactory;</span>
+<span class="fc" id="L50">    }</span>
+
+    /**
+     * Resolve the Git repository for the given workspace context.
+     *
+     * @param ctx the workspace context (use {@link WorkspaceContext#SHARED}
+     *            for the system repository)
+     * @return the resolved DslGitRepository
+     */
+    private DslGitRepository resolveRepository(WorkspaceContext ctx) {
+<span class="fc" id="L60">        return repositoryFactory.resolveRepository(ctx);</span>
+    }
+
+    /**
+     * Compare two contexts identified by their commit IDs.
+     *
+     * &lt;p&gt;Uses the system repository (SHARED context). Use
+     * {@link #compareContexts(ContextRef, ContextRef, WorkspaceContext)} for workspace-aware resolution.
+     *
+     * @param left  the left (source/older) context
+     * @param right the right (target/newer) context
+     * @return the comparison result
+     * @throws IOException if Git operations fail
+     */
+    public ContextComparison compareContexts(ContextRef left, ContextRef right) throws IOException {
+<span class="fc" id="L75">        return compareContexts(left, right, WorkspaceContext.SHARED);</span>
+    }
+
+    /**
+     * Compare two contexts identified by their commit IDs.
+     *
+     * @param left  the left (source/older) context
+     * @param right the right (target/newer) context
+     * @param ctx   the workspace context for repository resolution
+     * @return the comparison result
+     * @throws IOException if Git operations fail
+     */
+    public ContextComparison compareContexts(ContextRef left, ContextRef right,
+                                             WorkspaceContext ctx) throws IOException {
+<span class="fc" id="L89">        DslGitRepository repo = resolveRepository(ctx);</span>
+<span class="fc" id="L90">        String leftCommit = resolveCommit(repo, left);</span>
+<span class="pc bpc" id="L91" title="2 of 6 branches missed.">        String rightCommit = left.commitId() == null &amp;&amp; right.commitId() == null &amp;&amp; left.branch().equals(right.branch())</span>
+<span class="pc" id="L92">                ? leftCommit : resolveCommit(repo, right);</span>
+<span class="fc" id="L93">        ContextRef source = atCommit(left, leftCommit);</span>
+<span class="fc" id="L94">        ContextRef target = atCommit(right, rightCommit);</span>
+
+<span class="pc bpc" id="L96" title="1 of 4 branches missed.">        if (leftCommit == null || rightCommit == null) {</span>
+<span class="fc" id="L97">            return new ContextComparison(source, target,</span>
+                    new DiffSummary(0, 0, 0, 0, 0, 0),
+<span class="fc" id="L99">                    List.of(), null);</span>
+        }
+<span class="fc" id="L101">        return comparePinned(repo, source, target);</span>
+    }
+
+    /**
+     * Compare two branches at their HEAD commits.
+     *
+     * &lt;p&gt;Uses the system repository (SHARED context). Use
+     * {@link #compareBranches(ContextRef, ContextRef, WorkspaceContext)} for workspace-aware resolution.
+     *
+     * @param left  the left context
+     * @param right the right context
+     * @return the comparison result
+     * @throws IOException if Git operations fail
+     */
+    public ContextComparison compareBranches(ContextRef left, ContextRef right) throws IOException {
+<span class="fc" id="L116">        return compareBranches(left, right, WorkspaceContext.SHARED);</span>
+    }
+
+    /**
+     * Compare two branches at their HEAD commits.
+     *
+     * @param left  the left context
+     * @param right the right context
+     * @param ctx   the workspace context for repository resolution
+     * @return the comparison result
+     * @throws IOException if Git operations fail
+     */
+    public ContextComparison compareBranches(ContextRef left, ContextRef right,
+                                             WorkspaceContext ctx) throws IOException {
+<span class="fc" id="L130">        DslGitRepository repo = resolveRepository(ctx);</span>
+<span class="fc" id="L131">        String leftCommit = repo.getHeadCommit(left.branch());</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        String rightCommit = left.branch().equals(right.branch()) ? leftCommit : repo.getHeadCommit(right.branch());</span>
+<span class="fc" id="L133">        return comparePinned(repo, atCommit(left, leftCommit), atCommit(right, rightCommit));</span>
+    }
+
+    private ContextComparison comparePinned(DslGitRepository repo, ContextRef left, ContextRef right) throws IOException {
+<span class="fc" id="L137">        String leftCommit = left.commitId();</span>
+<span class="fc" id="L138">        String rightCommit = right.commitId();</span>
+<span class="fc" id="L139">        ModelDiff diff = repo.diffBetween(leftCommit, rightCommit);</span>
+<span class="fc" id="L140">        DiffSummary summary = buildDiffSummary(diff);</span>
+<span class="fc" id="L141">        List&lt;SemanticChange&gt; changes = buildSemanticChanges(diff);</span>
+<span class="fc" id="L142">        List&lt;SemanticFinding&gt; findings = reviewedReversals(repo, leftCommit, rightCommit, diff);</span>
+
+<span class="fc" id="L144">        String rawDiff = null;</span>
+        try {
+<span class="pc bpc" id="L146" title="1 of 4 branches missed.">            if (leftCommit != null &amp;&amp; rightCommit != null) {</span>
+<span class="fc" id="L147">                rawDiff = repo.textDiff(leftCommit, rightCommit);</span>
+            }
+<span class="nc" id="L149">        } catch (IOException e) {</span>
+<span class="nc" id="L150">            log.debug(&quot;Could not generate raw text diff: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L151">        }</span>
+
+<span class="fc" id="L153">        return new ContextComparison(left, right, summary, changes, rawDiff, findings);</span>
+    }
+
+    // ── Internal helpers ────────────────────────────────────────────
+
+<span class="fc" id="L158">    private record Reversal(RelationIdentity before, RelationIdentity after,</span>
+                            List&lt;ReviewedRequirementVersion&gt; requirements) {}
+
+    private List&lt;SemanticFinding&gt; reviewedReversals(DslGitRepository repo, String sourceCommit, String targetCommit,
+                                                    ModelDiff diff) throws IOException {
+<span class="pc bpc" id="L163" title="1 of 4 branches missed.">        if (diff.addedRelations().isEmpty() || diff.removedRelations().isEmpty()) return List.of();</span>
+<span class="fc" id="L164">        var added = new HashSet&lt;RelationKey&gt;();</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">        for (ArchitectureRelation relation : diff.addedRelations()) added.add(relationKey(relation));</span>
+<span class="fc" id="L166">        var reversals = new TreeMap&lt;String, Reversal&gt;();</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        for (ArchitectureRelation relation : diff.removedRelations()) {</span>
+<span class="fc" id="L168">            var before = relationKey(relation);</span>
+<span class="fc" id="L169">            var after = new RelationKey(before.targetId(), before.relationType(), before.sourceId());</span>
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">            if (added.contains(after)) {</span>
+<span class="fc" id="L171">                var previous = identity(before);</span>
+<span class="fc" id="L172">                reversals.putIfAbsent(previous.id(), new Reversal(previous, identity(after), new ArrayList&lt;&gt;()));</span>
+            }
+<span class="fc" id="L174">        }</span>
+<span class="pc bpc" id="L175" title="1 of 2 branches missed.">        if (reversals.isEmpty()) return List.of();</span>
+
+        Map&lt;String, BlockAst&gt; source;
+        try {
+<span class="fc" id="L179">            source = ArchitectureSemanticPatch.index(repo.getDslAtCommit(sourceCommit));</span>
+<span class="nc" id="L180">        } catch (CommandProblem invalid) {</span>
+            // Legacy sources may still be comparable while their canonical review dependencies are ambiguous.
+<span class="nc" id="L182">            return List.of();</span>
+<span class="fc" id="L183">        }</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">        for (String id : source.keySet()) {</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">            if (!id.startsWith(REQUIREMENT_PREFIX)) continue;</span>
+<span class="fc" id="L186">            String requirementId = id.substring(REQUIREMENT_PREFIX.length());</span>
+<span class="fc" id="L187">            var assessment = RequirementRealization.evaluate(source, requirementId);</span>
+<span class="fc" id="L188">            var review = assessment.reviewed();</span>
+<span class="pc bpc" id="L189" title="1 of 4 branches missed.">            if (review == null || assessment.state() == RequirementRealization.State.REVIEW_REQUIRED) continue;</span>
+<span class="fc" id="L190">            var version = new ReviewedRequirementVersion(requirementId, review.requirementVersion(), review.contentHash());</span>
+<span class="fc bfc" id="L191" title="All 2 branches covered.">            for (var dependency : review.dependencies()) {</span>
+<span class="fc" id="L192">                var reversal = reversals.get(dependency.id());</span>
+<span class="pc bpc" id="L193" title="1 of 2 branches missed.">                if (reversal != null) reversal.requirements().add(version);</span>
+<span class="fc" id="L194">            }</span>
+<span class="fc" id="L195">        }</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">        return reversals.values().stream().filter(reversal -&gt; !reversal.requirements().isEmpty())</span>
+<span class="fc" id="L197">                .map(reversal -&gt; new SemanticFinding(&quot;REVIEWED_RELATION_REVERSED&quot;, sourceCommit, targetCommit,</span>
+<span class="fc" id="L198">                        reversal.before(), reversal.after(), reversal.requirements().stream()</span>
+<span class="fc" id="L199">                                .sorted(Comparator.comparing(ReviewedRequirementVersion::requirementId)).toList()))</span>
+<span class="fc" id="L200">                .toList();</span>
+    }
+
+    private static RelationKey relationKey(ArchitectureRelation relation) {
+<span class="fc" id="L204">        return new RelationKey(relation.getSourceId(), relation.getRelationType(), relation.getTargetId());</span>
+    }
+
+    private static RelationIdentity identity(RelationKey key) {
+<span class="fc" id="L208">        return new RelationIdentity(RELATION_PREFIX + key.id(), key.sourceId(), key.relationType(), key.targetId());</span>
+    }
+
+    private static ContextRef atCommit(ContextRef context, String commit) {
+<span class="fc" id="L212">        return new ContextRef(context.contextId(), context.branch(), commit, context.timestamp(), context.mode(),</span>
+<span class="fc" id="L213">                context.originContextId(), context.originBranch(), context.originCommitId(), context.openedFromSearch(),</span>
+<span class="fc" id="L214">                context.matchedElementId(), context.dirty());</span>
+    }
+
+    DiffSummary buildDiffSummary(ModelDiff diff) {
+<span class="fc" id="L218">        return new DiffSummary(</span>
+<span class="fc" id="L219">                diff.addedElements().size(),</span>
+<span class="fc" id="L220">                diff.changedElements().size(),</span>
+<span class="fc" id="L221">                diff.removedElements().size(),</span>
+<span class="fc" id="L222">                diff.addedRelations().size(),</span>
+<span class="fc" id="L223">                diff.changedRelations().size(),</span>
+<span class="fc" id="L224">                diff.removedRelations().size()</span>
+        );
+    }
+
+    List&lt;SemanticChange&gt; buildSemanticChanges(ModelDiff diff) {
+<span class="fc" id="L229">        List&lt;SemanticChange&gt; changes = new ArrayList&lt;&gt;();</span>
+
+<span class="fc bfc" id="L231" title="All 2 branches covered.">        for (ArchitectureElement el : diff.addedElements()) {</span>
+<span class="fc" id="L232">            changes.add(new SemanticChange(</span>
+<span class="fc" id="L233">                    &quot;ADD&quot;, &quot;ELEMENT&quot;, el.getId(),</span>
+<span class="fc" id="L234">                    &quot;Element &quot; + el.getId() + &quot; added (&quot; + el.getType() + &quot;)&quot;,</span>
+<span class="fc" id="L235">                    null, el.getTitle()));</span>
+<span class="fc" id="L236">        }</span>
+
+<span class="pc bpc" id="L238" title="1 of 2 branches missed.">        for (ArchitectureElement el : diff.removedElements()) {</span>
+<span class="nc" id="L239">            changes.add(new SemanticChange(</span>
+<span class="nc" id="L240">                    &quot;REMOVE&quot;, &quot;ELEMENT&quot;, el.getId(),</span>
+<span class="nc" id="L241">                    &quot;Element &quot; + el.getId() + &quot; removed (&quot; + el.getType() + &quot;)&quot;,</span>
+<span class="nc" id="L242">                    el.getTitle(), null));</span>
+<span class="nc" id="L243">        }</span>
+
+<span class="fc bfc" id="L245" title="All 2 branches covered.">        for (ModelDiff.ElementChange change : diff.changedElements()) {</span>
+<span class="fc" id="L246">            changes.add(new SemanticChange(</span>
+<span class="fc" id="L247">                    &quot;MODIFY&quot;, &quot;ELEMENT&quot;, change.after().getId(),</span>
+<span class="fc" id="L248">                    &quot;Element &quot; + change.after().getId() + &quot; modified&quot;,</span>
+<span class="fc" id="L249">                    change.before().getTitle(),</span>
+<span class="fc" id="L250">                    change.after().getTitle()));</span>
+<span class="fc" id="L251">        }</span>
+
+<span class="fc bfc" id="L253" title="All 2 branches covered.">        for (ArchitectureRelation rel : diff.addedRelations()) {</span>
+<span class="fc" id="L254">            String key = rel.getSourceId() + &quot; &quot; + rel.getRelationType() + &quot; &quot; + rel.getTargetId();</span>
+<span class="fc" id="L255">            changes.add(new SemanticChange(</span>
+                    &quot;ADD&quot;, &quot;RELATION&quot;, key,
+                    &quot;Relation added: &quot; + key,
+                    null, key));
+<span class="fc" id="L259">        }</span>
+
+<span class="fc bfc" id="L261" title="All 2 branches covered.">        for (ArchitectureRelation rel : diff.removedRelations()) {</span>
+<span class="fc" id="L262">            String key = rel.getSourceId() + &quot; &quot; + rel.getRelationType() + &quot; &quot; + rel.getTargetId();</span>
+<span class="fc" id="L263">            changes.add(new SemanticChange(</span>
+                    &quot;REMOVE&quot;, &quot;RELATION&quot;, key,
+                    &quot;Relation removed: &quot; + key,
+                    key, null));
+<span class="fc" id="L267">        }</span>
+
+<span class="pc bpc" id="L269" title="1 of 2 branches missed.">        for (ModelDiff.RelationChange change : diff.changedRelations()) {</span>
+<span class="nc" id="L270">            String key = change.after().getSourceId() + &quot; &quot;</span>
+<span class="nc" id="L271">                    + change.after().getRelationType() + &quot; &quot; + change.after().getTargetId();</span>
+<span class="nc" id="L272">            changes.add(new SemanticChange(</span>
+                    &quot;MODIFY&quot;, &quot;RELATION&quot;, key,
+                    &quot;Relation modified: &quot; + key,
+<span class="nc" id="L275">                    change.before().getStatus(),</span>
+<span class="nc" id="L276">                    change.after().getStatus()));</span>
+<span class="nc" id="L277">        }</span>
+
+<span class="fc" id="L279">        return changes;</span>
+    }
+
+    private String resolveCommit(DslGitRepository repo, ContextRef ctx) {
+<span class="fc bfc" id="L283" title="All 2 branches covered.">        if (ctx.commitId() != null) {</span>
+<span class="fc" id="L284">            return ctx.commitId();</span>
+        }
+        try {
+<span class="fc" id="L287">            return repo.getHeadCommit(ctx.branch());</span>
+<span class="nc" id="L288">        } catch (IOException e) {</span>
+<span class="nc" id="L289">            log.warn(&quot;Could not resolve HEAD for branch '{}': {}&quot;, ctx.branch(), e.getMessage());</span>
+<span class="nc" id="L290">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

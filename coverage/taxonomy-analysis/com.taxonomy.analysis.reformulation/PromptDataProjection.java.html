@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PromptDataProjection.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.reformulation</a> &gt; <span class="el_source">PromptDataProjection.java</span></div><h1>PromptDataProjection.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.reformulation;
+
+import com.taxonomy.reformulation.*;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** These wire projections preserve the domain records' component order for unsorted mappers. */
+final class PromptDataProjection {
+<span class="fc" id="L13">    private static final Set&lt;String&gt; NODE_KEYS = Set.of(&quot;project&quot;, &quot;sourceVersion&quot;, &quot;reformulationPromptVersion&quot;, &quot;reformulationSchemaVersion&quot;);</span>
+<span class="fc" id="L14">    private static final Set&lt;String&gt; REVIEW_KEYS = Set.of(&quot;project&quot;, &quot;sourceVersion&quot;, &quot;reconcilePromptVersion&quot;, &quot;reconcileSchemaVersion&quot;);</span>
+
+<span class="fc" id="L16">    private record Baseline(ReformulationBaseline.Scope scope, long sourceVersionId, String originalText,</span>
+            String originalTextHash, String snapshotId,
+            // Legacy rendering retained the map property after removing its last archive-only key.
+            @JsonInclude(JsonInclude.Include.ALWAYS) Map&lt;String,String&gt; frozenContext, String language,
+            String algorithmVersion) {}
+<span class="fc" id="L21">    private record Node(Baseline baseline, String nodeId, String parentId, String nodeDescription,</span>
+            List&lt;Statement.SourceSpan&gt; sourceAnchors, List&lt;Statement&gt; directContributions, List&lt;NodeSynthesisResult&gt; children,
+            Map&lt;String,String&gt; boundaryEdges, List&lt;DecisionAnswer&gt; answers, List&lt;DecisionQuestion&gt; openDecisions,
+            String preservationContract) {}
+<span class="fc" id="L25">    private record Round(Baseline baseline, int round, List&lt;Section&gt; sections, List&lt;Statement&gt; statements,</span>
+            List&lt;DecisionQuestion&gt; questions, List&lt;DecisionAnswer&gt; answers, Map&lt;String,String&gt; boundaryEdges,
+            Map&lt;String,List&lt;String&gt;&gt; sharedInformation, List&lt;String&gt; globalConstraintIds) {}
+
+    private PromptDataProjection() {}
+
+    private static Baseline baseline(ReformulationBaseline b, Set&lt;String&gt; keys) {
+<span class="fc" id="L32">        var retained = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        b.frozenContext().forEach((key, value) -&gt; { if (keys.contains(key)) retained.put(key, value); });</span>
+<span class="fc" id="L34">        return new Baseline(b.scope(), b.sourceVersionId(), b.originalText(), b.originalTextHash(), b.snapshotId(),</span>
+<span class="fc" id="L35">                retained, b.language(), b.algorithmVersion());</span>
+    }
+
+    static Object node(NodeSynthesisInput i) {
+<span class="fc" id="L39">        return new Node(baseline(i.baseline(), NODE_KEYS), i.nodeId(), i.parentId(), i.nodeDescription(), i.sourceAnchors(),</span>
+<span class="fc" id="L40">                i.directContributions(), i.children(), i.boundaryEdges(), i.answers(), i.openDecisions(), i.preservationContract());</span>
+    }
+
+    static Object round(ReconciliationInput i) {
+<span class="fc" id="L44">        return new Round(baseline(i.baseline(), REVIEW_KEYS), i.round(), i.sections(), i.statements(), i.questions(),</span>
+<span class="fc" id="L45">                i.answers(), i.boundaryEdges(), i.sharedInformation(), i.globalConstraintIds());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

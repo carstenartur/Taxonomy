@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PrepareCatalogueRelationsUseCase.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.catalogue</a> &gt; <span class="el_source">PrepareCatalogueRelationsUseCase.java</span></div><h1>PrepareCatalogueRelationsUseCase.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.catalogue;
+
+import com.taxonomy.analysis.dto.AiTargetDtos.AiTargetDescriptor;
+import com.taxonomy.analysis.dto.AiTargetDtos.AiTargetMode;
+import com.taxonomy.analysis.operation.AnalysisAdapterStore;
+import com.taxonomy.analysis.service.AiPromptBudgetPolicy;
+import com.taxonomy.analysis.service.AiTargetCatalogService;
+import com.taxonomy.analysis.service.LlmProviderConfig;
+import com.taxonomy.analysis.service.LlmService;
+import com.taxonomy.analysis.service.PromptBudgetExceededException;
+import com.taxonomy.analysis.service.ProviderPluginUnavailableException;
+import com.taxonomy.catalog.relations.CatalogueRelationCandidates.Pair;
+import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore;
+import com.taxonomy.catalog.relations.CatalogueReleaseCoverage;
+import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore.ClaimLostException;
+import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore.Decision;
+import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore.Preparation;
+import com.taxonomy.catalog.snapshot.CatalogueSnapshotService;
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot.Node;
+import com.taxonomy.extension.api.llm.ProviderId;
+import com.taxonomy.extension.api.plugin.PluginInvocation;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/** Executes model work only in an explicit administrator advance, outside the store transactions. */
+@Service
+class PrepareCatalogueRelationsUseCase {
+    private static final int MAX_PAIRS_PER_REQUEST = 4;
+    private static final int DEFAULT_PAIRS_PER_SOURCE = 4;
+
+    private final CatalogueSnapshotService snapshots;
+    private final CatalogueRelationPreparationStore store;
+    private final CatalogueRelationProtocol protocol;
+    private final LlmService llm;
+    private final LlmProviderConfig providers;
+    private final AiTargetCatalogService targets;
+    private final AiPromptBudgetPolicy promptBudget;
+
+    PrepareCatalogueRelationsUseCase(CatalogueSnapshotService snapshots, CatalogueRelationPreparationStore store,
+                                     CatalogueRelationProtocol protocol, LlmService llm, LlmProviderConfig providers,
+<span class="fc" id="L49">                                     AiTargetCatalogService targets, AiPromptBudgetPolicy promptBudget) {</span>
+<span class="fc" id="L50">        this.snapshots = snapshots;</span>
+<span class="fc" id="L51">        this.store = store;</span>
+<span class="fc" id="L52">        this.protocol = protocol;</span>
+<span class="fc" id="L53">        this.llm = llm;</span>
+<span class="fc" id="L54">        this.providers = providers;</span>
+<span class="fc" id="L55">        this.targets = targets;</span>
+<span class="fc" id="L56">        this.promptBudget = promptBudget;</span>
+<span class="fc" id="L57">    }</span>
+
+    Preparation start(Set&lt;String&gt; roots, Integer perSource, String requestedProvider, boolean skipPublished, boolean skipInsufficient) {
+<span class="pc bpc" id="L60" title="2 of 4 branches missed.">        if (roots != null &amp;&amp; roots.stream().anyMatch(Objects::isNull)) {</span>
+<span class="nc" id="L61">            throw new IllegalArgumentException(&quot;Catalogue root codes must be present&quot;);</span>
+        }
+<span class="fc" id="L63">        var provider = captureProvider(requestedProvider);</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">        return store.create(captureCatalogue(), roots == null ? Set.of() : roots,</span>
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">                perSource == null ? DEFAULT_PAIRS_PER_SOURCE : perSource,</span>
+<span class="fc" id="L66">                provider.target().provider(), provider.fingerprint(), protocol.fingerprint(), skipPublished, skipInsufficient);</span>
+    }
+
+    Optional&lt;CatalogueReleaseCoverage&gt; releaseCoverage() {
+<span class="fc" id="L70">        return CatalogueReleaseCoverage.forCatalogue(captureCatalogue());</span>
+    }
+
+    Optional&lt;Preparation&gt; latest() {
+<span class="fc" id="L74">        return store.latest();</span>
+    }
+
+    Preparation read(String id) {
+<span class="nc" id="L78">        return store.read(id);</span>
+    }
+
+    List&lt;Decision&gt; outcomes(String id, String outcome, int offset, int limit) {
+<span class="nc bnc" id="L82" title="All 2 branches missed.">        if (!Set.of(&quot;SUPPORTED&quot;, &quot;UNSUPPORTED&quot;, &quot;INSUFFICIENT_EVIDENCE&quot;, &quot;SOURCE_CONFLICT&quot;).contains(outcome)) {</span>
+<span class="nc" id="L83">            throw new IllegalArgumentException(&quot;Invalid preparation outcome&quot;);</span>
+        }
+<span class="nc" id="L85">        store.read(id);</span>
+<span class="nc" id="L86">        return store.outcomes(id, outcome, offset, limit);</span>
+    }
+
+    Preparation advance(String id) {
+<span class="fc" id="L90">        var preparation = store.read(id);</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (preparation.status().equals(&quot;COMPLETE&quot;)) return preparation;</span>
+<span class="fc" id="L92">        var captured = captureCatalogue();</span>
+<span class="pc bpc" id="L93" title="2 of 4 branches missed.">        if (captured.isEmpty() || !preparation.catalogueRevision().equals(captured.getFirst().catalogueProvenance().id())) {</span>
+<span class="nc" id="L94">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;CATALOGUE_REVISION_CHANGED&quot;);</span>
+        }
+        Provider provider;
+        try {
+<span class="fc" id="L98">            provider = captureProvider(preparation.providerId());</span>
+<span class="nc" id="L99">        } catch (ResponseStatusException unavailable) {</span>
+<span class="nc" id="L100">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;PROVIDER_CONFIGURATION_CHANGED&quot;);</span>
+<span class="fc" id="L101">        }</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (!preparation.modelFingerprint().equals(provider.fingerprint())</span>
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">                || !preparation.policyFingerprint().equals(protocol.fingerprint())) {</span>
+<span class="fc" id="L104">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;PROVIDER_OR_POLICY_CHANGED&quot;);</span>
+        }
+<span class="fc" id="L106">        Map&lt;String, Node&gt; nodes = CatalogueRelationProtocol.nodes(captured);</span>
+<span class="fc" id="L107">        int limit = Math.clamp(provider.outputLimit() / CatalogueRelationProtocol.OUTPUT_TOKENS_PER_PAIR, 1, MAX_PAIRS_PER_REQUEST);</span>
+<span class="fc" id="L108">        try (var binding = llm.withProviderBinding(provider.target().provider(), provider.binding())) {</span>
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">            if (!llm.interactiveDispatchAvailable(false)) {</span>
+<span class="nc" id="L110">                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, &quot;GENERATION_PROVIDER_REQUIRED&quot;);</span>
+            }
+<span class="fc" id="L112">            var claim = store.claim(id, captured, limit, pending -&gt; fitPrefix(pending, nodes, provider));</span>
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">            if (claim.isEmpty()) return store.read(id);</span>
+<span class="fc" id="L114">            var batch = claim.get();</span>
+            String raw;
+            try {
+<span class="fc" id="L117">                raw = llm.callLlmRaw(protocol.prompt(nodes, batch.pairs()),</span>
+<span class="fc" id="L118">                        protocol.options(batch.pairs().size(), provider.outputLimit()));</span>
+<span class="nc" id="L119">            } catch (RuntimeException providerFailure) {</span>
+<span class="nc" id="L120">                return store.fail(id, batch.token(), &quot;PROVIDER_REQUEST_FAILED&quot;);</span>
+<span class="fc" id="L121">            }</span>
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">            if (raw == null) return store.fail(id, batch.token(), &quot;PROVIDER_UNAVAILABLE&quot;);</span>
+            boolean providerMatches;
+            try {
+<span class="fc" id="L125">                providerMatches = provider.fingerprint().equals(captureProvider(provider.target().provider()).fingerprint());</span>
+<span class="nc" id="L126">            } catch (ResponseStatusException unavailable) {</span>
+<span class="nc" id="L127">                providerMatches = false;</span>
+<span class="fc" id="L128">            }</span>
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">            if (!providerMatches) return store.fail(id, batch.token(), &quot;PROVIDER_CONFIGURATION_CHANGED&quot;);</span>
+            List&lt;Decision&gt; decisions;
+            try {
+<span class="fc" id="L132">                decisions = protocol.parse(raw, nodes, batch.pairs());</span>
+<span class="fc" id="L133">            } catch (IllegalArgumentException invalid) {</span>
+<span class="fc" id="L134">                return store.fail(id, batch.token(), &quot;INVALID_PROVIDER_RESPONSE&quot;);</span>
+<span class="fc" id="L135">            }</span>
+<span class="fc" id="L136">            return store.checkpoint(id, batch.token(), captured, decisions);</span>
+<span class="pc bpc" id="L137" title="9 of 10 branches missed.">        } catch (ProviderPluginUnavailableException unavailable) {</span>
+<span class="nc" id="L138">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;PROVIDER_CONFIGURATION_CHANGED&quot;);</span>
+<span class="nc" id="L139">        } catch (ClaimLostException lost) {</span>
+<span class="nc" id="L140">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;PREPARATION_CLAIM_LOST&quot;);</span>
+        }
+    }
+
+    private List&lt;RootCatalogueSnapshot&gt; captureCatalogue() {
+        try {
+<span class="fc" id="L146">            return snapshots.captureCatalogueOnly();</span>
+<span class="nc" id="L147">        } catch (IllegalStateException unavailable) {</span>
+<span class="nc" id="L148">            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, &quot;CATALOGUE_SOURCE_UNAVAILABLE&quot;);</span>
+        }
+    }
+
+    private int fitPrefix(List&lt;Pair&gt; pending, Map&lt;String, Node&gt; nodes, Provider provider) {
+<span class="fc bfc" id="L153" title="All 2 branches covered.">        for (int size = pending.size(); size &gt; 0; size--) {</span>
+<span class="fc" id="L154">            var options = protocol.options(size, provider.outputLimit());</span>
+            try {
+<span class="fc" id="L156">                promptBudget.requireWithinBudget(options.budgetText(protocol.prompt(nodes, pending.subList(0, size))), provider.target());</span>
+<span class="fc" id="L157">                return size;</span>
+<span class="fc" id="L158">            } catch (PromptBudgetExceededException tooLarge) {</span>
+                // Try the next smaller prefix using the complete original fields.
+            }
+        }
+<span class="fc" id="L162">        throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, &quot;CATALOGUE_PAIR_PROMPT_TOO_LARGE&quot;);</span>
+    }
+
+    private Provider captureProvider(String requested) {
+        try {
+<span class="fc" id="L167">            var target = targets.describeProvider(requested);</span>
+<span class="pc bpc" id="L168" title="2 of 4 branches missed.">            if (!target.available() || target.mode() != AiTargetMode.REMOTE) {</span>
+<span class="nc" id="L169">                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, &quot;GENERATION_PROVIDER_REQUIRED&quot;);</span>
+            }
+<span class="fc" id="L171">            var id = new ProviderId(target.provider());</span>
+<span class="fc" id="L172">            llm.requireProviderAdmissible(id.value(), false);</span>
+<span class="fc" id="L173">            var binding = llm.captureInteractiveProvider(id.value());</span>
+<span class="pc bpc" id="L174" title="1 of 2 branches missed.">            var plugin = binding == null ? null : binding.plugin();</span>
+<span class="fc" id="L175">            int outputLimit = providers.getMaxOutputTokens(id);</span>
+<span class="pc bpc" id="L176" title="1 of 2 branches missed.">            if (outputLimit &lt; 1) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, &quot;INVALID_PROVIDER_OUTPUT_BUDGET&quot;);</span>
+<span class="fc" id="L177">            String fingerprint = AnalysisAdapterStore.digest(target.configurationFingerprint(), Integer.toString(outputLimit),</span>
+<span class="fc" id="L178">                    providers.tokenContractRevision(id),</span>
+<span class="pc bpc" id="L179" title="2 of 4 branches missed.">                    plugin == null ? null : plugin.id(), plugin == null ? null : plugin.version(),</span>
+<span class="pc bpc" id="L180" title="2 of 4 branches missed.">                    plugin == null ? null : plugin.artifactSha256(), binding == null ? null : binding.configurationRevision());</span>
+<span class="fc" id="L181">            return new Provider(target, binding, fingerprint, outputLimit);</span>
+<span class="nc" id="L182">        } catch (ProviderPluginUnavailableException unavailable) {</span>
+<span class="nc" id="L183">            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, &quot;GENERATION_PROVIDER_REQUIRED&quot;);</span>
+<span class="nc" id="L184">        } catch (IllegalArgumentException invalid) {</span>
+<span class="nc" id="L185">            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;UNKNOWN_CATALOGUE_RELATION_PROVIDER&quot;);</span>
+        }
+    }
+
+<span class="fc" id="L189">    private record Provider(AiTargetDescriptor target, PluginInvocation binding, String fingerprint, int outputLimit) {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchiMateExportMetadata.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.archimate</a> &gt; <span class="el_source">ArchiMateExportMetadata.java</span></div><h1>ArchiMateExportMetadata.java</h1><pre class="source lang-java linenums">package com.taxonomy.archimate;
+
+import java.util.List;
+import java.util.Map;
+
+/** Explicit authorized export data; no persistence entities or provider payloads cross this boundary. */
+public record ArchiMateExportMetadata(String modelId, Map&lt;String, ArchiMateProperty&gt; properties,
+                                     Map&lt;String, Map&lt;String, ArchiMateProperty&gt;&gt; elements,
+                                     Map&lt;String, Map&lt;String, ArchiMateProperty&gt;&gt; relationships,
+                                     List&lt;ArchiMateLoss&gt; losses, List&lt;ArchiMateView&gt; reviewViews) {
+    public ArchiMateExportMetadata(String modelId, Map&lt;String, ArchiMateProperty&gt; properties,
+                                  Map&lt;String, Map&lt;String, ArchiMateProperty&gt;&gt; elements,
+                                  Map&lt;String, Map&lt;String, ArchiMateProperty&gt;&gt; relationships,
+                                  List&lt;ArchiMateLoss&gt; losses) {
+<span class="fc" id="L15">        this(modelId, properties, elements, relationships, losses, List.of());</span>
+<span class="fc" id="L16">    }</span>
+
+<span class="fc" id="L18">    public ArchiMateExportMetadata {</span>
+<span class="fc" id="L19">        properties = Map.copyOf(properties);</span>
+<span class="fc" id="L20">        elements = copy(elements);</span>
+<span class="fc" id="L21">        relationships = copy(relationships);</span>
+<span class="fc" id="L22">        losses = List.copyOf(losses);</span>
+<span class="fc" id="L23">        reviewViews = List.copyOf(reviewViews);</span>
+<span class="pc bpc" id="L24" title="1 of 2 branches missed.">        if (reviewViews.stream().anyMatch(view -&gt; view.notes().isEmpty()))</span>
+<span class="nc" id="L25">            throw new IllegalArgumentException(&quot;Review views must contain notes only&quot;);</span>
+<span class="fc" id="L26">    }</span>
+
+    private static Map&lt;String, Map&lt;String, ArchiMateProperty&gt;&gt; copy(Map&lt;String, Map&lt;String, ArchiMateProperty&gt;&gt; source) {
+<span class="fc" id="L29">        return source.entrySet().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(</span>
+<span class="fc" id="L30">                Map.Entry::getKey, entry -&gt; Map.copyOf(entry.getValue())));</span>
+    }
+
+    public ArchiMateModel apply(ArchiMateModel model) {
+<span class="fc" id="L34">        var allLosses = new java.util.ArrayList&lt;&gt;(model.losses());</span>
+<span class="fc" id="L35">        allLosses.addAll(losses);</span>
+<span class="fc" id="L36">        return new ArchiMateModel(modelId, model.title(), model.elements().stream().map(element -&gt;</span>
+<span class="fc" id="L37">                new ArchiMateElement(element.id(), element.label(), element.archiMateType(), element.documentation(),</span>
+<span class="fc" id="L38">                        merge(element.properties(), elements.getOrDefault(element.id(), Map.of())))).toList(),</span>
+<span class="fc" id="L39">                model.relationships().stream().map(relation -&gt; new ArchiMateRelationship(relation.id(),</span>
+<span class="fc" id="L40">                        relation.sourceId(), relation.targetId(), relation.archiMateType(), relation.accessType(), relation.name(),</span>
+<span class="fc" id="L41">                        merge(relation.properties(), relationships.getOrDefault(relation.id(), Map.of())))).toList(),</span>
+<span class="fc" id="L42">                model.organizations(), views(model), merge(model.properties(), properties), allLosses);</span>
+    }
+
+    private List&lt;ArchiMateView&gt; views(ArchiMateModel model) {
+<span class="fc" id="L46">        var views = new java.util.ArrayList&lt;ArchiMateView&gt;();</span>
+<span class="fc" id="L47">        boolean de = ArchiMateProperty.text(&quot;de&quot;).equals(properties.get(&quot;taxonomy.displayLanguage&quot;));</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        for (var view : model.views()) {</span>
+<span class="pc bpc" id="L49" title="1 of 6 branches missed.">            if (!reviewViews.isEmpty() &amp;&amp; view.nodes().isEmpty() &amp;&amp; view.notes().isEmpty()) continue;</span>
+<span class="pc bpc" id="L50" title="1 of 6 branches missed.">            if (de &amp;&amp; (view.id().equals(&quot;impact&quot;) || view.id().equals(&quot;layered&quot;))) {</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">                String name = view.id().equals(&quot;impact&quot;) ? &quot;Anker und ausgewählte Auswirkungen&quot; : &quot;Katalogarchitektur&quot;;</span>
+<span class="fc" id="L52">                views.add(new ArchiMateView(view.id(), name, view.nodes(), view.connections(), view.notes(), &quot;de&quot;));</span>
+<span class="fc" id="L53">            } else views.add(view);</span>
+<span class="fc" id="L54">        }</span>
+<span class="fc" id="L55">        views.addAll(reviewViews);</span>
+<span class="fc" id="L56">        return views;</span>
+    }
+
+    private static Map&lt;String, ArchiMateProperty&gt; merge(Map&lt;String, ArchiMateProperty&gt; canonical,
+                                                      Map&lt;String, ArchiMateProperty&gt; metadata) {
+<span class="fc" id="L61">        var result = new java.util.TreeMap&lt;&gt;(canonical);</span>
+<span class="fc" id="L62">        metadata.forEach((name, value) -&gt; {</span>
+<span class="pc bpc" id="L63" title="3 of 6 branches missed.">            if (!name.startsWith(&quot;taxonomy.&quot;) || name.startsWith(&quot;taxonomy.loss.&quot;) || name.equals(&quot;taxonomy.id&quot;)) {</span>
+<span class="nc" id="L64">                throw new IllegalArgumentException(&quot;Invalid export metadata name: &quot; + name);</span>
+            }
+<span class="fc" id="L66">            var previous = result.putIfAbsent(name, value);</span>
+<span class="pc bpc" id="L67" title="3 of 4 branches missed.">            if (previous != null &amp;&amp; !previous.equals(value)) throw new IllegalArgumentException(&quot;Conflicting canonical metadata: &quot; + name);</span>
+<span class="fc" id="L68">        });</span>
+<span class="fc" id="L69">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

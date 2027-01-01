@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SnapshotInstanceComposition.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-app</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.composition.architecture</a> &gt; <span class="el_source">SnapshotInstanceComposition.java</span></div><h1>SnapshotInstanceComposition.java</h1><pre class="source lang-java linenums">package com.taxonomy.composition.architecture;
+
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks;
+import com.taxonomy.dsl.command.ArchitectureCommand.*;
+import com.taxonomy.dsl.command.ArchitectureDslCommands;
+import com.taxonomy.dsl.model.CatalogueReference;
+import com.taxonomy.dto.OrganizationBlockMatch;
+import com.taxonomy.dto.RequirementRelationshipView;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.*;
+
+/** An explicit reuse selection replaces capability placeholders, without guessing their concrete dependencies. */
+final class SnapshotInstanceComposition {
+<span class="fc" id="L15">    private static final JsonMapper JSON = JsonMapper.builder().build();</span>
+    private SnapshotInstanceComposition() { }
+
+<span class="fc" id="L18">    record Resolved(AnalysisSnapshotAdoptionService.CompositionSelection selection, OrganizationBlockMatch match,</span>
+                    ArchitectureBuildingBlocks.Published publication) { }
+<span class="fc" id="L20">    record Projection(List&lt;SnapshotElement&gt; elements, List&lt;RelationKey&gt; relations,</span>
+                      List&lt;RequirementRelationshipView&gt; evidenceRelations, List&lt;SnapshotComposition&gt; compositions,
+                      Map&lt;String, String&gt; provenance, List&lt;AnalysisSnapshotAdoptionService.UnresolvedDependency&gt; unresolved) { }
+
+    static List&lt;String&gt; identity(List&lt;AnalysisSnapshotAdoptionService.CompositionSelection&gt; selections) {
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        if (selections.isEmpty()) return List.of();</span>
+<span class="fc" id="L26">        var fields = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L27">        fields.add(&quot;snapshot-instance-compositions-v1&quot;);</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        for (var selection : selections) {</span>
+<span class="fc" id="L29">            fields.add(selection.instanceId()); fields.add(selection.digest());</span>
+<span class="fc" id="L30">            fields.add(Integer.toString(selection.interfaceBindings().size()));</span>
+<span class="fc" id="L31">            new TreeMap&lt;&gt;(selection.interfaceBindings()).forEach((key, value) -&gt; { fields.add(key); fields.add(value); });</span>
+<span class="fc" id="L32">        }</span>
+<span class="fc" id="L33">        return List.copyOf(fields);</span>
+    }
+
+    static Projection project(String baseline, ArchitectureDslCommands commands, List&lt;SnapshotElement&gt; catalogueElements,
+                              List&lt;RequirementRelationshipView&gt; catalogueRelations, List&lt;Resolved&gt; selections) {
+<span class="fc" id="L38">        var elements = new TreeMap&lt;String, SnapshotElement&gt;();</span>
+<span class="fc" id="L39">        var relations = new TreeMap&lt;String, RelationKey&gt;();</span>
+<span class="fc" id="L40">        var statuses = new HashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L41">        var composed = new ArrayList&lt;SnapshotComposition&gt;();</span>
+<span class="fc" id="L42">        var targets = new TreeMap&lt;String, SortedSet&lt;String&gt;&gt;();</span>
+<span class="fc" id="L43">        var pins = new ArrayList&lt;Map&lt;String, Object&gt;&gt;();</span>
+<span class="fc" id="L44">        String next = baseline;</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        for (var resolved : selections) {</span>
+<span class="fc" id="L46">            var selection = resolved.selection();</span>
+<span class="fc" id="L47">            var match = resolved.match();</span>
+<span class="fc" id="L48">            var plan = match.instancePlan();</span>
+<span class="fc" id="L49">            var pin = new ArchitectureBuildingBlocks.SourcePin(match.repositoryId(), plan.branch(), plan.commit(),</span>
+<span class="fc" id="L50">                    match.blockId(), match.version(), match.digest());</span>
+<span class="fc" id="L51">            var prior = ArchitectureBuildingBlocks.installations(next).stream()</span>
+<span class="fc" id="L52">                    .filter(instance -&gt; instance.instanceId().equals(selection.instanceId()))</span>
+<span class="fc" id="L53">                    .map(ArchitectureBuildingBlocks.Installation::source).findFirst().orElse(null);</span>
+<span class="fc" id="L54">            var install = new AdoptBuildingBlock(selection.instanceId(), pin, resolved.publication(), selection.interfaceBindings(), prior);</span>
+            // Reuse the installer's identity algorithm, interface contracts and target-policy checks.
+<span class="fc" id="L56">            next = commands.apply(next, install).dsl();</span>
+<span class="fc" id="L57">            var installed = ArchitectureBuildingBlocks.installations(next).stream()</span>
+<span class="fc" id="L58">                    .filter(instance -&gt; instance.instanceId().equals(selection.instanceId())).findFirst().orElseThrow();</span>
+<span class="fc" id="L59">            var source = commands.model(resolved.publication().graphDsl());</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">            for (var member : plan.members()) {</span>
+<span class="fc" id="L61">                String id = installed.elementIds().get(member.id());</span>
+<span class="fc" id="L62">                var original = source.getElements().stream().filter(e -&gt; e.getId().equals(member.id())).findFirst().orElseThrow();</span>
+<span class="fc" id="L63">                var reference = CatalogueReference.from(member.catalogueUuid(),</span>
+<span class="fc" id="L64">                        original.getExtensions().get(CatalogueReference.TITLE_EN), original.getExtensions().get(CatalogueReference.TITLE_DE),</span>
+<span class="fc" id="L65">                        original.getExtensions().get(CatalogueReference.SOURCE), original.getExtensions().get(CatalogueReference.REFERENCE),</span>
+<span class="fc" id="L66">                        original.getExtensions().get(CatalogueReference.EDITION));</span>
+<span class="fc" id="L67">                reference = CatalogueReference.withTerm(reference, original.getExtensions().get(CatalogueReference.TERM));</span>
+<span class="fc" id="L68">                var element = new SnapshotElement(id, member.type(), member.title(),</span>
+<span class="fc" id="L69">                        Objects.toString(original.getDescription(), &quot;&quot;), null, reference);</span>
+<span class="fc" id="L70">                var existing = elements.putIfAbsent(id, element);</span>
+<span class="pc bpc" id="L71" title="3 of 4 branches missed.">                if (existing != null &amp;&amp; (!existing.type().equals(element.type())</span>
+<span class="nc bnc" id="L72" title="All 2 branches missed.">                        || !existing.catalogueReference().uuid().equals(reference.uuid())))</span>
+<span class="nc" id="L73">                    throw problem(&quot;SNAPSHOT_IDENTITY_CONFLICT&quot;, &quot;Composed members disagree about an exact bound interface&quot;);</span>
+<span class="fc" id="L74">                targets.computeIfAbsent(member.code(), ignored -&gt; new TreeSet&lt;&gt;()).add(id);</span>
+<span class="fc" id="L75">            }</span>
+<span class="fc" id="L76">            var rejected = new ArrayList&lt;RelationKey&gt;();</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">            for (var edge : plan.relations()) {</span>
+<span class="fc" id="L78">                var original = new RelationKey(edge.sourceId(), edge.type(), edge.targetId());</span>
+<span class="fc" id="L79">                var relation = new RelationKey(installed.elementIds().get(edge.sourceId()), edge.type(), installed.elementIds().get(edge.targetId()));</span>
+<span class="fc" id="L80">                String priorStatus = statuses.putIfAbsent(relation.id(), edge.status());</span>
+<span class="pc bpc" id="L81" title="3 of 4 branches missed.">                if (priorStatus != null &amp;&amp; !priorStatus.equals(edge.status()))</span>
+<span class="nc" id="L82">                    throw problem(&quot;SNAPSHOT_REJECTION_CONFLICT&quot;, &quot;Selected instances disagree about the same directed dependency&quot;);</span>
+<span class="fc" id="L83">                relations.putIfAbsent(relation.id(), relation);</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                if (&quot;rejected&quot;.equals(edge.status())) rejected.add(original);</span>
+<span class="fc" id="L85">            }</span>
+<span class="fc" id="L86">            composed.add(new SnapshotComposition(install, rejected));</span>
+<span class="fc" id="L87">            var fields = new TreeMap&lt;String, Object&gt;();</span>
+<span class="fc" id="L88">            fields.put(&quot;instanceId&quot;, selection.instanceId()); fields.put(&quot;blockId&quot;, match.blockId()); fields.put(&quot;version&quot;, match.version());</span>
+<span class="fc" id="L89">            fields.put(&quot;interfaceBindings&quot;, new TreeMap&lt;&gt;(selection.interfaceBindings()));</span>
+<span class="fc" id="L90">            fields.put(&quot;digest&quot;, match.digest()); fields.put(&quot;repositoryId&quot;, match.repositoryId()); fields.put(&quot;modelSha256&quot;, match.modelSha256());</span>
+<span class="fc" id="L91">            fields.put(&quot;workspaceScopeKey&quot;, plan.workspaceScopeKey()); fields.put(&quot;branch&quot;, plan.branch()); fields.put(&quot;commit&quot;, plan.commit());</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">            if (plan.semanticRevision() != null) fields.put(&quot;semanticRevision&quot;, plan.semanticRevision());</span>
+<span class="fc" id="L93">            pins.add(fields);</span>
+<span class="fc" id="L94">        }</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">        catalogueElements.stream().filter(element -&gt; !targets.containsKey(element.id())).forEach(element -&gt; {</span>
+<span class="nc bnc" id="L96" title="All 2 branches missed.">            if (elements.putIfAbsent(element.id(), element) != null)</span>
+<span class="nc" id="L97">                throw problem(&quot;SNAPSHOT_IDENTITY_CONFLICT&quot;, &quot;A capability placeholder collides with a composed member identity&quot;);</span>
+<span class="nc" id="L98">        });</span>
+<span class="fc" id="L99">        var evidence = new ArrayList&lt;RequirementRelationshipView&gt;();</span>
+<span class="fc" id="L100">        var unresolved = new ArrayList&lt;AnalysisSnapshotAdoptionService.UnresolvedDependency&gt;();</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        for (var relation : catalogueRelations) {</span>
+<span class="fc" id="L102">            String source = relation.getSourceCode(), target = relation.getTargetCode();</span>
+<span class="pc bpc" id="L103" title="3 of 4 branches missed.">            if (targets.containsKey(source) || targets.containsKey(target)) {</span>
+<span class="fc" id="L104">                unresolved.add(new AnalysisSnapshotAdoptionService.UnresolvedDependency(source, relation.getRelationType(), target,</span>
+<span class="fc" id="L105">                        candidates(targets, source), candidates(targets, target)));</span>
+            } else {
+<span class="nc" id="L107">                var key = new RelationKey(source, relation.getRelationType(), target);</span>
+<span class="nc" id="L108">                relations.put(key.id(), key);</span>
+<span class="nc" id="L109">                evidence.add(relation);</span>
+            }
+<span class="fc" id="L111">        }</span>
+<span class="fc" id="L112">        Map&lt;String, String&gt; provenance = new TreeMap&lt;&gt;();</span>
+<span class="fc" id="L113">        provenance.put(&quot;x-analysis-instance-plans&quot;, property(pins));</span>
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">        if (!unresolved.isEmpty()) provenance.put(&quot;x-analysis-unresolved-instance-relations&quot;, property(unresolved));</span>
+<span class="fc" id="L115">        return new Projection(List.copyOf(elements.values()), List.copyOf(relations.values()), List.copyOf(evidence),</span>
+<span class="fc" id="L116">                List.copyOf(composed), Map.copyOf(provenance), List.copyOf(unresolved));</span>
+    }
+
+    private static List&lt;String&gt; candidates(Map&lt;String, SortedSet&lt;String&gt;&gt; targets, String code) {
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">        return targets.containsKey(code) ? List.copyOf(targets.get(code)) : List.of(code);</span>
+    }
+
+    private static String property(Object value) {
+<span class="fc" id="L124">        String encoded = JSON.writeValueAsString(value);</span>
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">        if (encoded.length() &gt; 8000) throw problem(&quot;ITEM_LIMIT&quot;, &quot;The retained instance selection exceeds the bounded adoption metadata&quot;);</span>
+<span class="fc" id="L126">        return encoded;</span>
+    }
+
+    private static ArchitectureDslCommands.CommandProblem problem(String code, String message) {
+<span class="nc" id="L130">        return new ArchitectureDslCommands.CommandProblem(code, &quot;compositions&quot;, message, List.of());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

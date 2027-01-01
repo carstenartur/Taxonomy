@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FrozenNodeContext.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.reformulation</a> &gt; <span class="el_source">FrozenNodeContext.java</span></div><h1>FrozenNodeContext.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.reformulation;
+
+import com.taxonomy.reformulation.ReformulationBaseline;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.*;
+
+/** Private to one frozen round. Selection preserves catalogue property order and original mapping order. */
+final class FrozenNodeContext {
+    private final ReformulationBaseline baseline;
+    private final ObjectMapper json;
+<span class="fc" id="L13">    private final Map&lt;String,JsonNode&gt; nodes = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L14">    private final Map&lt;String,String&gt; descriptions = new HashMap&lt;&gt;();</span>
+    private final JsonNode mappings;
+    private final JsonNode snapshot;
+    private final JsonNode scores;
+
+<span class="fc" id="L19">    FrozenNodeContext(ReformulationBaseline baseline, ObjectMapper json) {</span>
+<span class="fc" id="L20">        this.baseline = baseline;</span>
+<span class="fc" id="L21">        this.json = json;</span>
+<span class="fc" id="L22">        index(json.readTree(baseline.frozenContext().getOrDefault(&quot;catalogue&quot;, &quot;[]&quot;)));</span>
+<span class="fc" id="L23">        mappings = json.readTree(baseline.frozenContext().getOrDefault(&quot;elementMappings&quot;, &quot;[]&quot;));</span>
+<span class="fc" id="L24">        snapshot = json.readTree(baseline.snapshotPayload());</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        scores = snapshot.has(&quot;rawScores&quot;) ? snapshot.path(&quot;rawScores&quot;) : snapshot.path(&quot;scores&quot;);</span>
+<span class="fc" id="L26">    }</span>
+
+    private void index(JsonNode tree) {
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        for (var node : tree) {</span>
+<span class="fc" id="L30">            nodes.put(node.path(&quot;code&quot;).asText(), node);</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">            if (node.path(&quot;children&quot;).isArray()) index(node.path(&quot;children&quot;));</span>
+<span class="fc" id="L32">        }</span>
+<span class="fc" id="L33">    }</span>
+
+    private String record(String code) {
+<span class="fc" id="L36">        var node = nodes.get(code);</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        if (node == null) return null;</span>
+<span class="fc" id="L38">        var copy = json.createObjectNode();</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        node.properties().forEach(e -&gt; { if (!&quot;children&quot;.equals(e.getKey())) copy.set(e.getKey(), e.getValue()); });</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        if (ReconcilePromptBuilder.compactsNodeContext(baseline)) ReconcilePromptBuilder.compact(copy);</span>
+<span class="fc" id="L41">        return copy.toString();</span>
+    }
+
+    Map&lt;String,Object&gt; select(Set&lt;String&gt; selected) {
+<span class="fc" id="L45">        var records = new TreeMap&lt;String,String&gt;();</span>
+<span class="fc" id="L46">        var rawScores = new TreeMap&lt;String,JsonNode&gt;();</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        for (var code : selected) {</span>
+<span class="fc" id="L48">            var description = descriptions.computeIfAbsent(code, this::record);</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">            if (description != null) records.put(code, description);</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">            if (scores.has(code)) rawScores.put(code, scores.get(code));</span>
+<span class="fc" id="L51">        }</span>
+<span class="fc" id="L52">        var relevantMappings = new ArrayList&lt;JsonNode&gt;();</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        for (var mapping : mappings)</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">            if (selected.contains(mapping.path(&quot;nodeCode&quot;).asText())) relevantMappings.add(mapping);</span>
+<span class="fc" id="L55">        var result = new LinkedHashMap&lt;String,Object&gt;();</span>
+<span class="fc" id="L56">        result.put(&quot;descriptions&quot;, records);</span>
+<span class="fc" id="L57">        result.put(&quot;mappings&quot;, List.copyOf(relevantMappings));</span>
+<span class="fc" id="L58">        result.put(&quot;rawScores&quot;, rawScores);</span>
+<span class="fc" id="L59">        var assessments = RecordedRequirementAssessments.select(baseline, selected, json, snapshot);</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (!assessments.isEmpty()) result.put(&quot;nodeAssessments&quot;, assessments);</span>
+<span class="fc" id="L61">        return Collections.unmodifiableMap(result);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AdministrativeReferenceSection.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.decision</a> &gt; <span class="el_source">AdministrativeReferenceSection.java</span></div><h1>AdministrativeReferenceSection.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.decision;
+
+import com.taxonomy.reporting.api.decision.AdministrativeReferenceAppendix.Entry;
+import com.taxonomy.reporting.api.decision.AdministrativeReferenceAppendix;
+import com.taxonomy.reporting.render.document.WordDocumentWriter;
+import org.springframework.web.util.HtmlUtils;
+import java.util.ArrayList;
+import java.util.List;
+
+/** All fields originate in the already-authorized frozen snapshot. A subset of C3 roots only limits model rows. */
+final class AdministrativeReferenceSection {
+    private AdministrativeReferenceSection() {}
+    private static String heading(boolean de) {
+<span class="pc bpc" id="L14" title="1 of 2 branches missed.">        return de ? &quot;Verwaltungsquellen zur Anforderung&quot; : &quot;Administrative sources for the requirement&quot;;</span>
+    }
+    private static String scope(AdministrativeReferenceAppendix appendix, boolean de) {
+<span class="pc bpc" id="L17" title="1 of 2 branches missed.">        return (de ? &quot;Kontext der gesamten gespeicherten Anforderung. Katalogstand &quot; :</span>
+<span class="fc" id="L18">                &quot;Context for the entire saved requirement. Catalogue revision &quot;) + appendix.catalogueRevision();</span>
+    }
+    private static String empty(boolean de) {
+<span class="pc bpc" id="L21" title="1 of 2 branches missed.">        return de ? &quot;Für diesen Stand wurden keine Quellenhinweise festgehalten.&quot; : &quot;No source matches were recorded for this revision.&quot;;</span>
+    }
+    private static List&lt;String&gt; lines(Entry source, boolean de) {
+<span class="fc" id="L24">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L25" title="1 of 2 branches missed.">        lines.add(source.scheme() + &quot; · &quot; + source.externalId() + &quot; · &quot; + (de ? &quot;Fassung &quot; : &quot;Version &quot;)</span>
+<span class="pc bpc" id="L26" title="3 of 4 branches missed.">                + (source.version() == null ? (de ? &quot;ohne Versionsangabe&quot; : &quot;unversioned source&quot;) : source.version()));</span>
+<span class="pc bpc" id="L27" title="1 of 2 branches missed.">        lines.add(source.publisher() + &quot; · &quot; + source.jurisdiction() + &quot; · &quot; + (de ? &quot;Freigabestatus &quot; : &quot;Release status &quot;) + source.releaseStatus());</span>
+<span class="pc bpc" id="L28" title="1 of 2 branches missed.">        if (!source.matchedTerms().isEmpty())</span>
+<span class="pc bpc" id="L29" title="1 of 2 branches missed.">            lines.add((de ? &quot;Gefundene Suchbegriffe · &quot; : &quot;Matched terms · &quot;) + String.join(&quot;, &quot;, source.matchedTerms()));</span>
+<span class="fc" id="L30">        lines.add(source.sourceUri());</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        if (source.model() != null) {</span>
+<span class="fc" id="L32">            var names = new java.util.HashMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">            for (var node : source.model().nodes()) {</span>
+<span class="fc" id="L34">                names.put(node.id(), node.name());</span>
+<span class="fc" id="L35">                lines.add(node.name() + &quot; · &quot; + node.type() + &quot; · &quot; + node.id());</span>
+<span class="fc" id="L36">            }</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">            for (var edge : source.model().edges()) {</span>
+<span class="fc" id="L38">                var details = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L39">                details.add(names.get(edge.source()));</span>
+<span class="fc" id="L40">                details.add(edge.type());</span>
+<span class="fc" id="L41">                details.add(names.get(edge.target()));</span>
+<span class="fc" id="L42">                new java.util.TreeMap&lt;&gt;(edge.qualifiers()).forEach((key, value) -&gt; details.add(key + &quot;=&quot; + value));</span>
+<span class="fc" id="L43">                details.add(edge.id());</span>
+<span class="fc" id="L44">                lines.add(String.join(&quot; · &quot;, details));</span>
+<span class="fc" id="L45">            }</span>
+        }
+<span class="fc" id="L47">        return lines;</span>
+    }
+    static void html(StringBuilder out, AdministrativeReferenceAppendix appendix, boolean de) {
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        if (appendix == null) return;</span>
+<span class="fc" id="L51">        out.append(&quot;&lt;section&gt;&lt;h2&gt;&quot;).append(heading(de)).append(&quot;&lt;/h2&gt;&lt;p&gt;&quot;)</span>
+<span class="fc" id="L52">                .append(HtmlUtils.htmlEscape(scope(appendix, de))).append(&quot;&lt;/p&gt;&quot;);</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        if (appendix.sources().isEmpty()) out.append(&quot;&lt;p&gt;&quot;).append(empty(de)).append(&quot;&lt;/p&gt;&quot;);</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        for (var match : appendix.sources()) {</span>
+<span class="fc" id="L55">            out.append(&quot;&lt;h3&gt;&quot;).append(HtmlUtils.htmlEscape(match.title())).append(&quot;&lt;/h3&gt;&quot;);</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">            for (var line : lines(match, de))</span>
+<span class="fc" id="L57">                out.append(&quot;&lt;p&gt;&quot;).append(HtmlUtils.htmlEscape(line)).append(&quot;&lt;/p&gt;&quot;);</span>
+<span class="fc" id="L58">        }</span>
+<span class="fc" id="L59">        out.append(&quot;&lt;/section&gt;&quot;);</span>
+<span class="fc" id="L60">    }</span>
+    static void word(WordDocumentWriter writer, AdministrativeReferenceAppendix appendix, boolean de) {
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        if (appendix == null) return;</span>
+<span class="fc" id="L63">        writer.heading(heading(de), 1, null);</span>
+<span class="fc" id="L64">        writer.paragraph(scope(appendix, de));</span>
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">        if (appendix.sources().isEmpty()) writer.paragraph(empty(de));</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        for (var match : appendix.sources()) {</span>
+<span class="fc" id="L67">            writer.heading(match.title(), 2, null);</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">            for (var line : lines(match, de)) writer.paragraph(line);</span>
+<span class="fc" id="L69">        }</span>
+<span class="fc" id="L70">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

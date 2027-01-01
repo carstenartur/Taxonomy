@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PortfolioVersionComparisonService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.service</a> &gt; <span class="el_source">PortfolioVersionComparisonService.java</span></div><h1>PortfolioVersionComparisonService.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.service;
+
+import com.taxonomy.analysis.recovery.AnalysisContinuationService;
+import com.taxonomy.analysis.service.AnalysisLanguageContext;
+import com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort;
+import com.taxonomy.analysis.usecase.AnalysisRequestModelAdmission;
+import com.taxonomy.dto.*;
+import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisModelSelection;
+import com.taxonomy.portfolio.dto.PortfolioDtos.SnapshotDetail;
+import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
+import com.taxonomy.portfolio.model.ProjectRequirementVersion;
+import com.taxonomy.portfolio.repository.ProjectRequirementVersionRepository;
+import com.taxonomy.portfolio.repository.RequirementAnalysisJobItemRepository;
+import com.taxonomy.workspace.service.WorkspaceAccessService;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class PortfolioVersionComparisonService {
+<span class="fc" id="L24">    public record Request(Long sourceVersionId, String snapshotId, Long targetVersionId,</span>
+                          AnalysisModelSelection model, Boolean candidateReview, Long expectedRequirementRevision,
+                          AnalysisLanguage analysisLanguage) {
+        public Request(Long sourceVersionId, String snapshotId, Long targetVersionId, AnalysisModelSelection model,
+                Boolean candidateReview, Long expectedRequirementRevision) {
+<span class="fc" id="L29">            this(sourceVersionId, snapshotId, targetVersionId, model, candidateReview, expectedRequirementRevision, null);</span>
+<span class="fc" id="L30">        }</span>
+    }
+<span class="fc" id="L32">    public record Comparison(Long projectId, Long requirementId, Long sourceVersionId, String sourceSha256,</span>
+            Long targetVersionId, String targetSha256, String snapshotId, long requirementRevision,
+            Instant comparedAt, String decision, VersionPassageComparison passages) { }
+
+    private final ProjectPortfolioService projects;
+    private final ProjectRequirementVersionRepository versions;
+    private final PortfolioAnalysisPersistenceService persistence;
+    private final RequirementAnalysisJobItemRepository items;
+    private final AnalysisAdmissionModelPort models;
+    private final AnalysisContinuationService continuations;
+    private final PortfolioDecisionBasis decisions;
+    private final CopilotResultPersistenceService selection;
+    private final WorkspaceAccessService workspaces;
+
+    public PortfolioVersionComparisonService(ProjectPortfolioService projects, ProjectRequirementVersionRepository versions,
+            PortfolioAnalysisPersistenceService persistence, RequirementAnalysisJobItemRepository items,
+            java.util.Optional&lt;AnalysisAdmissionModelPort&gt; models,
+            AnalysisContinuationService continuations, PortfolioDecisionBasis decisions, CopilotResultPersistenceService selection,
+<span class="fc" id="L50">            WorkspaceAccessService workspaces) {</span>
+<span class="fc" id="L51">        this.projects = projects;</span>
+<span class="fc" id="L52">        this.versions = versions;</span>
+<span class="fc" id="L53">        this.persistence = persistence;</span>
+<span class="fc" id="L54">        this.items = items;</span>
+<span class="fc" id="L55">        this.models = models.orElse(null);</span>
+<span class="fc" id="L56">        this.continuations = continuations;</span>
+<span class="fc" id="L57">        this.decisions = decisions;</span>
+<span class="fc" id="L58">        this.selection = selection;</span>
+<span class="fc" id="L59">        this.workspaces = workspaces;</span>
+<span class="fc" id="L60">    }</span>
+
+    /** The normal provider admission may lock a project binding even during this provider-free comparison. */
+    @Transactional
+    public Comparison compare(Long projectId, Long requirementId, Request request, String actor, WorkspaceContext scope) {
+<span class="fc" id="L65">        return evaluate(projectId, requirementId, request, actor, scope, false);</span>
+    }
+
+<span class="fc" id="L68">    record DutyInput(String scopeKey, long revision, String source, String target, AnalysisModelBinding model,</span>
+                     RequirementEvidenceRegister originalEvidence) {}
+
+    /** Freeze authorized source data before inference and verify again before returning the review. */
+    @Transactional(readOnly = true)
+    public DutyInput dutyInput(Long projectId, Long requirementId, Request request, String actor, WorkspaceContext scope) {
+<span class="pc bpc" id="L74" title="3 of 8 branches missed.">        if (scope == null || actor == null || !actor.equals(scope.username()) || scope.workspaceId() != null</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">                &amp;&amp; !workspaces.canReadWorkspaceMetadata(scope.workspaceId(), actor))</span>
+<span class="fc" id="L76">            throw PortfolioException.notFound(&quot;Analysis workspace not found&quot;);</span>
+<span class="pc bpc" id="L77" title="3 of 6 branches missed.">        if (request == null || request.sourceVersionId() == null || request.targetVersionId() == null)</span>
+<span class="nc" id="L78">            throw PortfolioException.validation(&quot;Explicit source and target versions are required&quot;);</span>
+<span class="fc" id="L79">        var requirement = projects.requireRequirement(projectId, requirementId, actor, scope);</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        if (!Objects.equals(request.expectedRequirementRevision(), requirement.getRowVersion()))</span>
+<span class="fc" id="L81">            throw PortfolioException.conflict(&quot;REQUIREMENT_CHANGED&quot;);</span>
+<span class="fc" id="L82">        var source = version(requirementId, request.sourceVersionId(), requirement.getScopeKey());</span>
+<span class="fc" id="L83">        var target = version(requirementId, request.targetVersionId(), requirement.getScopeKey());</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">        var snapshot = request.snapshotId() == null ? null : persistence.getSnapshot(projectId, request.snapshotId(), actor, scope);</span>
+<span class="pc bpc" id="L85" title="2 of 4 branches missed.">        if (snapshot != null &amp;&amp; (!requirementId.equals(snapshot.summary().requirementId())</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">                || !source.getId().equals(snapshot.summary().requirementVersionId())))</span>
+<span class="nc" id="L87">            throw PortfolioException.notFound(&quot;Analysis snapshot not found for the selected source version&quot;);</span>
+<span class="pc bpc" id="L88" title="2 of 4 branches missed.">        var evidence = snapshot == null || snapshot.analysis() == null ? null : snapshot.analysis().getRequirementEvidence();</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        if (evidence != null) evidence.requireSource(source.getText());</span>
+<span class="fc" id="L90">        var choice = request.model();</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">        var model = AnalysisRequestModelAdmission.capture(models, scope, choice == null ? null : choice.expectedCommit(),</span>
+<span class="pc bpc" id="L92" title="2 of 4 branches missed.">                choice == null ? null : choice.expectedSemanticRevision(), AnalysisScope.orDefault(choice == null ? null : choice.scope()));</span>
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">        if (model != null) com.taxonomy.analysis.usecase.AdmittedCatalogue.requireWorkspace(model, scope);</span>
+<span class="fc" id="L94">        return new DutyInput(requirement.getScopeKey(), requirement.getRowVersion(), source.getText(), target.getText(), model, evidence);</span>
+    }
+
+    @Transactional
+    public Comparison select(Long projectId, Long requirementId, Request request, String actor, WorkspaceContext scope) {
+        // This physical fence clears stale managed entities and prevents concurrent branch or lifecycle
+        // changes until the selection commits. Ownership is checked again by the ordinary admission path.
+<span class="fc bfc" id="L101" title="All 6 branches covered.">        if (scope == null || scope.workspaceId() == null || !Objects.equals(scope.username(), actor)</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">                || !workspaces.lockSelectedBranch(scope))</span>
+<span class="fc" id="L103">            throw PortfolioException.notFound(&quot;Analysis workspace not found&quot;);</span>
+<span class="fc" id="L104">        var checked = evaluate(projectId, requirementId, request, actor, scope, true);</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (!&quot;REUSABLE&quot;.equals(checked.decision())) throw PortfolioException.conflict(checked.decision());</span>
+<span class="fc" id="L106">        selection.selectCurrentSnapshot(projectId, requirementId, checked.snapshotId(), actor, scope);</span>
+        // The project/version lock fences portfolio writes. Re-read independent mutable authorities after
+        // changing the pointer; a stale selection rolls back with this transaction.
+<span class="fc" id="L109">        var after = evaluate(projectId, requirementId, request, actor, scope, true);</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        if (!&quot;REUSABLE&quot;.equals(after.decision())) throw PortfolioException.conflict(after.decision());</span>
+<span class="fc" id="L111">        return after;</span>
+    }
+
+    private Comparison evaluate(Long projectId, Long requirementId, Request request, String actor, WorkspaceContext scope,
+            boolean selecting) {
+<span class="fc bfc" id="L116" title="All 6 branches covered.">        if (request == null || request.sourceVersionId() == null || request.targetVersionId() == null)</span>
+<span class="fc" id="L117">            throw PortfolioException.validation(&quot;Explicit source and target version IDs are required&quot;);</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        var requirement = selecting ? projects.requireRequirementForUpdate(projectId, requirementId, actor, scope)</span>
+<span class="fc" id="L119">                : projects.requireRequirement(projectId, requirementId, actor, scope);</span>
+<span class="pc bpc" id="L120" title="1 of 4 branches missed.">        if (selecting &amp;&amp; (request.expectedRequirementRevision() == null</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">                || !Objects.equals(request.expectedRequirementRevision(), requirement.getRowVersion())</span>
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">                &amp;&amp; !Objects.equals(request.snapshotId(), requirement.getCurrentAnalysisSnapshotId())))</span>
+<span class="nc" id="L123">            throw PortfolioException.conflict(&quot;REQUIREMENT_CHANGED&quot;);</span>
+<span class="fc" id="L124">        var source = version(requirementId, request.sourceVersionId(), requirement.getScopeKey());</span>
+<span class="fc" id="L125">        var target = version(requirementId, request.targetVersionId(), requirement.getScopeKey());</span>
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">        var snapshot = request.snapshotId() == null ? null : persistence.getSnapshot(projectId, request.snapshotId(), actor, scope);</span>
+<span class="pc bpc" id="L127" title="2 of 4 branches missed.">        if (snapshot != null &amp;&amp; (!requirementId.equals(snapshot.summary().requirementId())</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">                || !source.getId().equals(snapshot.summary().requirementVersionId())))</span>
+<span class="nc" id="L129">            throw PortfolioException.notFound(&quot;Analysis snapshot not found for the selected source version&quot;);</span>
+<span class="pc bpc" id="L130" title="2 of 4 branches missed.">        var register = snapshot == null || snapshot.analysis() == null ? null : snapshot.analysis().getRequirementEvidence();</span>
+<span class="fc" id="L131">        var delta = VersionPassageComparison.compare(source.getText(), target.getText(), register);</span>
+        String problem;
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        if (!source.getText().equals(target.getText())) problem = &quot;WHOLE_SOURCE_CHANGED&quot;;</span>
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">        else if (snapshot == null) problem = &quot;NO_SOURCE_SNAPSHOT&quot;;</span>
+<span class="pc bpc" id="L135" title="1 of 2 branches missed.">        else if (!target.getId().equals(requirement.getCurrentVersionId())) problem = &quot;TARGET_NOT_CURRENT&quot;;</span>
+<span class="pc bpc" id="L136" title="2 of 4 branches missed.">        else if (register == null || !source.getId().equals(target.getId())) problem = &quot;CONTEXT_UNRECORDED&quot;;</span>
+<span class="fc" id="L137">        else problem = snapshotProblem(projectId, requirementId, target, request, snapshot, actor, scope);</span>
+<span class="fc" id="L138">        return new Comparison(projectId, requirementId, source.getId(), source.getContentHash(), target.getId(),</span>
+<span class="fc" id="L139">                target.getContentHash(), request.snapshotId(), requirement.getRowVersion(), Instant.now(),</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">                problem == null ? &quot;REUSABLE&quot; : problem, delta);</span>
+    }
+
+    private ProjectRequirementVersion version(Long requirement, Long id, String scope) {
+<span class="fc" id="L144">        return versions.findByIdAndRequirementIdAndScopeKey(id, requirement, scope)</span>
+<span class="pc" id="L145">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Requirement version not found&quot;));</span>
+    }
+
+    private String snapshotProblem(Long projectId, Long requirementId, ProjectRequirementVersion target, Request request,
+            SnapshotDetail snapshot, String actor, WorkspaceContext scope) {
+<span class="fc" id="L150">        var result = snapshot.analysis();</span>
+<span class="fc" id="L151">        var recovery = result.getRecovery();</span>
+<span class="fc" id="L152">        var summary = snapshot.summary();</span>
+<span class="pc bpc" id="L153" title="2 of 4 branches missed.">        if (summary.status() != AnalysisStatus.SUCCESS || !&quot;SUCCESS&quot;.equals(result.getStatus())</span>
+<span class="pc bpc" id="L154" title="2 of 4 branches missed.">                || result.getAnalysisCoverage() == null || result.getAnalysisCoverage().hasOpenEvaluations()) return &quot;SOURCE_INCOMPLETE&quot;;</span>
+<span class="fc" id="L155">        var relation = result.getRelationSearchReport();</span>
+<span class="pc bpc" id="L156" title="5 of 6 branches missed.">        if (relation != null &amp;&amp; (!relation.stopReason().isBlank() || !relation.result().unfinished().isEmpty())) return &quot;SOURCE_INCOMPLETE&quot;;</span>
+<span class="pc bpc" id="L157" title="2 of 4 branches missed.">        if (recovery == null || scope.workspaceId() == null) return &quot;CONTEXT_UNRECORDED&quot;;</span>
+<span class="fc" id="L158">        var item = items.findByJobIdAndProjectIdAndScopeKeyAndRequirementId(summary.jobId(), projectId,</span>
+<span class="fc" id="L159">                target.getScopeKey(), requirementId).orElse(null);</span>
+<span class="pc bpc" id="L160" title="3 of 6 branches missed.">        if (item == null || item.getStatus() != AnalysisStatus.SUCCESS || !summary.id().equals(item.getSnapshotId())</span>
+<span class="pc bpc" id="L161" title="1 of 2 branches missed.">                || !target.getId().equals(item.getRequirementVersionId())</span>
+<span class="fc" id="L162">                || !ProjectAnalysisContinuationService.journalId(target.getScopeKey(), summary.jobId(), item.getId(),</span>
+<span class="pc bpc" id="L163" title="1 of 2 branches missed.">                        target.getId(), item.getAttempt()).equals(recovery.id())) return &quot;CONTEXT_UNRECORDED&quot;;</span>
+
+<span class="fc" id="L165">        var invocation = persistence.currentProvider(projectId, List.of(new ProjectProviderBinding.Target(requirementId, target.getId())),</span>
+                null, actor, scope);
+<span class="pc bpc" id="L167" title="2 of 4 branches missed.">        if (invocation == null || !Objects.equals(invocation.id(), summary.provider())) return &quot;PROVIDER_CHANGED&quot;;</span>
+<span class="fc" id="L168">        var selected = request.model();</span>
+<span class="pc bpc" id="L169" title="1 of 2 branches missed.">        var requestedScope = AnalysisScope.orDefault(selected == null ? null : selected.scope());</span>
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">        var model = AnalysisRequestModelAdmission.capture(models, scope, selected == null ? null : selected.expectedCommit(),</span>
+<span class="pc bpc" id="L171" title="1 of 2 branches missed.">                selected == null ? null : selected.expectedSemanticRevision(), requestedScope);</span>
+<span class="pc bpc" id="L172" title="2 of 6 branches missed.">        if (model == null || model.state() != AnalysisModelBinding.State.RESOLVED || model.semanticRevision() == null</span>
+<span class="pc bpc" id="L173" title="2 of 4 branches missed.">                || model.commit() == null || model.modelSha256() == null</span>
+<span class="pc bpc" id="L174" title="2 of 4 branches missed.">                || model.analysisCatalogueRevision() == null || model.catalogueDefinitionVersion() == null) return &quot;CONTEXT_UNRECORDED&quot;;</span>
+<span class="pc bpc" id="L175" title="1 of 2 branches missed.">        if (!model.equals(result.getModelBinding())) return &quot;PROJECT_MODEL_CHANGED&quot;;</span>
+<span class="fc" id="L176">        var current = new AnalysisRequest();</span>
+<span class="fc" id="L177">        current.setBusinessText(target.getText());</span>
+<span class="fc" id="L178">        current.setProvider(invocation.id());</span>
+<span class="fc" id="L179">        current.setModelBinding(model);</span>
+<span class="fc" id="L180">        current.setAnalysisScope(requestedScope);</span>
+<span class="fc" id="L181">        current.setMaxArchitectureNodes(25);</span>
+<span class="fc" id="L182">        current.setIncludeArchitectureView(true);</span>
+<span class="fc" id="L183">        current.setAnalysisLanguage(AnalysisLanguageContext.resolveCurrentRequest(request.analysisLanguage()));</span>
+<span class="fc" id="L184">        current.setAnalysisReasonLength(persistence.currentReasonLength());</span>
+<span class="fc" id="L185">        boolean candidate = Boolean.TRUE.equals(request.candidateReview());</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">        if (candidate != result.hasCandidateReview()) return &quot;CANDIDATES_CHANGED&quot;;</span>
+        // Semantic candidate retrieval may build an index or embed the query even during preview.
+<span class="pc bpc" id="L188" title="1 of 2 branches missed.">        if (candidate) return &quot;CANDIDATE_BASIS_UNVERIFIED&quot;;</span>
+<span class="fc" id="L189">        return continuations.portfolioReuseProblem(result, current, new AnalysisContinuationService.PortfolioAdmission(</span>
+<span class="fc" id="L190">                null, invocation.id(), invocation.binding(), decisions.capture(target, invocation.id(), scope)), actor, scope);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

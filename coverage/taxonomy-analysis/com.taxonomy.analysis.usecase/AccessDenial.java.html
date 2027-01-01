@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AccessDenial.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.usecase</a> &gt; <span class="el_source">AccessDenial.java</span></div><h1>AccessDenial.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.usecase;
+
+import com.taxonomy.dto.FunctionalDesign.Step;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+/** Only expand an unqualified reference to the objects of the immediately preceding access check. */
+<span class="fc" id="L11">record AccessDenial(String actor, List&lt;String&gt; objects, List&lt;Operation&gt; operations) {</span>
+<span class="fc" id="L12">    enum Operation {</span>
+<span class="fc" id="L13">        READ(&quot;Lesen untersagt&quot;, &quot;Reading prohibited&quot;, &quot;lesen|liest|read|reads&quot;),</span>
+<span class="fc" id="L14">        MODIFY(&quot;Ändern untersagt&quot;, &quot;Modification prohibited&quot;, &quot;ändern|ändert|bearbeiten|bearbeitet|edit|edits|modify|modifies|change|changes&quot;),</span>
+<span class="fc" id="L15">        DELETE(&quot;Löschen untersagt&quot;, &quot;Deletion prohibited&quot;, &quot;löschen|löscht|delete|deletes&quot;);</span>
+
+        final String german, english;
+        final Pattern action;
+<span class="fc" id="L19">        Operation(String german, String english, String action) {</span>
+<span class="fc" id="L20">            this.german = german;</span>
+<span class="fc" id="L21">            this.english = english;</span>
+<span class="fc" id="L22">            this.action = Pattern.compile(&quot;(?iuU)\\b(?:&quot; + action + &quot;)\\b&quot;);</span>
+<span class="fc" id="L23">        }</span>
+
+        static Operation parse(String verb, boolean de) {
+<span class="pc bpc" id="L26" title="1 of 7 branches missed.">            return switch (verb.toLowerCase(Locale.ROOT)) {</span>
+<span class="pc bpc" id="L27" title="1 of 2 branches missed.">                case &quot;lesen&quot; -&gt; de ? READ : null;</span>
+<span class="pc bpc" id="L28" title="1 of 2 branches missed.">                case &quot;read&quot; -&gt; de ? null : READ;</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">                case &quot;ändern&quot;, &quot;bearbeiten&quot; -&gt; de ? MODIFY : null;</span>
+<span class="pc bpc" id="L30" title="1 of 2 branches missed.">                case &quot;modify&quot;, &quot;edit&quot;, &quot;change&quot; -&gt; de ? null : MODIFY;</span>
+<span class="pc bpc" id="L31" title="1 of 2 branches missed.">                case &quot;löschen&quot; -&gt; de ? DELETE : null;</span>
+<span class="pc bpc" id="L32" title="1 of 2 branches missed.">                case &quot;delete&quot; -&gt; de ? null : DELETE;</span>
+<span class="nc" id="L33">                default -&gt; null;</span>
+            };
+        }
+    }
+
+    private static final String WORD = &quot;\\p{L}[\\p{L}\\p{M}\\p{N}-]*+&quot;;
+    private static final String ACTOR = &quot;(?&lt;actor&gt;&quot; + WORD + &quot;(?:\\s++&quot; + WORD + &quot;){0,3})&quot;;
+<span class="fc" id="L40">    private static final Pattern ACCESS_DE = Pattern.compile(&quot;(?iuU)\\b(?:Prüfung des Zugriffs auf|Zugriffs(?:prüfung|kontrolle) für)\\s++&quot;);</span>
+<span class="fc" id="L41">    private static final Pattern ACCESS_EN = Pattern.compile(&quot;(?iuU)\\b(?:check access to|access checks? for|access control for)\\s++&quot;);</span>
+<span class="fc" id="L42">    private static final Pattern BAN_DE = Pattern.compile(&quot;(?iuU)&quot; + ACTOR</span>
+            + &quot; (?:darf|dürfen) (?&lt;ref&gt;diese Inhalte|diese Objekte|beide|diesen Inhalt|dieses Objekt|sie|es)&quot;
+            + &quot; nicht (?&lt;verbs&gt;[\\p{L}, ]{1,80})\\.?&quot;);
+<span class="fc" id="L45">    private static final Pattern BAN_EN = Pattern.compile(&quot;(?iuU)&quot; + ACTOR</span>
+            + &quot; (?:must|shall|may) not (?&lt;verbs&gt;[\\p{L}, ]{1,80}) (?&lt;ref&gt;these (?:items|contents|objects)|this (?:item|object)|them|it)\\.?&quot;);
+<span class="fc" id="L47">    private static final Pattern SINGULAR = Pattern.compile(&quot;(?iuU)diesen Inhalt|dieses Objekt|es|this (?:item|object)|it&quot;);</span>
+<span class="fc" id="L48">    private static final Pattern QUALIFIER = Pattern.compile(&quot;(?iuU)\\b(?:if|unless|when|falls|sofern|wenn|außer|nur|only)\\b&quot;);</span>
+<span class="fc" id="L49">    private static final Pattern ARTICLE = Pattern.compile(&quot;(?iuU)^(?:eine?|der|die|das|den|a|an|the)\\s++&quot;);</span>
+<span class="fc" id="L50">    private static final Pattern NOUN = Pattern.compile(&quot;(?U)&quot; + WORD + &quot;(?:\\s++&quot; + WORD + &quot;){0,2}&quot;);</span>
+<span class="fc" id="L51">    private static final Pattern AMBIGUOUS = Pattern.compile(</span>
+            &quot;(?iuU)\\b(?:und|and|oder|or|but|aber|für|for|mit|with|ohne|without|sie|es|them|it$)\\b&quot;);
+    // A check can name the permission being verified, but cannot also perform the operation.
+<span class="fc" id="L54">    private static final Pattern PERMISSION_CHECK = Pattern.compile(</span>
+            &quot;(?iuU)(?:check|checks|verify|verifies) (?:the )?(?:read|edit|modify|change|delete) (?:access|permissions?|rights?)&quot;
+            + &quot;|(?:die )?(?:Berechtigung|Erlaubnis) zum (?:Lesen|Ändern|Bearbeiten|Löschen) (?:prüfen|kontrollieren)&quot;);
+
+    static Optional&lt;AccessDenial&gt; parse(String text) {
+<span class="fc" id="L59">        int separator = text.indexOf(';');</span>
+<span class="pc bpc" id="L60" title="1 of 6 branches missed.">        if (separator &lt; 0 || separator != text.lastIndexOf(';') || QUALIFIER.matcher(text).find()) return Optional.empty();</span>
+<span class="fc" id="L61">        String check = text.substring(0, separator).strip();</span>
+<span class="fc" id="L62">        String denial = text.substring(separator + 1).strip();</span>
+<span class="fc" id="L63">        var ban = BAN_DE.matcher(denial);</span>
+<span class="fc" id="L64">        boolean de = ban.matches();</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (!de) {</span>
+<span class="fc" id="L66">            ban = BAN_EN.matcher(denial);</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">            if (!ban.matches()) return Optional.empty();</span>
+        }
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        var access = (de ? ACCESS_DE : ACCESS_EN).matcher(check);</span>
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">        if (!access.find()) return Optional.empty();</span>
+<span class="fc" id="L71">        String targets = check.substring(access.end());</span>
+        // A subsequent instruction is not another target of the access check.
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        if (StateHandoffs.SEQUENCE.matcher(targets).find()) return Optional.empty();</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        if (de) targets = targets.replaceFirst(&quot;(?iuU) (?:vorsehen|durchführen|übernehmen|gewährleisten)$&quot;, &quot;&quot;);</span>
+
+<span class="fc" id="L76">        var objects = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L77" title="All 4 branches covered.">        for (String item : targets.split(de ? &quot;(?iuU),|\\bund\\b&quot; : &quot;(?iuU),|\\band\\b&quot;, -1)) {</span>
+<span class="fc" id="L78">            String name = ARTICLE.matcher(item.strip()).replaceFirst(&quot;&quot;);</span>
+<span class="pc bpc" id="L79" title="2 of 6 branches missed.">            if (objects.size() &gt;= 4 || !NOUN.matcher(name).matches() || AMBIGUOUS.matcher(name).find()</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">                    || objects.stream().anyMatch(name::equalsIgnoreCase)) return Optional.empty();</span>
+<span class="fc" id="L81">            objects.add(name);</span>
+        }
+<span class="fc" id="L83">        String reference = ban.group(&quot;ref&quot;);</span>
+<span class="fc bfc" id="L84" title="All 4 branches covered.">        if (objects.size() != 1 &amp;&amp; SINGULAR.matcher(reference).matches()</span>
+<span class="pc bpc" id="L85" title="1 of 4 branches missed.">                || objects.size() != 2 &amp;&amp; reference.equalsIgnoreCase(&quot;beide&quot;)) return Optional.empty();</span>
+<span class="fc" id="L86">        var operations = new ArrayList&lt;Operation&gt;();</span>
+<span class="fc bfc" id="L87" title="All 4 branches covered.">        for (String word : ban.group(&quot;verbs&quot;).split(de ? &quot;(?iuU),|\\boder\\b&quot; : &quot;(?iuU),|\\bor\\b&quot;, -1)) {</span>
+<span class="fc" id="L88">            var operation = Operation.parse(word.strip(), de);</span>
+<span class="pc bpc" id="L89" title="1 of 4 branches missed.">            if (operation == null || operations.contains(operation)) return Optional.empty();</span>
+<span class="fc" id="L90">            operations.add(operation);</span>
+        }
+<span class="fc" id="L92">        return Optional.of(new AccessDenial(ban.group(&quot;actor&quot;), List.copyOf(objects), List.copyOf(operations)));</span>
+    }
+
+    boolean contradicts(Step step) {
+        // This actor may still check access or carry out a different operation on the same object.
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        return ARTICLE.matcher(actor).replaceFirst(&quot;&quot;).equalsIgnoreCase(ARTICLE.matcher(step.actor()).replaceFirst(&quot;&quot;))</span>
+<span class="pc bpc" id="L98" title="1 of 2 branches missed.">                &amp;&amp; objects.stream().anyMatch(ARTICLE.matcher(step.object()).replaceFirst(&quot;&quot;)::equalsIgnoreCase)</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">                &amp;&amp; !PERMISSION_CHECK.matcher(step.action().strip()).matches()</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">                &amp;&amp; operations.stream().anyMatch(operation -&gt; operation.action.matcher(step.action()).find());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RelationReviewPreview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">RelationReviewPreview.java</span></div><h1>RelationReviewPreview.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.List;
+
+import static com.taxonomy.dto.RelationSearchModel.*;
+
+/**
+ * Display-only subset of the candidate review. Field paths mirror the completed report so that
+ * the same presentation can replace a provisional assessment without changing its meaning.
+ * No prompts, catalogue descriptions, planning data or unverified proposals are included.
+ */
+public record RelationReviewPreview(String policy, List&lt;Source&gt; sources, Findings result, boolean truncated) {
+<span class="fc" id="L14">    public RelationReviewPreview {</span>
+<span class="pc bpc" id="L15" title="1 of 2 branches missed.">        if (!CandidateCohort.isReviewPolicy(policy)) throw new IllegalArgumentException(&quot;Expected a candidate review&quot;);</span>
+<span class="fc" id="L16">        sources = List.copyOf(sources);</span>
+<span class="fc" id="L17">    }</span>
+
+<span class="fc" id="L19">    public record Endpoint(String id) { }</span>
+<span class="fc" id="L20">    public record Part(Endpoint source, String text, String quote, String condition) { }</span>
+    public record Source(Endpoint node, List&lt;Part&gt; contributions, String rationale, String question) {
+<span class="fc" id="L22">        public Source { contributions = List.copyOf(contributions); }</span>
+    }
+
+    public record Findings(List&lt;Relationship&gt; edges) {
+<span class="fc" id="L26">        public Findings { edges = List.copyOf(edges); }</span>
+    }
+<span class="fc" id="L28">    public record Relationship(Part contribution, Endpoint target, String type, Direction direction, Evidence evidence) { }</span>
+    public record Evidence(String targetId, Outcome outcome, String contribution, String quote,
+                           Necessity necessity, String condition, String alternativeGroup, String rationale,
+                           @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;Guard&gt; preparedEvidence) {
+<span class="fc" id="L32">        public Evidence {</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">            preparedEvidence = preparedEvidence == null ? List.of() : List.copyOf(preparedEvidence);</span>
+<span class="fc" id="L34">        }</span>
+    }
+
+    /** Preserve condition indices and their language variants without copying the entire preparation. */
+    public record Guard(Origin hypothesis, List&lt;ConditionAssessment&gt; applicability) {
+<span class="fc" id="L39">        public Guard { applicability = List.copyOf(applicability); }</span>
+        public static Guard from(PreparedEvidence evidence) {
+<span class="fc" id="L41">            var h = evidence.hypothesis();</span>
+<span class="fc" id="L42">            return new Guard(new Origin(h.id(), h.preparationId(), h.conditions(), h.rationale(), h.english()),</span>
+<span class="fc" id="L43">                    evidence.applicability());</span>
+        }
+    }
+    public record Origin(String id, String preparationId, List&lt;String&gt; conditions, String rationale,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) PreparedRelationGraph.English english) {
+<span class="fc" id="L48">        public Origin { conditions = List.copyOf(conditions); }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

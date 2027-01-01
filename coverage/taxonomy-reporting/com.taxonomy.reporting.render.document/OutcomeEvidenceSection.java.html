@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>OutcomeEvidenceSection.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">OutcomeEvidenceSection.java</span></div><h1>OutcomeEvidenceSection.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.SourceProcessReview;
+import com.taxonomy.dto.RequirementOutcomeTrace;
+import com.taxonomy.dto.RequirementOutcomeTrace.Outcome;
+import com.taxonomy.dto.RequirementOutcomeTrace.Step;
+import org.springframework.web.util.HtmlUtils;
+
+import java.util.stream.Stream;
+
+/** Presents the same scoped, source-bound outcome trace as the portable JSON evidence register. */
+final class OutcomeEvidenceSection {
+    private OutcomeEvidenceSection() {}
+
+    static void html(StringBuilder html, RequirementEvidenceRegister register, boolean de, boolean appendix) {
+<span class="fc bfc" id="L18" title="All 2 branches covered.">        if (register == null) return;</span>
+<span class="fc" id="L19">        sourceProcessHtml(html, register, de);</span>
+<span class="fc" id="L20">        var trace = register.getOutcomeTrace();</span>
+<span class="fc bfc" id="L21" title="All 2 branches covered.">        for (var outcome : trace.outcomes()) {</span>
+<span class="fc" id="L22">            html.append(&quot;&lt;article class=\&quot;outcome-trace\&quot; id=\&quot;outcome-&quot;).append(outcome.id()).append(&quot;\&quot;&gt;&lt;h3&gt;&quot;)</span>
+<span class="fc" id="L23">                    .append(esc(outcome.goal())).append(&quot;&lt;/h3&gt;&lt;p&gt;&quot;).append(esc(identity(outcome, de)))</span>
+<span class="fc" id="L24">                    .append(&quot;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;&quot;).append(status(outcome, de)).append(&quot;&lt;/strong&gt;&lt;/p&gt;&quot;);</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">            if (!outcome.selectedPath().isEmpty())</span>
+<span class="fc" id="L26">                htmlSteps(html, outcome.selectedPath(), true, de, appendix);</span>
+<span class="pc bpc" id="L27" title="1 of 2 branches missed.">            if (!outcome.additionalSteps().isEmpty()) {</span>
+<span class="fc" id="L28">                html.append(&quot;&lt;details&gt;&lt;summary&gt;&quot;).append(other(de)).append(&quot; (&quot;).append(outcome.additionalSteps().size())</span>
+<span class="fc" id="L29">                        .append(&quot;)&lt;/summary&gt;&quot;);</span>
+<span class="fc" id="L30">                htmlSteps(html, outcome.additionalSteps(), false, de, appendix);</span>
+<span class="fc" id="L31">                html.append(&quot;&lt;/details&gt;&quot;);</span>
+            }
+<span class="fc" id="L33">            html.append(&quot;&lt;/article&gt;&quot;);</span>
+<span class="fc" id="L34">        }</span>
+<span class="fc" id="L35">        var constraints = constraints(register, trace);</span>
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">        if (!constraints.isEmpty()) {</span>
+<span class="nc" id="L37">            html.append(&quot;&lt;h3&gt;&quot;).append(constraintTitle(de)).append(&quot;&lt;/h3&gt;&lt;ul&gt;&quot;);</span>
+<span class="nc" id="L38">            constraints.forEach(d -&gt; html.append(&quot;&lt;li&gt;&quot;).append(esc(constraint(d, de))).append(&quot;&lt;/li&gt;&quot;));</span>
+<span class="nc" id="L39">            html.append(&quot;&lt;/ul&gt;&quot;);</span>
+        }
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (!trace.sourceDecisions().isEmpty()) {</span>
+<span class="fc" id="L42">            html.append(&quot;&lt;h3&gt;&quot;).append(open(de)).append(&quot;&lt;/h3&gt;&lt;ul&gt;&quot;);</span>
+<span class="fc" id="L43">            trace.sourceDecisions().forEach(d -&gt; html.append(&quot;&lt;li&gt;&quot;).append(esc(d.quote())).append(&quot;&lt;/li&gt;&quot;));</span>
+<span class="fc" id="L44">            html.append(&quot;&lt;/ul&gt;&quot;);</span>
+        }
+<span class="fc" id="L46">    }</span>
+
+    private static void htmlSteps(StringBuilder html, java.util.List&lt;Step&gt; steps, boolean ordered, boolean de, boolean appendix) {
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        html.append(ordered ? &quot;&lt;ol&gt;&quot; : &quot;&lt;ul&gt;&quot;);</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        for (var step : steps) {</span>
+<span class="fc" id="L51">            html.append(&quot;&lt;li style=\&quot;overflow-wrap:anywhere\&quot;&gt;&quot;).append(esc(detail(step, de)));</span>
+<span class="pc bpc" id="L52" title="2 of 4 branches missed.">            if (appendix &amp;&amp; step.passageIndex() != null)</span>
+<span class="fc" id="L53">                html.append(&quot; &lt;a href=\&quot;#source_passage_&quot;).append(step.passageIndex()).append(&quot;\&quot;&gt;&quot;)</span>
+<span class="fc" id="L54">                        .append(&quot;Passage &quot;).append(step.passageIndex() + 1).append(&quot;&lt;/a&gt;&quot;);</span>
+<span class="fc" id="L55">            html.append(&quot;&lt;/li&gt;&quot;);</span>
+<span class="fc" id="L56">        }</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        html.append(ordered ? &quot;&lt;/ol&gt;&quot; : &quot;&lt;/ul&gt;&quot;);</span>
+<span class="fc" id="L58">    }</span>
+
+    static void word(WordDocumentWriter writer, RequirementEvidenceRegister register, boolean de, boolean appendix) {
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        if (register == null) return;</span>
+<span class="fc" id="L62">        var process = processLines(register, de);</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        if (!process.isEmpty()) {</span>
+<span class="fc" id="L64">            writer.heading(processHeading(de), 2, null);</span>
+<span class="fc" id="L65">            process.forEach(writer::paragraph);</span>
+        }
+<span class="fc" id="L67">        var trace = register.getOutcomeTrace();</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        for (var outcome : trace.outcomes()) {</span>
+<span class="fc" id="L69">            writer.heading(outcome.goal(), 2, null);</span>
+<span class="fc" id="L70">            writer.paragraph(identity(outcome, de));</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            writer.paragraph(status(outcome, de)).setKeepNext(!outcome.selectedPath().isEmpty());</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            for (int i = 0; i &lt; outcome.selectedPath().size(); i++)</span>
+<span class="fc" id="L73">                wordStep(writer, (i + 1) + &quot;. &quot;, outcome.selectedPath().get(i), de, appendix);</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">            if (!outcome.additionalSteps().isEmpty()) {</span>
+<span class="fc" id="L75">                writer.paragraph(other(de) + &quot; (&quot; + outcome.additionalSteps().size() + &quot;)&quot;).setKeepNext(true);</span>
+<span class="fc" id="L76">                outcome.additionalSteps().forEach(s -&gt; wordStep(writer, &quot;• &quot;, s, de, appendix));</span>
+            }
+<span class="fc" id="L78">        }</span>
+<span class="fc" id="L79">        var constraints = constraints(register, trace);</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">        if (!constraints.isEmpty()) {</span>
+<span class="nc" id="L81">            writer.heading(constraintTitle(de), 2, null);</span>
+<span class="nc" id="L82">            constraints.forEach(d -&gt; writer.paragraph(constraint(d, de)));</span>
+        }
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        if (!trace.sourceDecisions().isEmpty()) {</span>
+<span class="fc" id="L85">            writer.heading(open(de), 2, null);</span>
+<span class="fc" id="L86">            trace.sourceDecisions().forEach(d -&gt; writer.paragraph(d.quote()));</span>
+        }
+<span class="fc" id="L88">    }</span>
+
+    static Stream&lt;String&gt; lines(RequirementEvidenceRegister register, boolean de) {
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (register == null) return Stream.empty();</span>
+<span class="fc" id="L92">        var trace = register.getOutcomeTrace();</span>
+<span class="fc" id="L93">        var lines = Stream.&lt;String&gt;builder();</span>
+<span class="fc" id="L94">        var process = processLines(register, de);</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">        if (!process.isEmpty()) {</span>
+<span class="nc" id="L96">            lines.add(processHeading(de));</span>
+<span class="nc" id="L97">            process.forEach(lines::add);</span>
+        }
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">        for (var outcome : trace.outcomes()) {</span>
+<span class="nc" id="L100">            lines.add(outcome.goal()).add(identity(outcome, de)).add(status(outcome, de));</span>
+<span class="nc bnc" id="L101" title="All 2 branches missed.">            for (int i = 0; i &lt; outcome.selectedPath().size(); i++) lines.add((i + 1) + &quot;. &quot; + detail(outcome.selectedPath().get(i), de));</span>
+<span class="nc bnc" id="L102" title="All 2 branches missed.">            if (!outcome.additionalSteps().isEmpty()) {</span>
+<span class="nc" id="L103">                lines.add(other(de));</span>
+<span class="nc" id="L104">                outcome.additionalSteps().forEach(s -&gt; lines.add(detail(s, de)));</span>
+            }
+<span class="nc" id="L106">        }</span>
+<span class="fc" id="L107">        var constraints = constraints(register, trace);</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">        if (!constraints.isEmpty()) {</span>
+<span class="nc" id="L109">            lines.add(constraintTitle(de));</span>
+<span class="nc" id="L110">            constraints.forEach(d -&gt; lines.add(constraint(d, de)));</span>
+        }
+<span class="pc bpc" id="L112" title="1 of 2 branches missed.">        if (!trace.sourceDecisions().isEmpty()) {</span>
+<span class="nc" id="L113">            lines.add(open(de));</span>
+<span class="nc" id="L114">            trace.sourceDecisions().forEach(d -&gt; lines.add(d.quote()));</span>
+        }
+<span class="fc" id="L116">        return lines.build();</span>
+    }
+
+    private static String processHeading(boolean de) {
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">        return de ? &quot;Fachablauf aus dem Originaltext&quot; : &quot;Business process in the original requirement&quot;;</span>
+    }
+
+    private static void sourceProcessHtml(StringBuilder html, RequirementEvidenceRegister register, boolean de) {
+<span class="fc" id="L124">        var reading = SourceProcessReview.read(register);</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        if (reading == null) return;</span>
+<span class="fc" id="L126">        var review = reading.review();</span>
+<span class="fc" id="L127">        var original = reading.original();</span>
+<span class="fc" id="L128">        var numbers = new java.util.HashMap&lt;Integer, Integer&gt;();</span>
+<span class="fc" id="L129">        html.append(&quot;&lt;section class=\&quot;source-process\&quot;&gt;&lt;h3&gt;&quot;)</span>
+<span class="fc" id="L130">                .append(processHeading(de)).append(&quot;&lt;/h3&gt;&lt;p&gt;&quot;).append(processScope(de)).append(&quot;&lt;/p&gt;&quot;);</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        if (review.unexaminedSentences() &gt; 0)</span>
+<span class="fc" id="L132">            html.append(&quot;&lt;p&gt;&quot;).append(remaining(de, review.unexaminedSentences())).append(&quot;&lt;/p&gt;&quot;);</span>
+<span class="fc" id="L133">        html.append(&quot;&lt;ol&gt;&quot;);</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        for (var clause : review.clauses()) {</span>
+<span class="fc" id="L135">            numbers.put(clause.span().start(), numbers.size() + 1);</span>
+<span class="fc" id="L136">            String label = processLabel(clause, de, numbers);</span>
+<span class="fc" id="L137">            html.append(&quot;&lt;li id=\&quot;process-step-&quot;).append(clause.span().start())</span>
+<span class="fc" id="L138">                    .append(&quot;\&quot;&gt;&lt;strong&gt;&quot;);</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">            if (clause.alternativeTo() == null) html.append(esc(label));</span>
+<span class="fc" id="L140">            else html.append(&quot;&lt;a href=\&quot;#process-step-&quot;).append(clause.alternativeTo()).append(&quot;\&quot;&gt;&quot;)</span>
+<span class="fc" id="L141">                    .append(esc(label)).append(&quot;&lt;/a&gt;&quot;);</span>
+<span class="fc" id="L142">            html.append(&quot;&lt;/strong&gt;&lt;p&gt;&quot;);</span>
+<span class="fc" id="L143">            var span = clause.span();</span>
+<span class="fc" id="L144">            var guard = clause.condition();</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">            if (guard == null) html.append(esc(span.text(original)));</span>
+<span class="fc" id="L146">            else html.append(esc(original.substring(span.start(), guard.start()))).append(&quot;&lt;strong&gt;&quot;)</span>
+<span class="fc" id="L147">                    .append(esc(guard.text(original))).append(&quot;&lt;/strong&gt;&quot;).append(esc(original.substring(guard.end(), span.end())));</span>
+<span class="fc" id="L148">            html.append(&quot;&lt;/p&gt;&quot;);</span>
+<span class="fc" id="L149">            var transfer = clause.transfer();</span>
+<span class="pc bpc" id="L150" title="1 of 2 branches missed.">            if (transfer != null) {</span>
+<span class="fc" id="L151">                html.append(&quot;&lt;dl&gt;&quot;);</span>
+<span class="pc bpc" id="L152" title="1 of 2 branches missed.">                processField(html, de ? &quot;Von&quot; : &quot;From&quot;, transfer.sender().text(original));</span>
+<span class="pc bpc" id="L153" title="1 of 2 branches missed.">                processField(html, de ? &quot;An&quot; : &quot;To&quot;, transfer.recipient().text(original));</span>
+<span class="pc bpc" id="L154" title="1 of 2 branches missed.">                processField(html, de ? &quot;Gegenstand&quot; : &quot;Object&quot;, transfer.object().text(original));</span>
+<span class="fc" id="L155">                html.append(&quot;&lt;/dl&gt;&quot;);</span>
+            }
+<span class="fc" id="L157">            html.append(&quot;&lt;/li&gt;&quot;);</span>
+<span class="fc" id="L158">        }</span>
+<span class="fc" id="L159">        html.append(&quot;&lt;/ol&gt;&lt;/section&gt;&quot;);</span>
+<span class="fc" id="L160">    }</span>
+
+    private static void processField(StringBuilder html, String label, String value) {
+<span class="fc" id="L163">        html.append(&quot;&lt;div&gt;&lt;dt&gt;&quot;).append(label)</span>
+<span class="fc" id="L164">                .append(&quot;&lt;/dt&gt;&lt;dd&gt;&quot;).append(esc(value)).append(&quot;&lt;/dd&gt;&lt;/div&gt;&quot;);</span>
+<span class="fc" id="L165">    }</span>
+
+    private static String processScope(boolean de) {
+<span class="pc bpc" id="L168" title="1 of 2 branches missed.">        return de ? &quot;Die Schritte folgen dem Originaltext. Die Umsetzung im Katalogmodell benötigt eigene Nachweise.&quot;</span>
+<span class="fc" id="L169">                : &quot;Steps follow the original requirement. Implementation in the catalogue model requires separate evidence.&quot;;</span>
+    }
+
+    private static String remaining(boolean de, int count) {
+<span class="pc bpc" id="L173" title="1 of 2 branches missed.">        return (de ? &quot;Weitere Sätze im Original zu prüfen · &quot; : &quot;Additional sentences to review in the original · &quot;) + count;</span>
+    }
+
+    private static String processLabel(SourceProcessReview.Clause clause, boolean de, java.util.Map&lt;Integer, Integer&gt; numbers) {
+<span class="fc bfc" id="L177" title="All 3 branches covered.">        return switch (clause.kind()) {</span>
+<span class="pc bpc" id="L178" title="1 of 2 branches missed.">            case TRANSFER -&gt; de ? &quot;Übergabe&quot; : &quot;Handoff&quot;;</span>
+<span class="pc bpc" id="L179" title="1 of 2 branches missed.">            case CONDITION -&gt; de ? &quot;Bedingter Schritt&quot; : &quot;Conditional step&quot;;</span>
+<span class="pc bpc" id="L180" title="1 of 4 branches missed.">            case OTHERWISE -&gt; clause.alternativeTo() == null ? (de ? &quot;Alternative · Bezug prüfen&quot; : &quot;Alternative · check reference&quot;)</span>
+<span class="pc bpc" id="L181" title="1 of 2 branches missed.">                    : (de ? &quot;Andernfalls zu Schritt &quot; : &quot;Otherwise for step &quot;) + numbers.get(clause.alternativeTo());</span>
+        };
+    }
+
+    private static java.util.List&lt;String&gt; processLines(RequirementEvidenceRegister register, boolean de) {
+<span class="fc" id="L186">        var reading = SourceProcessReview.read(register);</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">        if (reading == null) return java.util.List.of();</span>
+<span class="fc" id="L188">        var review = reading.review();</span>
+<span class="fc" id="L189">        var original = reading.original();</span>
+<span class="fc" id="L190">        var lines = new java.util.ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L191">        lines.add(processScope(de));</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        if (review.unexaminedSentences() &gt; 0) lines.add(remaining(de, review.unexaminedSentences()));</span>
+<span class="fc" id="L193">        var numbers = new java.util.HashMap&lt;Integer, Integer&gt;();</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">        for (var clause : review.clauses()) {</span>
+<span class="fc" id="L195">            int number = numbers.size() + 1;</span>
+<span class="fc" id="L196">            numbers.put(clause.span().start(), number);</span>
+<span class="fc" id="L197">            String label = processLabel(clause, de, numbers);</span>
+<span class="fc" id="L198">            lines.add(number + &quot;. &quot; + label + &quot; · &quot; + clause.span().text(original));</span>
+<span class="pc bpc" id="L199" title="1 of 4 branches missed.">            if (clause.condition() != null) lines.add((de ? &quot;Bedingung · &quot; : &quot;Condition · &quot;) + clause.condition().text(original)</span>
+<span class="pc bpc" id="L200" title="1 of 2 branches missed.">                    + &quot; | &quot; + (de ? &quot;Folge · &quot; : &quot;Action · &quot;) + clause.action().text(original));</span>
+<span class="fc" id="L201">            var transfer = clause.transfer();</span>
+<span class="pc bpc" id="L202" title="2 of 4 branches missed.">            if (transfer != null) lines.add((de ? &quot;Von · &quot; : &quot;From · &quot;) + transfer.sender().text(original)</span>
+<span class="pc bpc" id="L203" title="1 of 2 branches missed.">                    + (de ? &quot; | An · &quot; : &quot; | To · &quot;) + transfer.recipient().text(original)</span>
+<span class="pc bpc" id="L204" title="1 of 2 branches missed.">                    + (de ? &quot; | Gegenstand · &quot; : &quot; | Object · &quot;) + transfer.object().text(original));</span>
+<span class="fc" id="L205">        }</span>
+<span class="fc" id="L206">        return lines;</span>
+    }
+
+    static Stream&lt;Integer&gt; referencedPassages(RequirementEvidenceRegister register) {
+<span class="fc" id="L210">        return register.getOutcomeTrace().outcomes().stream().flatMap(outcome -&gt;</span>
+<span class="fc" id="L211">                Stream.concat(outcome.selectedPath().stream(), outcome.additionalSteps().stream()))</span>
+<span class="fc" id="L212">                .map(Step::passageIndex).filter(java.util.Objects::nonNull);</span>
+    }
+
+    private static void wordStep(WordDocumentWriter writer, String prefix, Step step, boolean de, boolean appendix) {
+<span class="fc" id="L216">        var p = writer.paragraph(prefix + detail(step, de));</span>
+<span class="pc bpc" id="L217" title="2 of 4 branches missed.">        if (appendix &amp;&amp; step.passageIndex() != null)</span>
+<span class="fc" id="L218">            writer.link(p, &quot;source_passage_&quot; + step.passageIndex(), &quot; Passage &quot; + (step.passageIndex() + 1));</span>
+<span class="fc" id="L219">    }</span>
+
+    private static java.util.List&lt;RequirementDuty&gt; constraints(RequirementEvidenceRegister register, RequirementOutcomeTrace trace) {
+<span class="fc bfc" id="L222" title="All 2 branches covered.">        if (trace.outcomes().isEmpty()) return java.util.List.of();</span>
+<span class="pc bpc" id="L223" title="1 of 2 branches missed.">        return register.duties().stream().filter(d -&gt; d.origin() == RequirementDuty.Origin.MODEL)</span>
+<span class="pc bnc" id="L224" title="All 4 branches missed.">                .filter(d -&gt; d.kind() == RequirementDuty.Kind.PROHIBITION || d.kind() == RequirementDuty.Kind.CONSTRAINT).toList();</span>
+    }
+
+<span class="nc bnc" id="L227" title="All 2 branches missed.">    private static String constraintTitle(boolean de) { return de ? &quot;Eigenständige Verbote und Randbedingungen&quot; : &quot;Independent prohibitions and constraints&quot;; }</span>
+
+    private static String constraint(RequirementDuty duty, boolean de) {
+<span class="nc bnc" id="L230" title="All 4 branches missed.">        String state = switch (duty.state()) {</span>
+<span class="nc bnc" id="L231" title="All 2 branches missed.">            case OPEN -&gt; de ? &quot;Offen&quot; : &quot;Open&quot;;</span>
+<span class="nc bnc" id="L232" title="All 2 branches missed.">            case CONDITIONAL -&gt; de ? &quot;Bedingt&quot; : &quot;Conditional&quot;;</span>
+<span class="nc bnc" id="L233" title="All 2 branches missed.">            case CONFLICT -&gt; de ? &quot;Widersprüchlich&quot; : &quot;Conflicting&quot;;</span>
+<span class="nc bnc" id="L234" title="All 2 branches missed.">            case DESIGN_SUPPORTED -&gt; de ? &quot;Im Entwurf belegt&quot; : &quot;Supported in the design&quot;;</span>
+        };
+<span class="nc bnc" id="L236" title="All 2 branches missed.">        return state + &quot; · &quot; + duty.span().exactText() + (duty.requiredEvidence().isBlank() ? &quot;&quot; : &quot; · &quot; + duty.requiredEvidence());</span>
+    }
+
+    private static String identity(Outcome outcome, boolean de) {
+<span class="fc bfc" id="L240" title="All 4 branches covered.">        return (de ? &quot;Akteur · &quot; : &quot;Actor · &quot;) + outcome.actor() + (de ? &quot; | Gegenstand · &quot; : &quot; | Business object · &quot;)</span>
+<span class="fc" id="L241">                + outcome.object() + &quot; | ID &quot; + outcome.id().substring(0, 12);</span>
+    }
+
+    private static String status(Outcome outcome, boolean de) {
+<span class="pc bpc" id="L245" title="3 of 5 branches missed.">        return switch (outcome.state()) {</span>
+<span class="nc bnc" id="L246" title="All 2 branches missed.">            case CONNECTED -&gt; de ? &quot;Ausgewählter Nachweispfad im Entwurf&quot; : &quot;Selected design evidence path&quot;;</span>
+<span class="pc bpc" id="L247" title="1 of 2 branches missed.">            case BRANCH_CONSISTENT -&gt; de ? &quot;Ausgewählter bedingter Nachweispfad im Entwurf&quot; : &quot;Selected conditional design evidence path&quot;;</span>
+<span class="nc bnc" id="L248" title="All 2 branches missed.">            case COMPATIBILITY_OPEN -&gt; de ? &quot;Vereinbarkeit der Bedingungen offen&quot; : &quot;Compatibility of conditions remains open&quot;;</span>
+<span class="nc bnc" id="L249" title="All 2 branches missed.">            case CONFLICT -&gt; de ? &quot;Widersprüchliche Entscheidungen im geprüften Pfad&quot; : &quot;Conflicting decisions on the reviewed path&quot;;</span>
+<span class="fc bfc" id="L250" title="All 2 branches covered.">            case PARTIAL -&gt; de ? &quot;Einzelübergaben im Entwurf belegt&quot; : &quot;Individual handoffs supported in the design&quot;;</span>
+        };
+    }
+
+<span class="fc bfc" id="L254" title="All 2 branches covered.">    private static String other(boolean de) { return de ? &quot;Weitere geprüfte Einzelübergaben&quot; : &quot;Additional verified handoffs&quot;; }</span>
+<span class="pc bpc" id="L255" title="1 of 2 branches missed.">    private static String open(boolean de) { return de ? &quot;Offene Entscheidungen im Originaltext&quot; : &quot;Open decisions in the original requirement&quot;; }</span>
+<span class="fc" id="L256">    private static String esc(String text) { return HtmlUtils.htmlEscape(text); }</span>
+
+    private static String detail(Step s, boolean de) {
+<span class="fc" id="L259">        var t = s.transfer();</span>
+<span class="pc bpc" id="L260" title="1 of 4 branches missed.">        String condition = t.condition().isBlank() ? &quot;&quot; : (de ? &quot; | Bedingung · &quot; : &quot; | Condition · &quot;) + t.condition();</span>
+<span class="fc" id="L261">        var guard = s.guard();</span>
+<span class="pc bpc" id="L262" title="1 of 8 branches missed.">        if (guard != null) condition += &quot; · &quot; + (guard.holds() ? (de ? &quot;Trifft zu&quot; : &quot;Applies&quot;) : (de ? &quot;Trifft nicht zu&quot; : &quot;Does not apply&quot;))</span>
+<span class="fc" id="L263">                + &quot; · &quot; + guard.propositionQuote();</span>
+<span class="fc" id="L264">        return &quot;#&quot; + (s.witnessIndex() + 1) + &quot; · &quot; + t.inputState() + &quot; → &quot; + t.outputState()</span>
+<span class="fc bfc" id="L265" title="All 2 branches covered.">                + (de ? &quot; | Operativ · &quot; : &quot; | Operational · &quot;) + t.sourceId() + &quot; → &quot; + t.targetId()</span>
+<span class="fc bfc" id="L266" title="All 2 branches covered.">                + (de ? &quot; | Katalog · &quot; : &quot; | Catalogue · &quot;) + t.catalogueSourceId() + &quot; &quot; + t.catalogueRelation()</span>
+<span class="fc" id="L267">                + &quot; → &quot; + t.catalogueTargetId() + condition;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

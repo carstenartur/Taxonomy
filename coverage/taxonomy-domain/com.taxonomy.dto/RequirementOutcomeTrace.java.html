@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RequirementOutcomeTrace.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">RequirementOutcomeTrace.java</span></div><h1>RequirementOutcomeTrace.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.taxonomy.identity.StableIdentityHash;
+
+import java.text.BreakIterator;
+import java.util.*;
+import java.util.regex.Pattern;
+
+/** Read-only summary of the model evidence admitted to one frozen register. All indices are zero-based. */
+<span class="fc" id="L10">public record RequirementOutcomeTrace(int version, String sourceSha256, List&lt;Outcome&gt; outcomes, List&lt;SourceDecision&gt; sourceDecisions) {</span>
+<span class="fc" id="L11">    public enum State { CONNECTED, BRANCH_CONSISTENT, COMPATIBILITY_OPEN, CONFLICT, PARTIAL }</span>
+<span class="fc" id="L12">    public record Outcome(String id, String goal, String actor, String object, State state, List&lt;Step&gt; selectedPath,</span>
+                          List&lt;Step&gt; additionalSteps) {}
+<span class="fc" id="L14">    public record Step(String id, int witnessIndex, Integer passageIndex, FunctionalFlowReview.Step transfer,</span>
+                       RelationSearchModel.Handoff.Branch guard) {}
+<span class="fc" id="L16">    public record SourceDecision(int start, int end, String quote) {}</span>
+<span class="fc" id="L17">    private record Scope(String goal, String actor, String object) {}</span>
+<span class="fc" id="L18">    private static final Pattern EXPLICITLY_OPEN = Pattern.compile(</span>
+            &quot;(?iu)\\b(?:ist (?:noch )?offen|bleibt (?:noch )?offen|steht (?:noch )?aus|remains? (?:open|undecided)|is (?:still )?undecided)[.!]?$&quot;);
+
+<span class="fc" id="L21">    private static final Pattern OPEN_PROCUREMENT_LIMIT = Pattern.compile(</span>
+            &quot;(?iU)(?:(?:die |eine? )?(?:(?:örtlich|lokal|geltend)(?:e|en) )?(?:wertgrenzen?|vergabeschwellen?) &quot;
+            + &quot;(?:ist|sind|bleibt|bleiben) (?:noch )?(?:offen|ungeklärt|nicht festgelegt)&quot;
+            + &quot;|(?:the )?(?:local |applicable )?(?:procurement thresholds?|approval limits?) &quot;
+            + &quot;(?:is|are|remain|remains) (?:still )?(?:open|undecided|unspecified|undetermined))[.!]?&quot;);
+
+<span class="fc" id="L27">    private static final Pattern DECISION_SUBJECT = Pattern.compile(</span>
+            &quot;(?iU)\\b(?:zustellweg|übermittlungsweg|kommunikationsweg|(?:kommunikations|übermittlungs|&quot;
+            + &quot;übertragungs|informations|daten|benachrichtigungs|zustell|versand|melde|veröffentlichungs)kanal|&quot;
+            + &quot;entscheidung|festlegung|&quot;
+            + &quot;priorisierung|auswahl|frage|zuständigkeit|versandart|delivery (?:method|channel)|&quot;
+            + &quot;decision|choice|question|responsibility|priority)\\b&quot;);
+
+    // An indirect question names a method even when its subject contains no word such as &quot;channel&quot;.
+    // Require an explicit deferral; the original passage remains available to catalogue search.
+    private static final String OPEN_DE = &quot;(?:noch\\s+)?(?:offen|ungeklärt|unentschieden|nicht\\s+(?:entschieden|festgelegt))&quot;;
+    private static final String OPEN_EN = &quot;(?:still\\s+)?(?:undecided|unresolved|unspecified|unclear|an\\s+open\\s+question)&quot;;
+<span class="fc" id="L38">    private static final Pattern METHOD_THEN_DECISION = Pattern.compile(</span>
+            &quot;(?iU)(?:wie\\s+[^\\s,;.!?]++\\s+[^,;.!?]++,\\s*(?:ist|bleibt)\\s+&quot; + OPEN_DE
+            + &quot;|how\\s+[^,;.!?]+\\s(?:is|remains)\\s+&quot; + OPEN_EN + &quot;)[.!]?&quot;);
+<span class="fc" id="L41">    private static final Pattern DECISION_THEN_METHOD = Pattern.compile(</span>
+            &quot;(?iU)\\b(?:(?:ist|bleibt)\\s+&quot; + OPEN_DE + &quot;|^&quot; + OPEN_DE + &quot;\\s+(?:ist|bleibt)&quot;
+            + &quot;|(?:hat|haben)\\s+(?:noch\\s+)?nicht\\s+(?:entschieden|festgelegt)|steht\\s+(?:noch\\s+)?nicht\\s+fest),\\s*wie\\s+[^,;:.!?]++[.!]?$&quot;
+            + &quot;|\\b(?:(?:has|have)\\s+yet\\s+to\\s+(?:decide|determine|specify)|(?:has|have)\\s+not\\s+(?:yet\\s+)?(?:decided|determined|specified)&quot;
+            + &quot;|(?:is|remains)\\s+&quot; + OPEN_EN + &quot;)\\s+how\\s+[^,;:.!?]++[.!]?$&quot;);
+<span class="fc" id="L46">    private static final Pattern EXCLAMATIVE_HOW = Pattern.compile(&quot;(?iU)^how\\s+[\\p{L}-]++\\s+that\\b&quot;);</span>
+
+    static RequirementOutcomeTrace from(RequirementEvidenceRegister register) {
+<span class="fc" id="L49">        var groups = new LinkedHashMap&lt;Scope, List&lt;Integer&gt;&gt;();</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        for (int i = 0; i &lt; register.witnesses().size(); i++) {</span>
+<span class="fc" id="L51">            var h = register.witnesses().get(i).confirmedHandoff();</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            if (h != null) groups.computeIfAbsent(new Scope(h.goalQuote(), h.actorQuote(), h.objectQuote()), key -&gt; new ArrayList&lt;&gt;()).add(i);</span>
+        }
+
+<span class="fc" id="L55">        var outcomes = new ArrayList&lt;Outcome&gt;();</span>
+<span class="fc" id="L56">        groups.forEach((scope, indices) -&gt; {</span>
+<span class="fc" id="L57">            var witnesses = indices.stream().map(register.witnesses()::get).toList();</span>
+<span class="fc" id="L58">            var review = FunctionalFlowReview.reviewWitnesses(witnesses);</span>
+<span class="fc bfc" id="L59" title="All 4 branches covered.">            var state = !review.connectedPath().isEmpty() ? State.CONNECTED : review.conditionReview() == null</span>
+<span class="fc" id="L60">                    ? State.PARTIAL : State.valueOf(review.conditionReview().state().name());</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">            var route = state == State.CONNECTED ? review.connectedPath()</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">                    : state == State.BRANCH_CONSISTENT ? review.conditionalPath() : List.&lt;Integer&gt;of();</span>
+<span class="fc" id="L63">            var included = Set.copyOf(route);</span>
+<span class="fc" id="L64">            var outcomeId = identity(&quot;outcome-v1&quot;, register.sourceSha256(), scope.goal(), scope.actor(), scope.object());</span>
+<span class="fc" id="L65">            var steps = new ArrayList&lt;Step&gt;();</span>
+<span class="fc" id="L66">            var additional = new ArrayList&lt;Step&gt;();</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">            for (int i = 0; i &lt; indices.size(); i++) {</span>
+<span class="fc" id="L68">                var w = witnesses.get(i);</span>
+<span class="fc" id="L69">                var h = w.confirmedHandoff();</span>
+<span class="fc" id="L70">                var guard = h.branch();</span>
+<span class="fc" id="L71">                var transfer = review.steps().get(i);</span>
+<span class="fc" id="L72">                var id = identity(&quot;outcome-step-v1&quot;, outcomeId, transfer.sourceId(), transfer.targetId(), w.nodeCode(),</span>
+<span class="fc" id="L73">                        w.direction().name(), w.relationType(), h.position().name(), h.inputState(), h.outputState(),</span>
+<span class="fc bfc" id="L74" title="All 4 branches covered.">                        w.condition(), guard == null ? &quot;&quot; : guard.propositionQuote(), guard == null ? &quot;&quot; : guard.holds().toString(),</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">                        guard == null ? &quot;&quot; : guard.conditionQuote(), w.quote());</span>
+<span class="fc" id="L76">                var step = new Step(id, indices.get(i), w.location().passage(), transfer, guard);</span>
+<span class="fc" id="L77">                steps.add(step);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">                if (!included.contains(i)) additional.add(step);</span>
+            }
+<span class="fc" id="L80">            outcomes.add(new Outcome(outcomeId, scope.goal(), scope.actor(), scope.object(), state,</span>
+<span class="fc" id="L81">                    route.stream().map(steps::get).toList(), List.copyOf(additional)));</span>
+<span class="fc" id="L82">        });</span>
+<span class="fc" id="L83">        return new RequirementOutcomeTrace(1, register.sourceSha256(), List.copyOf(outcomes), sourceDecisions(register));</span>
+    }
+
+    private static String identity(String... fields) {
+<span class="fc" id="L87">        StringBuilder framed = new StringBuilder();</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        for (String field : fields) framed.append(field.length()).append(':').append(field);</span>
+<span class="fc" id="L89">        return StableIdentityHash.sha256(framed.toString());</span>
+    }
+
+    private static boolean explicitSourceDecision(String quote) {
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">        if (quote.isEmpty()) return false;</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        if (quote.endsWith(&quot;?&quot;)) return true;</span>
+<span class="fc bfc" id="L95" title="All 4 branches covered.">        if (DeferredDesignChoice.matches(quote) || DECISION_THEN_METHOD.matcher(quote).find()</span>
+<span class="fc bfc" id="L96" title="All 4 branches covered.">                || EXPLICITLY_OPEN.matcher(quote).find() &amp;&amp; DECISION_SUBJECT.matcher(quote).find()) return true;</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        return !EXCLAMATIVE_HOW.matcher(quote).find()</span>
+<span class="fc bfc" id="L98" title="All 4 branches covered.">                &amp;&amp; (DutyInventory.isOpenQuestion(quote) || METHOD_THEN_DECISION.matcher(quote).matches());</span>
+    }
+
+    /** Explicit questions or open decisions in the original remain source-level, even when a workflow is complete. */
+    private static List&lt;SourceDecision&gt; sourceDecisions(RequirementEvidenceRegister register) {
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (register.version() == 1) return List.of();</span>
+<span class="fc" id="L104">        String source = register.sourceText();</span>
+<span class="fc" id="L105">        var sentences = BreakIterator.getSentenceInstance(Locale.ROOT);</span>
+<span class="fc" id="L106">        sentences.setText(source);</span>
+<span class="fc" id="L107">        var decisions = new ArrayList&lt;SourceDecision&gt;();</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">        for (int start = sentences.first(), end = sentences.next(); end != BreakIterator.DONE; start = end, end = sentences.next()) {</span>
+<span class="fc" id="L109">            String sentence = source.substring(start, end);</span>
+<span class="fc" id="L110">            String quote = sentence.strip();</span>
+<span class="fc bfc" id="L111" title="All 6 branches covered.">            if (explicitSourceDecision(quote) || register.version() &gt;= 8 &amp;&amp; OPEN_PROCUREMENT_LIMIT.matcher(quote).matches()) {</span>
+<span class="fc" id="L112">                int at = start + sentence.indexOf(quote);</span>
+<span class="fc" id="L113">                decisions.add(new SourceDecision(at, at + quote.length(), quote));</span>
+            }
+        }
+<span class="fc" id="L116">        return List.copyOf(decisions);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

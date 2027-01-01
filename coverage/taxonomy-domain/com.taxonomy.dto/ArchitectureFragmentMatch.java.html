@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureFragmentMatch.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">ArchitectureFragmentMatch.java</span></div><h1>ArchitectureFragmentMatch.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.net.URI;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+
+/** Versioned review context. A match never establishes a requirement claim or a model connector. */
+public record ArchitectureFragmentMatch(String id, String version, Status status, List&lt;Role&gt; roles,
+        List&lt;Binding&gt; candidates, List&lt;CatalogueAnalysisPreview.Relationship&gt; recordedRelationships,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;Reference&gt; references,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;LocalizedText&gt; checks,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;LocalizedText&gt; questions,
+        @JsonInclude(JsonInclude.Include.NON_NULL) OrganizationFragmentUse localImplementation) {
+    public ArchitectureFragmentMatch(String id, String version, Status status, List&lt;Role&gt; roles,
+            List&lt;Binding&gt; candidates, List&lt;CatalogueAnalysisPreview.Relationship&gt; recordedRelationships,
+            List&lt;Reference&gt; references, List&lt;LocalizedText&gt; checks, List&lt;LocalizedText&gt; questions) {
+<span class="fc" id="L22">        this(id, version, status, roles, candidates, recordedRelationships, references, checks, questions, null);</span>
+<span class="fc" id="L23">    }</span>
+
+    public ArchitectureFragmentMatch(String id, String version, Status status, List&lt;Role&gt; roles,
+            List&lt;Binding&gt; candidates, List&lt;CatalogueAnalysisPreview.Relationship&gt; recordedRelationships) {
+<span class="fc" id="L27">        this(id, version, status, roles, candidates, recordedRelationships, List.of(), List.of(), List.of());</span>
+<span class="fc" id="L28">    }</span>
+    public static final String VERSION = &quot;c3-fragments-v7&quot;;
+    public static final String SERVICE_EDITION = &quot;c3-fragments-v6&quot;;
+    // Wire contracts must also work in modules that read historical records without a live catalogue.
+<span class="fc" id="L32">    private static final Set&lt;String&gt; QUESTION_ONLY = Set.of(&quot;trustServices&quot;, &quot;startupPrerequisites&quot;);</span>
+<span class="fc" id="L33">    private static final Set&lt;String&gt; SHARED_SERVICES = Set.of(&quot;dataStorage&quot;, &quot;nameResolution&quot;);</span>
+<span class="fc" id="L34">    private static final Set&lt;String&gt; BASE_SERVICES = plus(SHARED_SERVICES, Set.of(&quot;commonTime&quot;));</span>
+<span class="fc" id="L35">    private static final Set&lt;String&gt; SERVICE_ROLES = plus(BASE_SERVICES, plus(QUESTION_ONLY, Set.of(&quot;certificateValidation&quot;)));</span>
+<span class="fc" id="L36">    private static final Map&lt;String, Map&lt;String, Set&lt;String&gt;&gt;&gt; SERVICE_SCOPES = Map.of(</span>
+<span class="fc" id="L37">            SERVICE_EDITION, Map.of(&quot;CONTINUITY_ACCESS&quot;, BASE_SERVICES),</span>
+<span class="fc" id="L38">            VERSION, Map.of(&quot;CONTINUITY_ACCESS&quot;, SERVICE_ROLES, &quot;PROTECTED_COLLABORATION&quot;, SHARED_SERVICES));</span>
+
+    private static Set&lt;String&gt; plus(Set&lt;String&gt; first, Set&lt;String&gt; second) {
+<span class="fc" id="L41">        return java.util.stream.Stream.concat(first.stream(), second.stream())</span>
+<span class="fc" id="L42">                .collect(java.util.stream.Collectors.toUnmodifiableSet());</span>
+    }
+
+    public static Set&lt;String&gt; serviceRoles(String version, String fragment) {
+<span class="fc" id="L46">        return SERVICE_SCOPES.getOrDefault(version, Map.of()).getOrDefault(fragment, Set.of());</span>
+    }
+
+    public boolean supportsTechnicalProposals() {
+<span class="fc" id="L50">        return SERVICE_SCOPES.containsKey(version);</span>
+    }
+
+    private static boolean invalidService(String id, String version, Role role) {
+<span class="pc bpc" id="L54" title="2 of 6 branches missed.">        return SERVICE_ROLES.contains(role.id()) &amp;&amp; (role.required() || role.reviewRole() != null</span>
+<span class="pc bpc" id="L55" title="1 of 4 branches missed.">                || role.finding() != Finding.PRESENT || !serviceRoles(version, id).contains(role.id()));</span>
+    }
+<span class="fc" id="L57">    private static final Set&lt;String&gt; V1_IDS = Set.of(&quot;APPLICATION_DECISION&quot;, &quot;EVIDENCE_ASSIGNMENT&quot;, &quot;WAITLIST_OFFER&quot;);</span>
+<span class="fc" id="L58">    private static final Set&lt;String&gt; V2_IDS = Set.of(&quot;APPLICATION_DECISION&quot;, &quot;EVIDENCE_ASSIGNMENT&quot;, &quot;WAITLIST_OFFER&quot;, &quot;RESOURCE_BOOKING&quot;);</span>
+<span class="fc" id="L59">    private static final Set&lt;String&gt; V3_SOURCE_IDS = Set.of(&quot;ARCHIVE_TRANSFER&quot;, &quot;PROCUREMENT_AWARD&quot;, &quot;DATA_CATALOGUE&quot;, &quot;ATTRIBUTE_ACCESS_DECISION&quot;);</span>
+<span class="fc" id="L60">    private static final Set&lt;String&gt; V4_SOURCE_IDS = plus(V3_SOURCE_IDS, Set.of(&quot;BACKGROUND_JOB&quot;));</span>
+<span class="fc" id="L61">    public static final Set&lt;String&gt; SOURCE_IDS = plus(V4_SOURCE_IDS,</span>
+<span class="fc" id="L62">            Set.of(&quot;CONTINUITY_ACCESS&quot;, &quot;PROTECTED_COLLABORATION&quot;, &quot;SERVICE_RECOVERY&quot;));</span>
+<span class="fc" id="L63">    public static final Set&lt;String&gt; CURRENT_IDS = plus(V2_IDS, SOURCE_IDS);</span>
+
+    /** Paraphrased statement from an external publication, independently identified from requirement evidence. */
+    public record Reference(String role, String title, String edition, String locator, String url,
+            String statementDe, String statementEn) {
+<span class="fc" id="L68">        public Reference {</span>
+<span class="fc" id="L69">            if (java.util.stream.Stream.of(role, title, edition, locator, url, statementDe, statementEn)</span>
+<span class="pc bpc" id="L70" title="3 of 6 branches missed.">                    .anyMatch(text -&gt; text == null || text.isBlank()))</span>
+<span class="nc" id="L71">                throw new IllegalArgumentException(&quot;Incomplete architecture fragment publication citation&quot;);</span>
+<span class="fc" id="L72">            var uri = URI.create(url);</span>
+<span class="pc bpc" id="L73" title="3 of 6 branches missed.">            if (!&quot;https&quot;.equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null)</span>
+<span class="nc" id="L74">                throw new IllegalArgumentException(&quot;Invalid architecture fragment publication URL&quot;);</span>
+<span class="fc" id="L75">        }</span>
+    }
+
+    public record LocalizedText(String de, String en) {
+<span class="fc" id="L79">        public LocalizedText {</span>
+<span class="pc bpc" id="L80" title="4 of 8 branches missed.">            if (de == null || de.isBlank() || en == null || en.isBlank())</span>
+<span class="nc" id="L81">                throw new IllegalArgumentException(&quot;A review item needs both language versions&quot;);</span>
+<span class="fc" id="L82">        }</span>
+    }
+<span class="fc" id="L84">    public enum Status { SUGGESTED, INCOMPLETE, EXCLUDED, PROFILE_SUPPRESSED }</span>
+<span class="fc" id="L85">    public enum Finding { PRESENT, MISSING, NEGATED, UNRESOLVED }</span>
+    public record Role(String id, boolean required, Finding finding, SourceSpan evidence,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String reviewRole) {
+        public Role(String id, boolean required, Finding finding, SourceSpan evidence) {
+<span class="fc" id="L89">            this(id, required, finding, evidence, null);</span>
+<span class="fc" id="L90">        }</span>
+<span class="fc" id="L91">        public Role {</span>
+<span class="fc" id="L92">            Objects.requireNonNull(id);</span>
+<span class="fc" id="L93">            Objects.requireNonNull(finding);</span>
+<span class="pc bpc" id="L94" title="3 of 8 branches missed.">            if (reviewRole != null &amp;&amp; (reviewRole.isBlank() || evidence == null || finding != Finding.PRESENT))</span>
+<span class="nc" id="L95">                throw new IllegalArgumentException(&quot;A workflow step requires explicit source wording&quot;);</span>
+<span class="pc bpc" id="L96" title="1 of 6 branches missed.">            if ((finding == Finding.MISSING) != (evidence == null))</span>
+<span class="nc" id="L97">                throw new IllegalArgumentException(&quot;A fragment role needs its original wording&quot;);</span>
+<span class="fc" id="L98">        }</span>
+    }
+    public record Binding(String code, String uuid, String role,
+                          @JsonInclude(JsonInclude.Include.NON_EMPTY) String catalogueState) {
+        public Binding(String code, String uuid, String role) {
+<span class="fc" id="L103">            this(code, uuid, role, null);</span>
+<span class="fc" id="L104">        }</span>
+<span class="fc" id="L105">        public Binding {</span>
+<span class="fc" id="L106">            Objects.requireNonNull(code);</span>
+<span class="fc" id="L107">            Objects.requireNonNull(role);</span>
+<span class="fc" id="L108">            UUID.fromString(uuid);</span>
+<span class="fc" id="L109">        }</span>
+    }
+    /** Keep source workflow clauses in a partial export without leaking excluded catalogue endpoints. */
+    ArchitectureFragmentMatch selectWorkflow(Set&lt;String&gt; selectedCodes) {
+<span class="fc" id="L113">        var kept = candidates.stream().filter(b -&gt; selectedCodes.contains(b.code())).toList();</span>
+<span class="pc bnc" id="L114" title="All 2 branches missed.">        var edges = recordedRelationships.stream().filter(e -&gt; selectedCodes.contains(e.sourceCode())</span>
+<span class="pc bnc" id="L115" title="All 2 branches missed.">                &amp;&amp; selectedCodes.contains(e.targetCode())).toList();</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        boolean hasBinding = !kept.isEmpty();</span>
+<span class="pc bpc" id="L117" title="1 of 4 branches missed.">        return new ArchitectureFragmentMatch(id, version, !hasBinding &amp;&amp; status == Status.SUGGESTED ? Status.INCOMPLETE : status,</span>
+<span class="fc bfc" id="L118" title="All 4 branches covered.">                roles, kept, edges, hasBinding ? references : List.of(), hasBinding ? checks : List.of(),</span>
+<span class="fc bfc" id="L119" title="All 4 branches covered.">                hasBinding ? questions : List.of(), hasBinding ? localImplementation : null);</span>
+    }
+
+    public void requireSource(String original) {
+<span class="fc bfc" id="L123" title="All 6 branches covered.">        if (roles.stream().anyMatch(r -&gt; r.evidence() != null &amp;&amp; !r.evidence().matches(original)))</span>
+<span class="fc" id="L124">            throw new IllegalArgumentException(&quot;Fragment wording differs from the original requirement&quot;);</span>
+<span class="fc" id="L125">    }</span>
+
+<span class="fc" id="L127">    public ArchitectureFragmentMatch {</span>
+<span class="fc" id="L128">        Objects.requireNonNull(status);</span>
+<span class="fc bfc" id="L129" title="All 6 branches covered.">        boolean continuityEdition = VERSION.equals(version) || SERVICE_EDITION.equals(version) || &quot;c3-fragments-v5&quot;.equals(version);</span>
+<span class="pc bpc" id="L130" title="1 of 4 branches missed.">        boolean known = continuityEdition &amp;&amp; CURRENT_IDS.contains(id)</span>
+<span class="pc bpc" id="L131" title="1 of 6 branches missed.">                || &quot;c3-fragments-v4&quot;.equals(version) &amp;&amp; (V2_IDS.contains(id) || V4_SOURCE_IDS.contains(id))</span>
+<span class="pc bpc" id="L132" title="5 of 6 branches missed.">                || &quot;c3-fragments-v3&quot;.equals(version) &amp;&amp; (V2_IDS.contains(id) || V3_SOURCE_IDS.contains(id))</span>
+<span class="fc bfc" id="L133" title="All 4 branches covered.">                || &quot;c3-fragments-v2&quot;.equals(version) &amp;&amp; V2_IDS.contains(id)</span>
+<span class="fc bfc" id="L134" title="All 4 branches covered.">                || &quot;c3-administrative-fragments-v1&quot;.equals(version) &amp;&amp; V1_IDS.contains(id);</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">        if (!known)</span>
+<span class="fc" id="L136">            throw new IllegalArgumentException(&quot;Unknown architecture fragment definition&quot;);</span>
+<span class="fc" id="L137">        roles = List.copyOf(roles);</span>
+<span class="fc" id="L138">        candidates = List.copyOf(candidates);</span>
+<span class="fc" id="L139">        recordedRelationships = List.copyOf(recordedRelationships);</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        references = references == null ? List.of() : List.copyOf(references);</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        checks = checks == null ? List.of() : List.copyOf(checks);</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        questions = questions == null ? List.of() : List.copyOf(questions);</span>
+<span class="fc bfc" id="L143" title="All 4 branches covered.">        boolean workflowEdition = continuityEdition || &quot;c3-fragments-v4&quot;.equals(version);</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        if (roles.stream().anyMatch(r -&gt; invalidService(id, version, r))</span>
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">                || candidates.stream().anyMatch(b -&gt; QUESTION_ONLY.contains(b.role())))</span>
+<span class="fc" id="L146">            throw new IllegalArgumentException(&quot;Invalid operational service role for fragment edition&quot;);</span>
+<span class="pc bpc" id="L147" title="3 of 8 branches missed.">        if (localImplementation != null &amp;&amp; (!workflowEdition || status != Status.SUGGESTED || candidates.isEmpty()))</span>
+<span class="nc" id="L148">            throw new IllegalArgumentException(&quot;A local implementation requires a supported fragment with admitted candidates&quot;);</span>
+<span class="pc bpc" id="L149" title="1 of 4 branches missed.">        boolean sourceEdition = workflowEdition || &quot;c3-fragments-v3&quot;.equals(version);</span>
+<span class="pc bpc" id="L150" title="2 of 6 branches missed.">        if (!workflowEdition &amp;&amp; roles.stream().anyMatch(r -&gt; r.reviewRole() != null))</span>
+<span class="nc" id="L151">            throw new IllegalArgumentException(&quot;Historical roles do not carry source workflow steps&quot;);</span>
+<span class="pc bpc" id="L152" title="3 of 6 branches missed.">        if (!sourceEdition &amp;&amp; candidates.stream().anyMatch(b -&gt; b.catalogueState() != null))</span>
+<span class="nc" id="L153">            throw new IllegalArgumentException(&quot;Historical fragment bindings do not carry a catalogue state&quot;);</span>
+<span class="pc bpc" id="L154" title="2 of 6 branches missed.">        if (!references.isEmpty() || !checks.isEmpty() || !questions.isEmpty()) {</span>
+<span class="pc bpc" id="L155" title="3 of 8 branches missed.">            if (!sourceEdition || !SOURCE_IDS.contains(id) || (status != Status.SUGGESTED &amp;&amp; status != Status.INCOMPLETE)</span>
+<span class="pc bpc" id="L156" title="4 of 8 branches missed.">                    || references.isEmpty() || checks.isEmpty() || questions.isEmpty() || candidates.isEmpty())</span>
+<span class="nc" id="L157">                throw new IllegalArgumentException(&quot;Reference guidance requires a source-scoped fragment&quot;);</span>
+<span class="fc" id="L158">            var roleIds = roles.stream().map(Role::id).toList();</span>
+<span class="pc bpc" id="L159" title="2 of 4 branches missed.">            if (references.stream().anyMatch(reference -&gt; !roleIds.contains(reference.role())))</span>
+<span class="nc" id="L160">                throw new IllegalArgumentException(&quot;Reference assigned to an unknown fragment role&quot;);</span>
+        }
+<span class="fc" id="L162">        var roleIds = roles.stream().map(Role::id).toList();</span>
+<span class="pc bpc" id="L163" title="2 of 6 branches missed.">        if (roles.stream().anyMatch(r -&gt; r.reviewRole() != null &amp;&amp; !roleIds.contains(r.reviewRole())))</span>
+<span class="nc" id="L164">            throw new IllegalArgumentException(&quot;Workflow step without a catalogue review role&quot;);</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">        var supported = roles.stream().filter(r -&gt; r.finding() == Finding.PRESENT).map(Role::id).toList();</span>
+<span class="pc bpc" id="L166" title="2 of 4 branches missed.">        if (candidates.stream().anyMatch(c -&gt; !supported.contains(c.role())))</span>
+<span class="nc" id="L167">            throw new IllegalArgumentException(&quot;Unsubstantiated fragment candidate role&quot;);</span>
+<span class="fc" id="L168">        var codes = candidates.stream().map(Binding::code).toList();</span>
+<span class="pc bpc" id="L169" title="5 of 6 branches missed.">        if (recordedRelationships.stream().anyMatch(r -&gt; !codes.contains(r.sourceCode()) || !codes.contains(r.targetCode())))</span>
+<span class="nc" id="L170">            throw new IllegalArgumentException(&quot;Fragment relationship outside catalogue bindings&quot;);</span>
+<span class="fc" id="L171">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

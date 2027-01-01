@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ExplicitObligation.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">ExplicitObligation.java</span></div><h1>ExplicitObligation.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.util.regex.Pattern;
+
+/** Labelled lines or adjacent sentences with explicit order. Preserve UTF-16 offsets verbatim. */
+<span class="fc" id="L7">record ExplicitObligation(String actor, String role, String action, boolean linked) {</span>
+<span class="fc" id="L8">    private static final Pattern ORDER = Pattern.compile(&quot;(?iu)^(?:then|next|danach|anschließend|zuletzt)\\h*+:\\h*+&quot;);</span>
+<span class="fc" id="L9">    private static final Pattern PROSE = Pattern.compile(&quot;(?iuU)(?:(then|afterwards),?|danach|anschließend)\\h++(?=\\p{L})&quot;);</span>
+    private static final String NOUN = &quot;(?-i:\\p{Lu})[\\p{L}\\p{M}-]*+&quot;;
+<span class="fc" id="L11">    private static final Pattern SUBJECT = Pattern.compile(&quot;(?iuU)(?:(?:the|an?)\\h++\\p{L}[\\p{L}-]*+&quot;</span>
+            + &quot;|(?:der|die|das|eine?)\\h++&quot; + NOUN + &quot;|&quot; + NOUN + &quot;(?:\\h++&quot; + NOUN + &quot;)?)&quot;);
+    // Inversion places the actor after the modal. Require a clear noun boundary, never split a
+    // genitive or multi-word actor by counting tokens.
+<span class="fc" id="L15">    private static final Pattern INVERTED = Pattern.compile(&quot;(?iuU)(?:muss|müssen)\\h++((?:der|die|das)\\h++&quot; + NOUN</span>
+            + &quot;)\\h++((?:den|die|das|ein|eine|einen)\\h++&quot; + NOUN + &quot;\\h++(?-i:\\p{Ll}+(?:en|eln|ern)))&quot;);
+<span class="fc" id="L17">    private static final Pattern MODAL = Pattern.compile(&quot;(?iuU)\\b(?:must|shall|muss|müssen)\\b&quot;);</span>
+<span class="fc" id="L18">    private static final Pattern EXCLUDED = Pattern.compile(</span>
+            &quot;(?iuU)\\b(?:no|not|never|unless|if|when|while|provided|until|without|only|except|before|after&quot;
+            + &quot;|nicht|nie|niemals|ohne|kein\\w*|falls|wenn|sofern|solange|sobald|nur|außer|bevor|nachdem&quot;
+            + &quot;|bei|soweit|vorausgesetzt|niemand|nichts|werden|worden|sein|nobody|nothing|neither|be|been&quot;
+            + &quot;|oder|or|and|und|nor|weder|noch|but|aber|otherwise|sonst|darf|dürfen|may|should|soll|sollen)\\b&quot;);
+<span class="fc" id="L23">    private static final Pattern CONDITION = Pattern.compile(</span>
+            &quot;(?iuU)\\b(?:im\\h++falle?|im\\h++(?:notfall|ausfall|fehlerfall|bedarfsfall)|unter\\h++der\\h++bedingung|in\\h++case&quot;
+            + &quot;|as\\h++(?:needed|required)|on\\h++request|in\\h++the\\h++event)\\b&quot;);
+<span class="fc" id="L26">    private static final Pattern WORDS = Pattern.compile(&quot;[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} \\t-]*+&quot;);</span>
+
+    static ExplicitObligation parse(String text, boolean allowProseConnector) {
+<span class="pc bpc" id="L29" title="2 of 4 branches missed.">        if (text.isBlank() || text.length() &gt; 1200) return null;</span>
+<span class="fc" id="L30">        var prefix = ORDER.matcher(text);</span>
+<span class="fc" id="L31">        var connector = PROSE.matcher(text);</span>
+<span class="fc bfc" id="L32" title="All 4 branches covered.">        boolean prose = allowProseConnector &amp;&amp; connector.lookingAt();</span>
+<span class="fc bfc" id="L33" title="All 4 branches covered.">        int offset = prose ? connector.end() : prefix.find() ? prefix.end() : 0;</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        String line = text.substring(offset, text.endsWith(&quot;.&quot;) ? text.length() - 1 : text.length());</span>
+<span class="fc" id="L35">        var modal = MODAL.matcher(line);</span>
+<span class="fc bfc" id="L36" title="All 6 branches covered.">        if (!modal.find() || EXCLUDED.matcher(line).find() || CONDITION.matcher(line).find()) return null;</span>
+<span class="fc bfc" id="L37" title="All 4 branches covered.">        if (prose &amp;&amp; connector.group(1) == null) {</span>
+<span class="fc" id="L38">            var inverted = INVERTED.matcher(line);</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">            return inverted.matches() ? new ExplicitObligation(inverted.group(1), &quot;&quot;, inverted.group(2), true) : null;</span>
+        }
+<span class="pc bpc" id="L41" title="1 of 6 branches missed.">        if (prose &amp;&amp; !modal.group().equalsIgnoreCase(&quot;must&quot;) &amp;&amp; !modal.group().equalsIgnoreCase(&quot;shall&quot;)) return null;</span>
+<span class="fc" id="L42">        int left = modal.start(), right = modal.end();</span>
+<span class="pc bpc" id="L43" title="2 of 6 branches missed.">        if (left == 0 || right == line.length() || !Character.isWhitespace(line.charAt(left - 1))</span>
+<span class="pc bpc" id="L44" title="2 of 4 branches missed.">                || !Character.isWhitespace(line.charAt(right)) || modal.find()) return null;</span>
+<span class="fc" id="L45">        String subject = line.substring(0, left).strip();</span>
+<span class="fc" id="L46">        String action = line.substring(right).strip();</span>
+<span class="fc" id="L47">        String role = &quot;&quot;;</span>
+<span class="fc" id="L48">        int at = subject.indexOf('(');</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (at &gt;= 0) {</span>
+<span class="pc bpc" id="L50" title="3 of 6 branches missed.">            if (at == 0 || !Character.isWhitespace(subject.charAt(at - 1)) || !subject.endsWith(&quot;)&quot;)) return null;</span>
+<span class="fc" id="L51">            role = subject.substring(at + 1, subject.length() - 1).strip();</span>
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">            if (!WORDS.matcher(role).matches()) return null;</span>
+<span class="fc" id="L53">            subject = subject.substring(0, at).strip();</span>
+        }
+<span class="fc bfc" id="L55" title="All 4 branches covered.">        if (!WORDS.matcher(subject).matches() || !WORDS.matcher(action).matches()) return null;</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        return new ExplicitObligation(subject, role, action, offset &gt; 0);</span>
+    }
+
+    /** A prose chain starts at a line boundary. Never restart inside a quote or a conditional. */
+    static boolean bounded(String original, SourceSpan span, String actor, boolean connected) {
+<span class="fc" id="L61">        int left = span.start(), right = span.end();</span>
+<span class="fc bfc" id="L62" title="All 6 branches covered.">        while (left &gt; 0 &amp;&amp; original.charAt(left - 1) != '\n' &amp;&amp; Character.isWhitespace(original.charAt(left - 1))) left--;</span>
+<span class="fc bfc" id="L63" title="All 6 branches covered.">        while (right &lt; original.length() &amp;&amp; original.charAt(right) != '\n' &amp;&amp; Character.isWhitespace(original.charAt(right))) right++;</span>
+<span class="fc bfc" id="L64" title="All 4 branches covered.">        boolean startsLine = left == 0 || original.charAt(left - 1) == '\n';</span>
+<span class="fc bfc" id="L65" title="All 4 branches covered.">        boolean endsLine = right == original.length() || original.charAt(right) == '\n';</span>
+<span class="fc" id="L66">        boolean prose = PROSE.matcher(span.exactText()).lookingAt();</span>
+        // An older saved first line may include a leading &quot;Then&quot; in the actor itself.
+<span class="pc bpc" id="L68" title="1 of 10 branches missed.">        if (startsLine &amp;&amp; endsLine) return !prose || !connected &amp;&amp; span.exactText().startsWith(actor);</span>
+<span class="fc bfc" id="L69" title="All 4 branches covered.">        if (!SUBJECT.matcher(actor).matches() || ORDER.matcher(span.exactText()).find()) return false;</span>
+<span class="pc bpc" id="L70" title="1 of 4 branches missed.">        if (startsLine &amp;&amp; prose) return false;</span>
+<span class="fc bfc" id="L71" title="All 6 branches covered.">        if (!startsLine &amp;&amp; !(prose &amp;&amp; connected)) return false;</span>
+<span class="pc bpc" id="L72" title="2 of 6 branches missed.">        return endsLine || span.exactText().endsWith(&quot;.&quot;) &amp;&amp; right &gt; span.end()</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">                &amp;&amp; PROSE.matcher(original).region(right, original.length()).lookingAt();</span>
+    }
+
+    static boolean adjacent(String original, SourceSpan from, SourceSpan to) {
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">        if (from.end() &gt;= to.start()) return false;</span>
+<span class="fc" id="L78">        String separator = original.substring(from.end(), to.start());</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (!separator.isBlank()) return false;</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        if (PROSE.matcher(to.exactText()).lookingAt())</span>
+<span class="pc bpc" id="L81" title="2 of 8 branches missed.">            return from.exactText().endsWith(&quot;.&quot;) &amp;&amp; separator.chars().allMatch(c -&gt; c == ' ' || c == '\t');</span>
+<span class="pc bpc" id="L82" title="1 of 4 branches missed.">        return separator.indexOf('\n') &gt;= 0 &amp;&amp; separator.indexOf('\n') == separator.lastIndexOf('\n');</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

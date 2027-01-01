@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DeferredDesignChoice.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">DeferredDesignChoice.java</span></div><h1>DeferredDesignChoice.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import java.text.BreakIterator;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/** An explicit, standalone deferral can be reported without using it to choose a catalogue element. */
+public final class DeferredDesignChoice {
+    private DeferredDesignChoice() {}
+
+    private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+<span class="fc" id="L12">    private static final Pattern MARKER = Pattern.compile(&quot;offen|ungeklärt|festgelegt|später|open|undecided|chosen|selected|specified&quot;, FLAGS);</span>
+    private static final String WORD = &quot;[\\p{L}\\p{M}-]++&quot;;
+    // Keep both the subject and the predicate narrow. A physical opening, a duty to choose,
+    // an independent action or a conditional clause must still reach catalogue retrieval.
+<span class="fc" id="L16">    private static final Pattern GERMAN = Pattern.compile(</span>
+            &quot;(?:(?:der|die|das|ein|eine)\\s+)?&quot;
+            + &quot;(?:[\\p{L}-]*format|(?:benachrichtigungs|zustell|versand|übermittlungs|übertragungs)weg|versandart)&quot;
+            + &quot;(?:\\s+(?:für|der|des|zur|zum)\\s+(?:(?:die|den|das|eine|einen|ein)\\s+)?&quot; + WORD + &quot;){0,2}&quot;
+            + &quot;\\s+(?:(?:ist|bleibt)\\s+(?:noch offen|(?:noch )?ungeklärt|(?:noch )?nicht festgelegt)&quot;
+            + &quot;|wird (?:erst )?später (?:gewählt|ausgewählt|festgelegt))[.!]?&quot;, FLAGS);
+<span class="fc" id="L22">    private static final Pattern ENGLISH = Pattern.compile(</span>
+            &quot;(?:the |a )?(?:(?:delivery|notification|publication|file|export|output) (?:format|method|channel))&quot;
+            + &quot;(?: (?:for|of) (?:the |a |an )?&quot; + WORD + &quot;){0,2}&quot;
+            + &quot; (?:(?:is|remains) (?:still )?undecided|(?:is |has )?not (?:yet )?(?:been )?(?:chosen|selected|specified)&quot;
+            + &quot;|will be (?:chosen|selected|specified) later)[.!]?&quot;, FLAGS);
+
+    static boolean matches(String sentence) {
+<span class="fc" id="L29">        String wording = sentence.strip();</span>
+<span class="fc bfc" id="L30" title="All 4 branches covered.">        return GERMAN.matcher(wording).matches() || ENGLISH.matcher(wording).matches();</span>
+    }
+
+    /** Preserve exact substantive wording; original text and offsets are retained separately by the caller. */
+    public static String catalogueWording(String original) {
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">        if (original == null) return &quot;&quot;;</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        if (!MARKER.matcher(original).find()) return original;</span>
+<span class="fc" id="L37">        var sentences = BreakIterator.getSentenceInstance(Locale.ROOT);</span>
+<span class="fc" id="L38">        sentences.setText(original);</span>
+<span class="fc" id="L39">        StringBuilder retained = null;</span>
+<span class="fc" id="L40">        int copied = 0;</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        for (int start = sentences.first(), end = sentences.next(); end != BreakIterator.DONE; start = end, end = sentences.next()) {</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">            if (matches(original.substring(start, end))) {</span>
+<span class="pc bpc" id="L43" title="1 of 2 branches missed.">                if (retained == null) retained = new StringBuilder(original.length());</span>
+<span class="fc" id="L44">                retained.append(original, copied, start);</span>
+<span class="fc" id="L45">                copied = end;</span>
+            }
+        }
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        return retained == null ? original : retained.append(original, copied, original.length()).toString().strip();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureBuildingBlocks.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-dsl</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dsl.command</a> &gt; <span class="el_source">ArchitectureBuildingBlocks.java</span></div><h1>ArchitectureBuildingBlocks.java</h1><pre class="source lang-java linenums">package com.taxonomy.dsl.command;
+
+import com.taxonomy.dsl.command.ArchitectureCommand.*;
+import com.taxonomy.dsl.ast.BlockAst;
+import com.taxonomy.dsl.ast.DocumentAst;
+import com.taxonomy.dsl.ast.PropertyAst;
+import com.taxonomy.dsl.serializer.TaxDslSerializer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.*;
+
+/** Versioned, explicitly selected architecture graphs and their reviewed installations. */
+public final class ArchitectureBuildingBlocks {
+    private ArchitectureBuildingBlocks() {}
+    static final String KIND = &quot;x-building-block-kind&quot;;
+    static final String DEFINITION = &quot;definition-v1&quot;;
+    static final String INSTANCE = &quot;instance-v1&quot;;
+    static final String ID = &quot;x-block-id&quot;;
+    static final String VERSION = &quot;x-block-version&quot;;
+    static final String DIGEST = &quot;x-block-digest&quot;;
+    static final String GRAPH = &quot;x-block-graph&quot;;
+    static final String INTERFACES = &quot;x-block-interfaces&quot;;
+    static final String RELATIONS = &quot;x-block-relations&quot;;
+    static final String BINDINGS = &quot;x-block-bindings&quot;;
+    static final String INTERFACE_CONTRACTS = &quot;x-block-interface-contracts&quot;;
+    static final String ELEMENT_IDS = &quot;x-block-element-ids&quot;;
+    static final String BASELINE = &quot;x-block-baseline&quot;;
+    static final String OWNED = &quot;x-block-owned&quot;;
+    static final String REPOSITORY = &quot;x-block-source-repository&quot;;
+    static final String BRANCH = &quot;x-block-source-branch&quot;;
+    static final String COMMIT = &quot;x-block-source-commit&quot;;
+    static final String INSTANCE_ID = &quot;x-block-instance&quot;;
+    static final int MAX_ELEMENTS = 256;
+    static final int MAX_RELATIONS = 1024;
+    static final int MAX_GRAPH_CHARS = 1024 * 1024;
+
+    public record Definition(String blockId, String version, String title, String description,
+                             List&lt;String&gt; elementIds, List&lt;RelationKey&gt; relations, Set&lt;String&gt; interfaceElementIds) {
+<span class="fc" id="L40">        public Definition {</span>
+<span class="fc" id="L41">            identifier(blockId, 80); identifier(version, 64); text(title, 8000, false); text(description, 8000, true);</span>
+<span class="fc" id="L42">            elementIds = List.copyOf(elementIds); relations = List.copyOf(relations); interfaceElementIds = Set.copyOf(interfaceElementIds);</span>
+<span class="pc bpc" id="L43" title="3 of 6 branches missed.">            if (elementIds.isEmpty() || elementIds.size() &gt; MAX_ELEMENTS || relations.size() &gt; MAX_RELATIONS)</span>
+<span class="nc" id="L44">                throw problem(&quot;BLOCK_LIMIT&quot;, &quot;Select 1–256 elements and at most 1024 relationships&quot;);</span>
+<span class="pc bpc" id="L45" title="2 of 4 branches missed.">            if (new HashSet&lt;&gt;(elementIds).size() != elementIds.size() || new HashSet&lt;&gt;(relations).size() != relations.size())</span>
+<span class="nc" id="L46">                throw problem(&quot;BLOCK_DUPLICATE_MEMBER&quot;, &quot;Select each element and relationship once&quot;);</span>
+<span class="fc" id="L47">            elementIds.forEach(id -&gt; identifier(id, 128));</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">            if (!new HashSet&lt;&gt;(elementIds).containsAll(interfaceElementIds))</span>
+<span class="nc" id="L49">                throw problem(&quot;BLOCK_INTERFACE_BINDINGS&quot;, &quot;Interfaces must belong to the selected graph&quot;);</span>
+<span class="fc" id="L50">        }</span>
+    }
+    public record Published(String blockId, String version, String title, String description, String graphDsl,
+                            Set&lt;String&gt; interfaceElementIds, String digest) {
+<span class="fc" id="L54">        public Published {</span>
+<span class="fc" id="L55">            identifier(blockId, 80); identifier(version, 64); text(title, 8000, false); text(description, 8000, true);</span>
+<span class="fc" id="L56">            interfaceElementIds = Set.copyOf(interfaceElementIds);</span>
+<span class="fc" id="L57">            BuildingBlockPublication.graph(graphDsl, interfaceElementIds);</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">            if (!publicationDigest(blockId, version, title, description, graphDsl, interfaceElementIds).equals(digest))</span>
+<span class="fc" id="L59">                throw problem(&quot;BLOCK_DIGEST_MISMATCH&quot;, &quot;Published graph or metadata differs from its recorded digest&quot;);</span>
+<span class="fc" id="L60">        }</span>
+    }
+    public record SourcePin(String repositoryId, String branch, String commit, String blockId, String version, String digest) {
+<span class="fc" id="L63">        public SourcePin {</span>
+<span class="fc" id="L64">            routing(repositoryId); routing(branch); identifier(blockId, 80); identifier(version, 64);</span>
+<span class="pc bpc" id="L65" title="4 of 8 branches missed.">            if (commit == null || !commit.matches(&quot;[0-9a-f]{40}&quot;) || digest == null || !digest.matches(&quot;[0-9a-f]{64}&quot;))</span>
+<span class="nc" id="L66">                throw problem(&quot;BLOCK_SOURCE_MISMATCH&quot;, &quot;An exact source commit and publication digest are required&quot;);</span>
+<span class="fc" id="L67">        }</span>
+    }
+    public record Installation(String instanceId, SourcePin source, Map&lt;String, String&gt; interfaceBindings,
+                               Map&lt;String, String&gt; elementIds) {
+<span class="fc" id="L71">        public Installation {</span>
+<span class="fc" id="L72">            identifier(instanceId, 64); Objects.requireNonNull(source);</span>
+<span class="fc" id="L73">            interfaceBindings = Map.copyOf(interfaceBindings); elementIds = Map.copyOf(elementIds);</span>
+<span class="fc" id="L74">        }</span>
+    }
+<span class="fc" id="L76">    public enum Policy { PREFER, REQUIRE, EXCLUDE }</span>
+<span class="fc" id="L77">    public record PolicyDecision(String targetOrganizationId, String ruleOrganizationId, String repositoryId,</span>
+                                 String blockId, Policy mode) {}
+    public record Requirement(PolicyDecision policy, boolean fulfilled, List&lt;String&gt; instanceIds) {
+<span class="fc" id="L80">        public Requirement { instanceIds = List.copyOf(instanceIds); }</span>
+    }
+
+    public static List&lt;Published&gt; publications(String source) {
+<span class="fc" id="L84">        return ArchitectureSemanticPatch.index(source).values().stream().filter(view -&gt; DEFINITION.equals(view.property(KIND)))</span>
+<span class="fc" id="L85">                .map(BuildingBlockPublication::read).sorted(Comparator.comparing(Published::blockId).thenComparing(Published::version)).toList();</span>
+    }
+    public static Published publication(String source, String blockId, String version) {
+<span class="fc" id="L88">        var view = ArchitectureSemanticPatch.index(source).get(&quot;view:&quot; + definitionViewId(blockId, version));</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        if (view == null) throw problem(&quot;BUILDING_BLOCK_NOT_FOUND&quot;, &quot;The selected published block version is unavailable&quot;);</span>
+<span class="fc" id="L90">        return BuildingBlockPublication.read(view);</span>
+    }
+    public static List&lt;Installation&gt; installations(String source) {
+<span class="fc" id="L93">        return ArchitectureSemanticPatch.index(source).values().stream().filter(view -&gt; INSTANCE.equals(view.property(KIND)))</span>
+<span class="fc" id="L94">                .map(BuildingBlockInstallation::read).sorted(Comparator.comparing(Installation::instanceId)).toList();</span>
+    }
+<span class="fc" id="L96">    public static List&lt;PolicyDecision&gt; policies(String source) { return BuildingBlockPolicies.resolve(source); }</span>
+    public static List&lt;Requirement&gt; obligations(String source) {
+<span class="fc" id="L98">        var installed = installations(source);</span>
+<span class="fc" id="L99">        var blocks = ArchitectureSemanticPatch.index(source);</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        return policies(source).stream().filter(rule -&gt; rule.mode() != Policy.PREFER).map(rule -&gt; {</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">            var matches = installed.stream().filter(instance -&gt; instance.source().repositoryId().equals(rule.repositoryId())</span>
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">                    &amp;&amp; instance.source().blockId().equals(rule.blockId())).toList();</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">            boolean fulfilled = rule.mode() == Policy.EXCLUDE ? matches.isEmpty()</span>
+<span class="fc" id="L104">                    : matches.stream().anyMatch(instance -&gt; BuildingBlockInstallation.unchanged(blocks,</span>
+<span class="fc" id="L105">                            blocks.get(&quot;view:&quot; + instanceViewId(instance.instanceId()))));</span>
+<span class="fc" id="L106">            return new Requirement(rule, fulfilled, matches.stream().map(Installation::instanceId).toList());</span>
+<span class="fc" id="L107">        }).toList();</span>
+    }
+<span class="fc" id="L109">    public static String instanceViewId(String instanceId) { identifier(instanceId, 64); return &quot;block-instance-&quot; + instanceId; }</span>
+    public static String definitionViewId(String blockId, String version) {
+<span class="fc" id="L111">        identifier(blockId, 80); identifier(version, 64);</span>
+<span class="fc" id="L112">        return &quot;block-definition-&quot; + hash(blockId + &quot;\n&quot; + version).substring(0, 40);</span>
+    }
+    /** Null denotes an ordinary induced view; an empty string is an explicitly empty relationship selection. */
+    public static String recordedRelationMembers(com.taxonomy.dsl.model.ArchitectureView view) {
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">        if (view == null) return null;</span>
+<span class="fc" id="L117">        var properties = view.getExtensions();</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        if (!Set.of(DEFINITION, INSTANCE).contains(properties.getOrDefault(KIND, &quot;&quot;))) return null;</span>
+<span class="fc" id="L119">        String selection = properties.get(RELATIONS);</span>
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">        if (selection == null) throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Building block view lacks its relationship selection&quot;);</span>
+<span class="fc" id="L121">        lines(selection);</span>
+<span class="fc" id="L122">        return selection;</span>
+    }
+    static String publish(ArchitectureDslCommands commands, String source, PublishBuildingBlock command) {
+<span class="fc" id="L125">        return BuildingBlockPublication.publish(commands, source, command.definition());</span>
+    }
+    static String adopt(ArchitectureDslCommands commands, String source, AdoptBuildingBlock command) {
+<span class="fc" id="L128">        return BuildingBlockInstallation.adopt(commands, source, command);</span>
+    }
+    static String policy(ArchitectureDslCommands commands, String source, SetBuildingBlockPolicy command) {
+<span class="fc" id="L131">        return BuildingBlockPolicies.store(commands, source, command);</span>
+    }
+
+    /** Imported manifests are validated independently of their current member contents. Local edits remain allowed. */
+    static void validate(String source) {
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        for (var block : ArchitectureSemanticPatch.index(source).values()) {</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">            if (block.property(KIND) == null) continue;</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">            if (DEFINITION.equals(block.property(KIND))) BuildingBlockPublication.read(block);</span>
+<span class="pc bpc" id="L139" title="1 of 2 branches missed.">            else if (INSTANCE.equals(block.property(KIND))) BuildingBlockInstallation.read(block);</span>
+<span class="nc" id="L140">            else throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Unknown building block manifest format&quot;);</span>
+<span class="fc" id="L141">        }</span>
+<span class="fc" id="L142">        BuildingBlockPolicies.validate(source);</span>
+<span class="fc" id="L143">    }</span>
+
+    static boolean ownsView(ArchitectureSemanticPatch.BlockChange change) {
+<span class="fc bfc" id="L146" title="All 2 branches covered.">        String text = change.after() == null ? change.before() : change.after();</span>
+<span class="fc" id="L147">        var block = ArchitectureSemanticPatch.index(text).get(change.id());</span>
+<span class="pc bpc" id="L148" title="1 of 6 branches missed.">        if (block == null || !&quot;view&quot;.equals(block.getKind()) || block.property(KIND) == null) return false;</span>
+<span class="pc bpc" id="L149" title="1 of 2 branches missed.">        if (DEFINITION.equals(block.property(KIND))) BuildingBlockPublication.read(block);</span>
+<span class="pc bpc" id="L150" title="1 of 2 branches missed.">        else if (INSTANCE.equals(block.property(KIND))) BuildingBlockInstallation.read(block);</span>
+<span class="nc" id="L151">        else return false;</span>
+<span class="fc" id="L152">        return true;</span>
+    }
+
+    static Set&lt;String&gt; relationMembers(BlockAst block) {
+<span class="fc bfc" id="L156" title="All 4 branches covered.">        if (!INSTANCE.equals(block.property(KIND)) &amp;&amp; !DEFINITION.equals(block.property(KIND))) return Set.of();</span>
+<span class="fc" id="L157">        return lines(block.property(RELATIONS));</span>
+    }
+
+    static String publicationDigest(String id, String version, String title, String description, String graph, Set&lt;String&gt; interfaces) {
+<span class="fc" id="L161">        var parts = new ArrayList&lt;&gt;(List.of(id, version, title, description, graph));</span>
+<span class="fc" id="L162">        parts.addAll(interfaces.stream().sorted().toList());</span>
+<span class="fc" id="L163">        return fingerprint(parts);</span>
+    }
+    /** Length-delimited fields are also used by the durable editor command fingerprint. */
+    public static String fingerprint(List&lt;String&gt; fields) {
+<span class="fc" id="L167">        var value = new StringBuilder();</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">        for (String field : fields) {</span>
+<span class="pc bpc" id="L169" title="1 of 2 branches missed.">            if (field == null) value.append(&quot;-1:&quot;);</span>
+<span class="fc" id="L170">            else value.append(field.length()).append(':').append(field);</span>
+<span class="fc" id="L171">        }</span>
+<span class="fc" id="L172">        return hash(value.toString());</span>
+    }
+    static String hash(String value) {
+<span class="fc" id="L175">        try { return HexFormat.of().formatHex(MessageDigest.getInstance(&quot;SHA-256&quot;).digest(value.getBytes(StandardCharsets.UTF_8))); }</span>
+<span class="nc" id="L176">        catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }</span>
+    }
+<span class="fc" id="L178">    static String canonical(BlockAst block) { return new TaxDslSerializer().serialize(new DocumentAst(null, List.of(block))); }</span>
+    static Map&lt;String, String&gt; properties(BlockAst block) {
+<span class="fc" id="L180">        var result = new TreeMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        for (var property : block.getProperties()) {</span>
+<span class="pc bpc" id="L182" title="1 of 4 branches missed.">            if (&quot;include&quot;.equals(property.key()) &amp;&amp; &quot;view&quot;.equals(block.getKind())) continue;</span>
+<span class="pc bpc" id="L183" title="1 of 2 branches missed.">            if (result.putIfAbsent(property.key(), property.value()) != null)</span>
+<span class="nc" id="L184">                throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Ambiguous properties on a building block member&quot;);</span>
+<span class="fc" id="L185">        }</span>
+<span class="fc" id="L186">        return result;</span>
+    }
+    static BlockAst view(String id, Collection&lt;String&gt; members, Map&lt;String, String&gt; fields) {
+<span class="fc" id="L189">        var values = new ArrayList&lt;PropertyAst&gt;();</span>
+<span class="fc" id="L190">        members.stream().sorted().forEach(member -&gt; values.add(new PropertyAst(&quot;include&quot;, member, null)));</span>
+<span class="fc" id="L191">        new TreeMap&lt;&gt;(fields).forEach((key, value) -&gt; values.add(new PropertyAst(key, value, null)));</span>
+<span class="fc" id="L192">        return new BlockAst(&quot;view&quot;, List.of(id), values, List.of(), fields, null);</span>
+    }
+    static void requireView(BlockAst view, String expectedKind, String expectedId) {
+<span class="pc bpc" id="L195" title="2 of 4 branches missed.">        if (!&quot;view&quot;.equals(view.getKind()) || !view.getHeaderTokens().equals(List.of(expectedId))</span>
+<span class="pc bpc" id="L196" title="2 of 4 branches missed.">                || !expectedKind.equals(view.property(KIND)) || !view.getChildren().isEmpty())</span>
+<span class="nc" id="L197">            throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Invalid building block manifest identity&quot;);</span>
+<span class="fc" id="L198">        properties(view);</span>
+<span class="fc" id="L199">    }</span>
+    static Set&lt;String&gt; lines(String value) {
+<span class="pc bpc" id="L201" title="1 of 4 branches missed.">        if (value == null || value.isEmpty()) return Set.of();</span>
+<span class="fc" id="L202">        var list = Arrays.asList(value.split(&quot;\n&quot;, -1));</span>
+<span class="pc bpc" id="L203" title="2 of 4 branches missed.">        if (list.size() &gt; MAX_ELEMENTS + MAX_RELATIONS || list.stream().anyMatch(String::isEmpty)</span>
+<span class="pc bpc" id="L204" title="1 of 2 branches missed.">                || new HashSet&lt;&gt;(list).size() != list.size()) throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Invalid manifest members&quot;);</span>
+<span class="fc" id="L205">        return Set.copyOf(list);</span>
+    }
+<span class="fc" id="L207">    static String lines(Collection&lt;String&gt; values) { return String.join(&quot;\n&quot;, values.stream().sorted().toList()); }</span>
+    static String encodeMap(Map&lt;String, String&gt; values) {
+<span class="fc" id="L209">        return String.join(&quot;\n&quot;, new TreeMap&lt;&gt;(values).entrySet().stream().map(entry -&gt; entry.getKey() + &quot;=&quot; + entry.getValue()).toList());</span>
+    }
+    static Map&lt;String, String&gt; decodeMap(String value) {
+<span class="fc" id="L212">        var result = new TreeMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        for (String entry : lines(value)) {</span>
+<span class="fc" id="L214">            int split = entry.indexOf('=');</span>
+<span class="pc bpc" id="L215" title="3 of 6 branches missed.">            if (split &lt;= 0 || split == entry.length() - 1 || result.putIfAbsent(entry.substring(0, split), entry.substring(split + 1)) != null)</span>
+<span class="nc" id="L216">                throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Invalid manifest mapping&quot;);</span>
+<span class="fc" id="L217">        }</span>
+<span class="fc" id="L218">        return result;</span>
+    }
+    static void identifier(String value, int maxLength) {
+<span class="pc bpc" id="L221" title="3 of 6 branches missed.">        if (value == null || value.length() &gt; maxLength || !value.matches(&quot;[A-Za-z0-9][A-Za-z0-9_.-]*&quot;))</span>
+<span class="nc" id="L222">            throw problem(&quot;INVALID_BLOCK_ID&quot;, &quot;Building block identities must be bounded DSL identifiers&quot;);</span>
+<span class="fc" id="L223">    }</span>
+    static void routing(String value) {
+<span class="fc" id="L225">        text(value, 255, false);</span>
+<span class="pc bpc" id="L226" title="1 of 2 branches missed.">        if (value.chars().anyMatch(Character::isISOControl)) throw problem(&quot;BLOCK_SOURCE_MISMATCH&quot;, &quot;Invalid source routing identity&quot;);</span>
+<span class="fc" id="L227">    }</span>
+    static void text(String value, int limit, boolean emptyAllowed) {
+<span class="pc bpc" id="L229" title="3 of 8 branches missed.">        if (value == null || value.length() &gt; limit || !emptyAllowed &amp;&amp; value.isBlank())</span>
+<span class="nc" id="L230">            throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;A bounded building block value is required&quot;);</span>
+<span class="fc" id="L231">        SnapshotEvidence.requireUtf8(value);</span>
+<span class="fc" id="L232">    }</span>
+    static ArchitectureDslCommands.CommandProblem problem(String code, String message) {
+<span class="fc" id="L234">        return new ArchitectureDslCommands.CommandProblem(code, &quot;buildingBlock&quot;, message, List.of());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

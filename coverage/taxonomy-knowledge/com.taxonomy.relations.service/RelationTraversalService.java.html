@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RelationTraversalService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.relations.service</a> &gt; <span class="el_source">RelationTraversalService.java</span></div><h1>RelationTraversalService.java</h1><pre class="source lang-java linenums">package com.taxonomy.relations.service;
+
+import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.catalog.model.TaxonomyRelation;
+import com.taxonomy.catalog.repository.TaxonomyRelationRepository;
+import com.taxonomy.catalog.service.TaxonomyRelationService;
+import com.taxonomy.catalog.snapshot.FrozenCatalogueContext;
+import com.taxonomy.dto.TaxonomyRelationDto;
+import com.taxonomy.dsl.model.TaxonomyRootTypes;
+import com.taxonomy.model.RelationType;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * Loads and filters traversable relations for the architecture view.
+ * Only whitelisted relation types are returned.
+ *
+ * &lt;p&gt;Hierarchy-aware: when a leaf node (e.g. &quot;CO-1023&quot;) has no direct
+ * relations, the service also returns relations defined for its root
+ * code (&quot;CO&quot;). This ensures leaf-level anchors inherit the architecture
+ * relations seeded at the root level.&lt;/p&gt;
+ */
+@Service
+public class RelationTraversalService {
+
+    /** Relation types allowed for propagation in their canonical traversal order. */
+<span class="fc" id="L33">    static final List&lt;RelationType&gt; WHITELISTED_TYPES = List.of(</span>
+            RelationType.SUPPORTS,
+            RelationType.REALIZES,
+            RelationType.USES,
+            RelationType.FULFILLS,
+            RelationType.DEPENDS_ON
+    );
+
+<span class="fc" id="L41">    private static final Map&lt;RelationType, Integer&gt; RELATION_TYPE_ORDER = Map.of(</span>
+<span class="fc" id="L42">            RelationType.SUPPORTS, 10,</span>
+<span class="fc" id="L43">            RelationType.REALIZES, 20,</span>
+<span class="fc" id="L44">            RelationType.USES, 30,</span>
+<span class="fc" id="L45">            RelationType.FULFILLS, 40,</span>
+<span class="fc" id="L46">            RelationType.DEPENDS_ON, 50);</span>
+
+    /**
+     * Canonical architectural layer order used only as a deterministic tie breaker.
+     * Values are intentionally distinct even where diagram layers are visually shared.
+     */
+<span class="fc" id="L52">    private static final Map&lt;String, Integer&gt; ROOT_ORDER = Map.of(</span>
+<span class="fc" id="L53">            &quot;CP&quot;, 10,</span>
+<span class="fc" id="L54">            &quot;BP&quot;, 20,</span>
+<span class="fc" id="L55">            &quot;BR&quot;, 21,</span>
+<span class="fc" id="L56">            &quot;CR&quot;, 30,</span>
+<span class="fc" id="L57">            &quot;CI&quot;, 31,</span>
+<span class="fc" id="L58">            &quot;UA&quot;, 40,</span>
+<span class="fc" id="L59">            &quot;IP&quot;, 50,</span>
+<span class="fc" id="L60">            &quot;CO&quot;, 60);</span>
+
+    /**
+     * Total semantic ordering independent of database plans and generated row IDs.
+     *
+     * &lt;p&gt;Equal propagation paths can otherwise make the selected explanation and
+     * derived impact-edge order depend on the database's physical scan order. IDs
+     * are retained only as a final tie breaker for genuinely duplicate in-memory
+     * objects, not as the architecture semantics.&lt;/p&gt;
+     */
+<span class="fc" id="L70">    private static final Comparator&lt;TaxonomyRelation&gt; RELATION_ORDER = Comparator</span>
+<span class="fc" id="L71">            .comparingInt((TaxonomyRelation relation) -&gt;</span>
+<span class="fc" id="L72">                    RELATION_TYPE_ORDER.getOrDefault(relation.getRelationType(), Integer.MAX_VALUE))</span>
+<span class="fc" id="L73">            .thenComparingInt(relation -&gt; rootOrder(sourceCode(relation)))</span>
+<span class="fc" id="L74">            .thenComparingInt(relation -&gt; rootOrder(targetCode(relation)))</span>
+<span class="fc" id="L75">            .thenComparing(RelationTraversalService::sourceCode,</span>
+<span class="fc" id="L76">                    Comparator.nullsLast(Comparator.naturalOrder()))</span>
+<span class="fc" id="L77">            .thenComparing(RelationTraversalService::targetCode,</span>
+<span class="fc" id="L78">                    Comparator.nullsLast(Comparator.naturalOrder()))</span>
+<span class="fc" id="L79">            .thenComparing(TaxonomyRelation::getId,</span>
+<span class="fc" id="L80">                    Comparator.nullsLast(Comparator.naturalOrder()));</span>
+
+    private final TaxonomyRelationRepository relationRepository;
+    private final TaxonomyRelationService relationService;
+
+    /** The target reached from the queried node; the DTO keeps its stored orientation. */
+<span class="fc" id="L86">    public record TraversalEdge(TaxonomyRelationDto relation, String targetCode) { }</span>
+
+    public RelationTraversalService(TaxonomyRelationRepository relationRepository,
+<span class="fc" id="L89">                                    TaxonomyRelationService relationService) {</span>
+<span class="fc" id="L90">        this.relationRepository = relationRepository;</span>
+<span class="fc" id="L91">        this.relationService = relationService;</span>
+<span class="fc" id="L92">    }</span>
+
+    /**
+     * Returns all traversable relations for a given node code,
+     * considering both outgoing and incoming (for bidirectional) relations
+     * filtered to the whitelisted types.
+     *
+     * &lt;p&gt;If the node is a leaf code (e.g. &quot;CO-1023&quot;) with no direct relations,
+     * also includes relations from its taxonomy root code (&quot;CO&quot;).&lt;/p&gt;
+     */
+    @Transactional(readOnly = true)
+    public List&lt;TaxonomyRelationDto&gt; getTraversableRelations(String nodeCode) {
+<span class="fc" id="L104">        return getTraversalEdges(nodeCode).stream().map(TraversalEdge::relation)</span>
+<span class="fc" id="L105">                .collect(Collectors.toCollection(ArrayList::new));</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;TraversalEdge&gt; getTraversalEdges(String nodeCode) {
+<span class="fc" id="L110">        List&lt;TraversalEdge&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L111">        addRelationsFor(nodeCode, result);</span>
+
+        // Hierarchy fallback: also include root-level relations for leaf nodes
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (result.isEmpty()) {</span>
+<span class="fc" id="L115">            String rootCode = traversalRoot(nodeCode);</span>
+<span class="pc bpc" id="L116" title="1 of 4 branches missed.">            if (rootCode != null &amp;&amp; !rootCode.equals(nodeCode)) {</span>
+<span class="fc" id="L117">                addRelationsFor(rootCode, result);</span>
+            }
+        }
+
+<span class="fc" id="L121">        return result;</span>
+    }
+
+    /** Returns all relations of the whitelisted types in canonical semantic order. */
+    @Transactional(readOnly = true)
+    public List&lt;TaxonomyRelationDto&gt; getAllTraversableRelations() {
+<span class="fc" id="L127">        List&lt;TaxonomyRelation&gt; relations = new ArrayList&lt;&gt;(</span>
+<span class="fc" id="L128">                relationRepository.findByRelationTypeIn(WHITELISTED_TYPES));</span>
+<span class="fc" id="L129">        relations.sort(RELATION_ORDER);</span>
+<span class="fc" id="L130">        List&lt;TaxonomyRelationDto&gt; dtos = new ArrayList&lt;&gt;(relations.size());</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        for (TaxonomyRelation relation : relations) {</span>
+<span class="fc" id="L132">            TaxonomyRelationDto dto = admittedRelation(relation);</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            if (dto != null) dtos.add(dto);</span>
+<span class="fc" id="L134">        }</span>
+<span class="fc" id="L135">        return dtos;</span>
+    }
+
+    private String traversalRoot(String nodeCode) {
+<span class="fc" id="L139">        var frozen = FrozenCatalogueContext.current();</span>
+<span class="fc bfc" id="L140" title="All 4 branches covered.">        if (frozen != null &amp;&amp; AdmittedRelationRules.restrictsArchitecture()) return frozen.rootOf(nodeCode);</span>
+<span class="fc" id="L141">        return TaxonomyRootTypes.rootFromId(nodeCode);</span>
+    }
+
+    private static String endpointRoot(TaxonomyNode node) {
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">        if (node == null) return null;</span>
+<span class="fc" id="L146">        var frozen = FrozenCatalogueContext.current();</span>
+<span class="pc bpc" id="L147" title="1 of 2 branches missed.">        return frozen == null ? node.getTaxonomyRoot() : frozen.rootOf(node.getCode());</span>
+    }
+
+    private TaxonomyRelationDto admittedRelation(TaxonomyRelation relation) {
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        if (!AdmittedRelationRules.restrictsArchitecture()) return relationService.toDto(relation);</span>
+<span class="fc" id="L152">        String source = endpointRoot(relation.getSourceNode());</span>
+<span class="fc" id="L153">        String target = endpointRoot(relation.getTargetNode());</span>
+<span class="fc" id="L154">        String type = relation.getRelationType().name();</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        if (!AdmittedRelationRules.allowsArchitectureRelation(source, type, target)) return null;</span>
+<span class="fc" id="L156">        var dto = relationService.toDto(relation);</span>
+<span class="pc bpc" id="L157" title="2 of 4 branches missed.">        if (relation.isBidirectional() &amp;&amp; !AdmittedRelationRules.allowsArchitectureRelation(target, type, source)) {</span>
+<span class="fc" id="L158">            dto.setBidirectional(false);</span>
+        }
+<span class="fc" id="L160">        return dto;</span>
+    }
+
+    private void addRelationsFor(String code, List&lt;TraversalEdge&gt; result) {
+<span class="fc" id="L164">        List&lt;TaxonomyRelation&gt; outgoing = new ArrayList&lt;&gt;(</span>
+<span class="fc" id="L165">                relationRepository.findBySourceNodeCodeAndRelationTypeIn(</span>
+                        code, WHITELISTED_TYPES));
+<span class="fc" id="L167">        outgoing.sort(RELATION_ORDER);</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">        for (TaxonomyRelation relation : outgoing) {</span>
+<span class="fc" id="L169">            var dto = admittedRelation(relation);</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">            if (dto != null) result.add(new TraversalEdge(dto, targetCode(relation)));</span>
+<span class="fc" id="L171">        }</span>
+
+<span class="fc" id="L173">        List&lt;TaxonomyRelation&gt; incoming = new ArrayList&lt;&gt;(</span>
+<span class="fc" id="L174">                relationRepository.findByTargetNodeCodeAndRelationTypeIn(</span>
+                        code, WHITELISTED_TYPES));
+<span class="fc" id="L176">        incoming.sort(RELATION_ORDER);</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">        for (TaxonomyRelation relation : incoming) {</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">            if (relation.isBidirectional()) {</span>
+<span class="fc" id="L179">                var dto = admittedRelation(relation);</span>
+<span class="pc bpc" id="L180" title="1 of 4 branches missed.">                if (dto != null &amp;&amp; dto.isBidirectional()) result.add(new TraversalEdge(dto, sourceCode(relation)));</span>
+            }
+<span class="fc" id="L182">        }</span>
+<span class="fc" id="L183">    }</span>
+
+    private static int rootOrder(String code) {
+<span class="fc" id="L186">        String root = rootOf(code);</span>
+<span class="fc" id="L187">        return ROOT_ORDER.getOrDefault(root, Integer.MAX_VALUE);</span>
+    }
+
+    private static String rootOf(String code) {
+<span class="pc bpc" id="L191" title="1 of 2 branches missed.">        if (code == null) {</span>
+<span class="nc" id="L192">            return null;</span>
+        }
+<span class="fc" id="L194">        int separator = code.indexOf('-');</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">        return separator &gt;= 0 ? code.substring(0, separator) : code;</span>
+    }
+
+    private static String sourceCode(TaxonomyRelation relation) {
+<span class="fc" id="L199">        TaxonomyNode source = relation.getSourceNode();</span>
+<span class="pc bpc" id="L200" title="1 of 2 branches missed.">        return source != null ? source.getCode() : null;</span>
+    }
+
+    private static String targetCode(TaxonomyRelation relation) {
+<span class="fc" id="L204">        TaxonomyNode target = relation.getTargetNode();</span>
+<span class="pc bpc" id="L205" title="1 of 2 branches missed.">        return target != null ? target.getCode() : null;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

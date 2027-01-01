@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>WordWitnessInventory.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">WordWitnessInventory.java</span></div><h1>WordWitnessInventory.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.dto.QuestionOwner;
+import com.taxonomy.dto.RequirementEvidenceRegister.*;
+import com.taxonomy.dto.RequirementNodeAssessment;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** A printed index by quotation and exact attribution. Every captured witness keeps its own ordinal and endpoints. */
+final class WordWitnessInventory {
+    private final WordDocumentWriter writer;
+    private final WordEvidenceTexts texts;
+    private final boolean german;
+
+<span class="fc" id="L19">    WordWitnessInventory(WordDocumentWriter writer, WordEvidenceTexts texts, boolean german) {</span>
+<span class="fc" id="L20">        this.writer = writer;</span>
+<span class="fc" id="L21">        this.texts = texts;</span>
+<span class="fc" id="L22">        this.german = german;</span>
+<span class="fc" id="L23">    }</span>
+
+<span class="fc" id="L25">    private record Quote(String text, Location location) {}</span>
+<span class="fc" id="L26">    private record Classification(Kind kind, State state, String necessity, String scope) {</span>
+        Classification(Witness w) {
+<span class="fc" id="L28">            this(w.kind(), w.state(), w.necessity(), w.scope());</span>
+<span class="fc" id="L29">        }</span>
+    }
+<span class="fc" id="L31">    private record Finding(String condition, String interpretation, String question,</span>
+            QuestionOwner owner, List&lt;CatalogueCondition&gt; catalogue) {
+        Finding(Witness w) {
+<span class="fc" id="L34">            this(w.condition(), w.interpretation(), w.question(),</span>
+<span class="fc" id="L35">                    w.questionOwner(), w.catalogueConditions());</span>
+<span class="fc" id="L36">        }</span>
+    }
+<span class="fc" id="L38">    private record Endpoint(String nodeCode, String subject, List&lt;String&gt; counterparts, int ordinal) {</span>
+        String full() {
+<span class="fc bfc" id="L40" title="All 2 branches covered.">            return &quot;#&quot; + ordinal + &quot; &quot; + subject + (counterparts.isEmpty() ? &quot;&quot; : &quot; &quot; + String.join(&quot; &quot;, counterparts));</span>
+        }
+        String targets() {
+<span class="fc" id="L43">            return &quot;#&quot; + ordinal + &quot; &quot; + nodeCode</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">                    + (counterparts.isEmpty() ? &quot;&quot; : &quot; &quot; + String.join(&quot;, &quot;, counterparts));</span>
+        }
+    }
+
+    void write(List&lt;Witness&gt; witnesses) {
+<span class="fc" id="L49">        Map&lt;Quote, Map&lt;Classification, Map&lt;Finding, List&lt;Endpoint&gt;&gt;&gt;&gt; groups = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        for (int i = 0; i &lt; witnesses.size(); i++) {</span>
+<span class="fc" id="L51">            var w = witnesses.get(i);</span>
+<span class="fc" id="L52">            var endpoint = new ArrayList&lt;&gt;(List.of(w.nodeCode()));</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">            if (w.direction() != null) endpoint.add(label(w.direction()));</span>
+<span class="fc bfc" id="L54" title="All 4 branches covered.">            if (w.relationType() != null) endpoint.add(german</span>
+<span class="fc" id="L55">                    ? com.taxonomy.export.DiagramPresentation.relationshipLabel(w.relationType(), true) : w.relationType());</span>
+<span class="fc" id="L56">            groups.computeIfAbsent(new Quote(w.quote(), w.location()), ignored -&gt; new LinkedHashMap&lt;&gt;())</span>
+<span class="fc" id="L57">                    .computeIfAbsent(new Classification(w), ignored -&gt; new LinkedHashMap&lt;&gt;())</span>
+<span class="fc" id="L58">                    .computeIfAbsent(new Finding(w), ignored -&gt; new ArrayList&lt;&gt;())</span>
+<span class="fc" id="L59">                    .add(new Endpoint(w.nodeCode(), String.join(&quot; &quot;, endpoint), w.counterparts(), i + 1));</span>
+        }
+<span class="fc bfc" id="L61" title="All 4 branches covered.">        if (!groups.isEmpty()) writer.paragraph(german</span>
+<span class="fc" id="L62">                ? &quot;Die Nummern entsprechen den Belegen im JSON-Bericht. T-Verweise führen zum identischen Wortlaut im Dokument.&quot;</span>
+<span class="fc" id="L63">                : &quot;Numbers identify evidence records in the JSON report. T references link to the identical wording in this document.&quot;);</span>
+<span class="fc" id="L64">        groups.forEach((quote, classifications) -&gt; {</span>
+<span class="fc" id="L65">            var header = writer.paragraph(location(quote.location()));</span>
+<span class="fc" id="L66">            header.setKeepNext(true);</span>
+<span class="fc" id="L67">            header.setSpacingBefore(80);</span>
+<span class="fc" id="L68">            header.getRuns().getFirst().setBold(true);</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            if (!quote.text().isEmpty()) {</span>
+<span class="fc" id="L70">                WordEvidenceTexts.text(header, &quot; · “&quot; + quote.text() + &quot;”&quot;);</span>
+            }
+<span class="fc" id="L72">            classifications.forEach((category, findings) -&gt; {</span>
+<span class="fc" id="L73">                var fields = new ArrayList&lt;&gt;(List.of(label(category.kind()), label(category.state())));</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">                if (category.necessity() != null) fields.add(label(RequirementNodeAssessment.Necessity.valueOf(category.necessity())));</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">                if (category.scope() != null) fields.add(label(RequirementNodeAssessment.Scope.valueOf(category.scope())));</span>
+<span class="fc" id="L76">                var subheading = writer.paragraph(String.join(&quot; · &quot;, fields));</span>
+<span class="fc" id="L77">                subheading.setKeepNext(true);</span>
+<span class="fc" id="L78">                subheading.setSpacingAfter(20);</span>
+<span class="fc" id="L79">                subheading.getRuns().getFirst().setBold(true);</span>
+<span class="fc" id="L80">                findings.forEach(this::finding);</span>
+<span class="fc" id="L81">            });</span>
+<span class="fc" id="L82">        });</span>
+<span class="fc" id="L83">    }</span>
+
+    private void finding(Finding finding, List&lt;Endpoint&gt; witnesses) {
+        XWPFParagraph paragraph;
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        if (witnesses.size() &lt;= 4) {</span>
+<span class="fc" id="L88">            paragraph = writer.paragraph(String.join(&quot; / &quot;, witnesses.stream().map(Endpoint::full).toList()));</span>
+        } else {
+<span class="fc" id="L90">            Map&lt;String, List&lt;String&gt;&gt; bySubject = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L91">            witnesses.forEach(w -&gt; bySubject.computeIfAbsent(w.subject(), ignored -&gt; new ArrayList&lt;&gt;()).add(w.targets()));</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">            paragraph = writer.paragraph(german ? witnesses.size() + &quot; Belege im Register&quot; : witnesses.size() + &quot; evidence records&quot;);</span>
+<span class="fc" id="L93">            paragraph.setKeepNext(true);</span>
+<span class="fc" id="L94">            bySubject.forEach((subject, targets) -&gt; {</span>
+<span class="fc" id="L95">                var heading = writer.paragraph(subject);</span>
+<span class="fc" id="L96">                heading.getRuns().getFirst().setBold(true);</span>
+<span class="fc" id="L97">                heading.setKeepNext(true);</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">                for (int i = 0; i &lt; targets.size(); i += 4) {</span>
+<span class="fc" id="L99">                    var line = writer.paragraph(String.join(&quot;   ·   &quot;, targets.subList(i, Math.min(i + 4, targets.size()))));</span>
+<span class="fc" id="L100">                    line.setSpacingAfter(25);</span>
+                }
+<span class="fc" id="L102">            });</span>
+        }
+<span class="fc" id="L104">        paragraph.setSpacingAfter(20);</span>
+<span class="fc" id="L105">        paragraph.getRuns().getFirst().setBold(true);</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        field(paragraph, german ? &quot;Bedingung&quot; : &quot;Condition&quot;, finding.condition());</span>
+<span class="fc" id="L107">        String explanation = finding.interpretation();</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">        if (&quot;TOTAL_CALL_BUDGET&quot;.equals(explanation)) {</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">            explanation = german ? &quot;Das Gesamtbudget für die Prüfung von Beziehungen ist ausgeschöpft.&quot;</span>
+<span class="nc" id="L110">                    : &quot;The total budget for relationship assessments has been reached.&quot;;</span>
+        }
+<span class="fc" id="L112">        field(paragraph, &quot;Interpretation&quot;, explanation);</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        field(paragraph, german ? &quot;Frage&quot; : &quot;Question&quot;, finding.question());</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (finding.owner() != null) WordEvidenceTexts.text(paragraph, &quot; · &quot; + label(finding.owner()));</span>
+<span class="pc bpc" id="L115" title="1 of 2 branches missed.">        for (var c : finding.catalogue()) {</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">            var condition = writer.paragraph((german ? &quot;Katalogbedingung &quot; : &quot;Catalogue condition &quot;) + c.hypothesisId()</span>
+<span class="nc bnc" id="L117" title="All 2 branches missed.">                    + &quot; #&quot; + (c.conditionIndex() + 1) + (c.preparationId() == null ? &quot;&quot; : &quot; · &quot; + c.preparationId())</span>
+<span class="nc bnc" id="L118" title="All 2 branches missed.">                    + &quot; · &quot; + (german ? &quot;Erfüllt&quot; : &quot;Satisfied&quot;) + &quot; · &quot; + location(c.location()));</span>
+<span class="nc" id="L119">            condition.setSpacingAfter(20);</span>
+<span class="nc bnc" id="L120" title="All 2 branches missed.">            field(condition, german ? &quot;Bedingung&quot; : &quot;Condition&quot;, c.condition());</span>
+<span class="nc bnc" id="L121" title="All 2 branches missed.">            field(condition, german ? &quot;Originalpassage&quot; : &quot;Original passage&quot;, c.requirementQuote());</span>
+<span class="nc bnc" id="L122" title="All 2 branches missed.">            field(condition, german ? &quot;Begründung&quot; : &quot;Rationale&quot;, c.rationale());</span>
+<span class="nc" id="L123">        }</span>
+<span class="fc" id="L124">    }</span>
+
+    private void field(XWPFParagraph paragraph, String name, String value) {
+<span class="fc bfc" id="L127" title="All 2 branches covered.">        if (value.isBlank()) return;</span>
+<span class="fc" id="L128">        WordEvidenceTexts.text(paragraph, &quot; · &quot; + name + &quot;: &quot;);</span>
+<span class="fc" id="L129">        texts.append(writer, paragraph, value);</span>
+<span class="fc" id="L130">    }</span>
+
+    private String location(Location location) {
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        String attribution = location.passage() == null ? label(location.attribution()) : &quot;Passage &quot; + (location.passage() + 1);</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        return location.start() == null ? attribution : attribution + &quot; [&quot; + location.start() + &quot;, &quot; + location.end() + &quot;)&quot;;</span>
+    }
+
+    private String label(Enum&lt;?&gt; value) {
+<span class="fc" id="L138">        return RequirementEvidenceSection.label(value, german);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
