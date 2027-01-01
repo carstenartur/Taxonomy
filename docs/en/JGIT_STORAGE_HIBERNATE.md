@@ -23,7 +23,7 @@ Taxonomy consumes public types from `io.github.carstenartur.jgit.storage.hiberna
 The root POM pins the release used by every Taxonomy module. Maven resolves both Core and Smart HTTP from Maven Central using its default configuration.
 
 ```xml
-<jgit-storage-hibernate.version>0.12.2</jgit-storage-hibernate.version>
+<jgit-storage-hibernate.version>0.13.0</jgit-storage-hibernate.version>
 ```
 
 The application declares Core using the shared version property.

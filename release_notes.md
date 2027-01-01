@@ -7,7 +7,7 @@ The application checks selected ADMBw C1–S1 and R7 rules and tests the
 optional Sparx plugin against documented native QEA file operations. Acceptance
 in the recipient’s licensed Enterprise Architect and MDG remains a separate step.
 The build uses
-jgit-storage-hibernate 0.12.2 from Maven Central.
+jgit-storage-hibernate 0.13.0 from Maven Central.
 
 Incoming requirements can be checked for reuse against existing requirements and
 readable architecture elements and directed relations. Reviewers can open the
