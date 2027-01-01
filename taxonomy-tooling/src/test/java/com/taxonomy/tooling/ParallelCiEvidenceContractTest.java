@@ -68,7 +68,7 @@ class ParallelCiEvidenceContractTest {
                 .contains("plugin-profile:\n    name: Complete plugin packaging profile")
                 .contains("verify:\n    name: Maven verification")
                 .contains("needs: [application, ui-plan, ui-contracts]")
-                .contains("needs: [application, production-image, app-test-shards, core, coverage-aggregate, observability, ui-contracts, ui-shards, interoperability-products, plugin-profile, change-scope, documentation]")
+                .contains("needs: [application, production-image, app-test-shards, core, coverage-aggregate, observability, ui-contracts, ui-shards, interoperability-products, plugin-profile, change-scope, documentation, teavm-browser]")
                 .contains("if: always()")
                 .contains("name: taxonomy-ui-application")
                 .contains("pattern: app-test-shard-*-success")
@@ -182,6 +182,7 @@ class ParallelCiEvidenceContractTest {
         String finalGate = workflow.substring(finalGateStart);
         assertThat(finalGate)
                 .contains("APPLICATION_RESULT: ${{ needs.application.result }}")
+                .contains("TEAVM_RESULT: ${{ needs.teavm-browser.result }}")
                 .contains("PRODUCTION_IMAGE_RESULT: ${{ needs.production-image.result }}")
                 .contains("APP_TEST_SHARDS_RESULT: ${{ needs.app-test-shards.result }}")
                 .contains("COVERAGE_AGGREGATE_RESULT: ${{ needs.coverage-aggregate.result }}")

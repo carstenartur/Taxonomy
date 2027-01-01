@@ -1117,7 +1117,7 @@ jobs:
 
   verify:
     name: Maven verification
-    needs: [teavm-browser, application, production-image, app-test-shards, core, coverage-aggregate, observability, ui-contracts, ui-shards, interoperability-products, plugin-profile, change-scope, documentation]
+    needs: [application, production-image, app-test-shards, core, coverage-aggregate, observability, ui-contracts, ui-shards, interoperability-products, plugin-profile, change-scope, documentation, teavm-browser]
     if: always() && (github.event_name != 'workflow_dispatch' || !inputs.verify_test_local)
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -1329,6 +1329,6 @@ jobs:
           ./node_modules/.bin/playwright install --with-deps chromium
       - name: Verify the TeaVM module with Maven
         run: >-
-          ./mvnw -B -ntp -Ddsl.teavm -pl taxonomy-dsl-teavm -am
+          ./mvnw -B -ntp -f pom-teavm.xml -pl taxonomy-dsl-teavm -am
           -Dtaxonomy.frontend.skip=true -Dmaven.build.cache.enabled=false
           -Ddsl.runtime=browser clean prepare-package

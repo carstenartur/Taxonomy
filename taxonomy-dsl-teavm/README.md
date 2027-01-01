@@ -10,7 +10,7 @@ artifact is required for the parser, serializer or merger.
 From the repository root with JDK 25, Node.js and the Maven wrapper:
 
 ```sh
-./mvnw -Ddsl.teavm -pl taxonomy-dsl-teavm -am \
+./mvnw -f pom-teavm.xml -pl taxonomy-dsl-teavm -am \
   -Dtaxonomy.frontend.skip=true clean prepare-package
 ```
 
