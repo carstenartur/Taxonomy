@@ -23,7 +23,7 @@ Taxonomy verwendet öffentliche Typen aus `io.github.carstenartur.jgit.storage.h
 Das Root-POM legt die Version für alle Taxonomy-Module fest. Maven bezieht Core und Smart HTTP mit seiner Standardkonfiguration aus Maven Central.
 
 ```xml
-<jgit-storage-hibernate.version>0.12.2</jgit-storage-hibernate.version>
+<jgit-storage-hibernate.version>0.13.0</jgit-storage-hibernate.version>
 ```
 
 Das Anwendungsmodul verwendet für Core die gemeinsame Versions-Property.
