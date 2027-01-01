@@ -1117,7 +1117,7 @@ jobs:
 
   verify:
     name: Maven verification
-    needs: [application, production-image, app-test-shards, core, coverage-aggregate, observability, ui-contracts, ui-shards, interoperability-products, plugin-profile, change-scope, documentation]
+    needs: [application, production-image, app-test-shards, core, coverage-aggregate, observability, ui-contracts, ui-shards, interoperability-products, plugin-profile, change-scope, documentation, teavm-browser]
     if: always() && (github.event_name != 'workflow_dispatch' || !inputs.verify_test_local)
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -1133,6 +1133,7 @@ jobs:
         if: needs.change-scope.outputs.scope == 'full'
         env:
           APPLICATION_RESULT: ${{ needs.application.result }}
+          TEAVM_RESULT: ${{ needs.teavm-browser.result }}
           PRODUCTION_IMAGE_RESULT: ${{ needs.production-image.result }}
           APP_TEST_SHARDS_RESULT: ${{ needs.app-test-shards.result }}
           CORE_RESULT: ${{ needs.core.result }}
@@ -1143,7 +1144,7 @@ jobs:
           INTEROPERABILITY_RESULT: ${{ needs.interoperability-products.result }}
           PLUGIN_PROFILE_RESULT: ${{ needs.plugin-profile.result }}
         run: |
-          for lane in APPLICATION_RESULT PRODUCTION_IMAGE_RESULT APP_TEST_SHARDS_RESULT CORE_RESULT COVERAGE_AGGREGATE_RESULT OBSERVABILITY_RESULT UI_CONTRACTS_RESULT UI_SHARDS_RESULT INTEROPERABILITY_RESULT PLUGIN_PROFILE_RESULT; do
+          for lane in TEAVM_RESULT APPLICATION_RESULT PRODUCTION_IMAGE_RESULT APP_TEST_SHARDS_RESULT CORE_RESULT COVERAGE_AGGREGATE_RESULT OBSERVABILITY_RESULT UI_CONTRACTS_RESULT UI_SHARDS_RESULT INTEROPERABILITY_RESULT PLUGIN_PROFILE_RESULT; do
             [[ "${!lane}" == success ]] || { echo "::error::$lane ended with ${!lane}"; exit 1; }
           done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1303,3 +1304,31 @@ jobs:
             **/target/failsafe-reports/TEST-*.xml
             **/target/failsafe-reports/failsafe-summary*.xml
             taxonomy-app/target/scenario-acceptance/
+
+  teavm-browser:
+    name: TaxDSL / JVM, Node and Chromium
+    needs: [change-scope]
+    if: needs.change-scope.outputs.scope == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install pinned Playwright and Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify the TeaVM module with Maven
+        run: >-
+          ./mvnw -B -ntp -f pom-teavm.xml -pl taxonomy-dsl-teavm -am
+          -Dtaxonomy.frontend.skip=true -Dmaven.build.cache.enabled=false
+          -Ddsl.runtime=browser clean prepare-package

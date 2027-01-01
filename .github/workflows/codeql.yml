@@ -6,6 +6,7 @@ on:
     branches: [ main, feat/artemis-execution-base, 'implementation/**' ]
     paths:
       - 'pom.xml'
+      - 'pom-teavm.xml'
       - 'taxonomy-*/pom.xml'
       - 'taxonomy-*/src/**'
       - 'plugins/**'
@@ -19,6 +20,7 @@ on:
     branches: ['**']
     paths:
       - 'pom.xml'
+      - 'pom-teavm.xml'
       - 'taxonomy-*/pom.xml'
       - 'taxonomy-*/src/**'
       - 'plugins/**'
@@ -104,6 +106,12 @@ jobs:
           -Dtaxonomy.model.download.skip=true
           -Dtaxonomy.ui.skip=true
           -Dtaxonomy.quality.skip=true
+
+      - name: Compile the opt-in TaxDSL browser adapter for CodeQL
+        run: >-
+          ./mvnw -B -ntp -f pom-teavm.xml -pl taxonomy-dsl-teavm -am compile
+          -Dmaven.test.skip=true -Dtaxonomy.frontend.skip=true
+          -Dmaven.build.cache.enabled=false
 
       - name: Preserve immutable Java SARIF gate
         shell: bash
